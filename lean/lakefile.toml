@@ -1,0 +1,6 @@
+name = "sourceful"
+version = "0.1.0"
+defaultTargets = ["Sourceful"]
+
+[[lean_lib]]
+name = "Sourceful"

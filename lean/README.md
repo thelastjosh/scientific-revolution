@@ -1,0 +1,55 @@
+# Lean model of the task and offer lifecycle
+
+First building block for checking Sourceful's rules in Lean before anything
+expensive runs. Core Lean 4 only (no Mathlib).
+
+- `Sourceful/Lifecycle.lean`: states from `shared/schema.ts`, two step functions
+  - `V0`: the code as written today (`server/matchmaking/runner.ts`, `PUT /api/tasks/:id`)
+  - `V1`: the repaired design, with proofs of the three properties
+- `check/explore.py`: bounded exhaustive check of the same models, including
+  two requests overlapping (races). Run: `python3 -I lean/check/explore.py`
+
+**Status (Dec 10, 2026): the Lean file has not been compiled yet.** The session that
+wrote it could not download the Lean toolchain (release.lean-lang.org is blocked
+there). First job once Lean runs: `cd lean && lake build`, then repair proofs.
+The Python check does run, and its results are below.
+
+## Properties
+
+1. A task never has two accepted offers (`at_most_one_accepted`).
+2. Nobody gets a new offer on a task they declined (`no_reoffer_after_decline`).
+3. Wait is always a valid matchmaker answer: it changes nothing, it is accepted
+   whenever any answer is, and it never strands a task (`wait_always_valid`,
+   `submit_enabled_after_decline_wait`).
+
+## What breaks in V0 (the code today)
+
+Shortest traces from `check/explore.py` (depth 11, users 1 and 2, owner 0).
+
+| # | Finding | Needs a race? | Code |
+|---|---------|---------------|------|
+| A | Owner archives or completes a task while an offer is pending; the candidate clicks Accept within 7 days; the task flips back to `open` with them assigned and a handoff email goes out. | No | `acceptMatchProposal` never checks `task.status`; `PUT /api/tasks/:id` leaves proposals pending |
+| B | Accept, owner sets the task back to `draft`, resubmit, second person accepts: two accepted offers, assignee overwritten. Property 1 fails. | No | same, plus reopening keeps the old assignee and accepted row |
+| C | Double-click "submit for matching": both requests pass the "no pending proposal" check and both insert, so the same person gets two offers; accepting both gives two accepted rows. | Yes | check-then-insert in `submitTaskForMatching`, no unique index |
+| D | Accept and decline on the same offer at once (the email link auto-posts on page load, plus a button click or second tab): the task ends assigned to someone whose offer reads `declined`, or the decline reruns and a second person is offered a task that is already taken. | Yes | both handlers read `status = pending`, then write unconditionally |
+| E | An offer past its 7-day expiry stays `pending` until someone clicks Accept. Until then `submit` returns 409 and the task is stuck. | No | `getPendingProposal` ignores `expiresAt`; `declineMatchProposal` never checks it |
+| F | Property 2 holds only because `rules-v0.1` filters declined users itself. The runner passes `excludedUserIds` and trusts the module. | No | `runMatchmakingForTask` |
+
+Property 3 holds in V0: a wait run only appends a `matchmaking_runs` row.
+
+## Definition changes (V0 to V1), each forced by a failed property
+
+1. Accept requires the task to still be `draft` (fixes A, B).
+2. Any owner status change expires pending offers (fixes A).
+3. Moving a task back to `draft` clears the assignee and marks the accepted offer
+   `withdrawn`, a new status (fixes B; keeps history honest).
+4. The runner turns a proposal for the owner or a declined person into wait (fixes F).
+5. At most one live offer per task, enforced by the database (fixes C).
+
+For D and E the Lean model is atomic, so the matching code changes are:
+
+- Accept and decline as one conditional update in a transaction:
+  `UPDATE matchmaking_proposals SET status = 'accepted' WHERE id = $1 AND status = 'pending' AND expires_at > now()`,
+  then `UPDATE network_tasks ... WHERE id = $2 AND status = 'draft'`; roll back if either touches 0 rows.
+- `CREATE UNIQUE INDEX matchmaking_proposals_one_pending ON matchmaking_proposals (task_id) WHERE status = 'pending';`
+- Treat `expires_at < now()` as expired in `getPendingProposal` and `declineMatchProposal`.
