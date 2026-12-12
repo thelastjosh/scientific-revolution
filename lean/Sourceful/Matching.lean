@@ -19,6 +19,9 @@
        least margin. So a tie at the top always waits.
     3. `order_independent`: the order of the candidate list never changes the decision.
     4. `no_eligible_waits`: with nobody eligible the rule waits.
+    5. `propose_has_skill`: with scores built from skill overlap plus the org
+       boost, nobody with zero skill overlap is ever proposed, however large
+       the boost. (Finding H: the code used to add the boost on its own.)
 -/
 namespace Sourceful.Matching
 
@@ -228,5 +231,49 @@ example : decideMatch 120 30 0 [] [⟨2, 300⟩, ⟨1, 300⟩] = .wait := by dec
 example : decideMatch 120 30 0 [2] [⟨0, 900⟩, ⟨2, 800⟩, ⟨3, 200⟩] = .propose 3 := by decide
 -- A lone person only needs minScore.
 example : decideMatch 120 30 0 [] [⟨5, 120⟩] = .propose 5 := by decide
+
+/-! ### Scores from profiles: skill overlap plus the org boost
+
+`skill` is the skill overlap score (Jaccard, in thousandths) and `inOrg` says
+whether the person is in the task's organization. The boost only counts when
+there is some skill overlap; that is the Dec 12 fix (Finding H). -/
+
+structure Profile where
+  user : User
+  skill : Nat
+  inOrg : Bool
+  deriving DecidableEq, Repr
+
+def toCand (boost : Nat) (p : Profile) : Cand :=
+  ⟨p.user, if p.skill = 0 then 0 else p.skill + (if p.inOrg then boost else 0)⟩
+
+def decideProfiles (m g boost : Nat) (owner : User) (ex : List User) (ps : List Profile) :
+    Decision :=
+  decideMatch m g owner ex (ps.map (toCand boost))
+
+/-- 5. Whoever is proposed has some skill overlap, for any boost. -/
+theorem propose_has_skill {m g boost : Nat} {owner : User} {ex : List User}
+    {ps : List Profile} {u : User} (hm : 0 < m)
+    (h : decideProfiles m g boost owner ex ps = .propose u) :
+    ∃ p ∈ ps, p.user = u ∧ 0 < p.skill := by
+  unfold decideProfiles decideMatch at h
+  have hs := spec_of_choose h
+  unfold Spec at hs
+  obtain ⟨t, ht, hu, hmin, _⟩ := hs
+  unfold eligible at ht
+  obtain ⟨h1, _⟩ := List.mem_filter.mp ht
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h1
+  refine ⟨p, hp, by simpa [toCand] using hu, ?_⟩
+  by_cases hz : p.skill = 0
+  · have h0 : (toCand boost p).score = 0 := by simp [toCand, hz]
+    omega
+  · omega
+
+-- Org member with no skill overlap: waits. Before the fix their score was the
+-- boost alone (150 ≥ 120) and they were proposed.
+example : decideProfiles 120 30 150 0 [] [⟨1, 0, true⟩, ⟨2, 50, false⟩] = .wait := by decide
+-- A little overlap lets the boost count: 10 + 150 = 160.
+example : decideProfiles 120 30 150 0 [] [⟨1, 10, true⟩, ⟨2, 50, false⟩] = .propose 1 := by
+  decide
 
 end Sourceful.Matching

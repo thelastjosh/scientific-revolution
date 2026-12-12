@@ -149,7 +149,10 @@ export function runRulesV01(input: MatchmakingInput): MatchmakingOutput {
       reasons.push(`skill overlap score ${toNumber(s).toFixed(2)}`);
     }
 
+    // The org boost only adds to real skill overlap; on its own it is above
+    // MIN_SCORE and would propose someone with no matching skills.
     if (
+      s.n > 0 &&
       input.task.organizationId &&
       candidate.organizationIds.includes(input.task.organizationId)
     ) {

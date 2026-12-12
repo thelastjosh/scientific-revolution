@@ -2,7 +2,9 @@
  * Checks the real rules-v0.1 module against the exact rule proved in
  * lean/Sourceful/Matching.lean (`Spec`): propose u exactly when u is eligible,
  * scores at least MIN_SCORE, and beats every other eligible person by at least
- * MIN_MARGIN. Scores are computed here with exact fractions (BigInt).
+ * MIN_MARGIN, where the org boost counts only with some skill overlap.
+ * Scores are computed here with exact fractions (BigInt). Also checks that
+ * nobody is proposed without skill overlap.
  *
  * Run from the repo root: npx tsx lean/check/rules_check.ts
  * Exits 1 if the module disagrees with the exact rule, or if reordering the
@@ -58,7 +60,8 @@ function buildInput(k: number, shapes: Shape[], owner: string, excluded: string[
 function exactScore(k: number, s: Shape): Frac {
   const union = k + s.extra;
   const j = union === 0 ? frac(0, 1) : frac(s.overlap, union);
-  return s.inOrg ? add(j, ORG_BOOST) : j;
+  // The org boost counts only with some skill overlap (Matching.lean, `toCand`).
+  return s.inOrg && s.overlap > 0 ? add(j, ORG_BOOST) : j;
 }
 
 /** `Spec` from Matching.lean, on exact scores. */
@@ -92,6 +95,10 @@ function check(k: number, shapes: Shape[], owner: string, excluded: string[]) {
   cases++;
   const want = expected(k, shapes, owner, excluded);
   const got = actual(buildInput(k, shapes, owner, excluded));
+  const chosen = shapes.find((x) => x.user === got);
+  if (got !== null && (!chosen || chosen.overlap === 0)) {
+    mismatches.push(`k=${k} ${JSON.stringify(shapes)}: proposed ${got} with no skill overlap`);
+  }
   if (want !== got) {
     mismatches.push(`k=${k} ${JSON.stringify(shapes)} owner=${owner} excluded=${excluded}: exact ${want ?? "wait"}, module ${got ?? "wait"}`);
   }

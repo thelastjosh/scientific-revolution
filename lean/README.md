@@ -98,7 +98,11 @@ module waited where the rule says propose: 34 of the checked inputs. Scores are
 now exact fractions, and the checker finds no disagreements. The benchmark
 fixtures give the same answers as before.
 
-**Open question, not changed.** The org boost (0.15) is above `MIN_SCORE`
-(0.12), so someone with no skill overlap at all is proposed if they are the only
-member of the task's organization and nobody else scores 0.03 more. That may be
-intended.
+**Finding H (fixed Dec 12).** The org boost (0.15) is above `MIN_SCORE`
+(0.12), so someone with no skill overlap at all was proposed if they were the
+only member of the task's organization and nobody else scored 0.03 more. The
+boost now counts only when there is some skill overlap. `propose_has_skill`
+proves nobody with zero overlap is ever proposed, for any boost, and
+`rules_check.ts` checks the same on the real code (the old code fails 11,124 of
+its 278,216 cases). The benchmark answers did not change. Someone with a tiny
+overlap can still be lifted past others by the boost.
