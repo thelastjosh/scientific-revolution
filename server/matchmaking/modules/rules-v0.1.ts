@@ -3,9 +3,45 @@ import type { MatchmakingInput, MatchmakingOutput } from "@shared/matchmaking";
 export const RULES_V01_ID = "rules-v0.1";
 export const RULES_V01_VERSION = "0.1.0";
 
-const MIN_SCORE = 0.12;
-const MIN_MARGIN = 0.03;
-const ORG_BOOST = 0.15;
+/**
+ * Scores are exact fractions, so the threshold checks match the rule proved in
+ * lean/Sourceful/Matching.lean. With floating point, a margin of exactly 0.03
+ * (for example 0.35 vs 0.32) came out as 0.0299... and the module waited.
+ */
+type Score = { n: number; d: number };
+
+function gcd(a: number, b: number): number {
+  a = Math.abs(a);
+  b = Math.abs(b);
+  while (b) [a, b] = [b, a % b];
+  return a || 1;
+}
+
+function score(n: number, d: number): Score {
+  const g = gcd(n, d);
+  return { n: n / g, d: d / g };
+}
+
+function addScore(a: Score, b: Score): Score {
+  return score(a.n * b.d + b.n * a.d, a.d * b.d);
+}
+
+function subScore(a: Score, b: Score): Score {
+  return score(a.n * b.d - b.n * a.d, a.d * b.d);
+}
+
+function lessThan(a: Score, b: Score): boolean {
+  return a.n * b.d < b.n * a.d;
+}
+
+function toNumber(a: Score): number {
+  return a.n / a.d;
+}
+
+const ZERO = score(0, 1);
+const MIN_SCORE = score(12, 100);
+const MIN_MARGIN = score(3, 100);
+const ORG_BOOST = score(15, 100);
 
 const STOPWORDS = new Set([
   "a",
@@ -74,14 +110,14 @@ function tokenize(text: string): Set<string> {
   return new Set(tokens);
 }
 
-function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 && b.size === 0) return 0;
+function jaccard(a: Set<string>, b: Set<string>): Score {
+  if (a.size === 0 && b.size === 0) return ZERO;
   let intersection = 0;
   for (const t of Array.from(a)) {
     if (b.has(t)) intersection++;
   }
   const union = a.size + b.size - intersection;
-  return union === 0 ? 0 : intersection / union;
+  return union === 0 ? ZERO : score(intersection, union);
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -100,33 +136,36 @@ export function runRulesV01(input: MatchmakingInput): MatchmakingOutput {
   const taskTokens = tokenize(taskText);
 
   const scores: Record<string, number> = {};
+  const exact = new Map<string, Score>();
   const scoreDetails: Record<string, string[]> = {};
 
   for (const candidate of eligible) {
     const profileText = [candidate.bio ?? "", candidate.skillMarkdown ?? ""].join(" ");
     const profileTokens = tokenize(profileText);
-    let score = jaccard(taskTokens, profileTokens);
+    let s = jaccard(taskTokens, profileTokens);
     const reasons: string[] = [];
 
-    if (score > 0) {
-      reasons.push(`skill overlap score ${score.toFixed(2)}`);
+    if (s.n > 0) {
+      reasons.push(`skill overlap score ${toNumber(s).toFixed(2)}`);
     }
 
     if (
       input.task.organizationId &&
       candidate.organizationIds.includes(input.task.organizationId)
     ) {
-      score += ORG_BOOST;
-      reasons.push(`same organization (+${ORG_BOOST})`);
+      s = addScore(s, ORG_BOOST);
+      reasons.push(`same organization (+${toNumber(ORG_BOOST)})`);
     }
 
-    scores[candidate.userId] = score;
+    exact.set(candidate.userId, s);
+    scores[candidate.userId] = toNumber(s);
     scoreDetails[candidate.userId] = reasons;
   }
 
+  // Stable sort, highest first: among equal scores the earlier candidate stays first.
   const ranked = eligible
-    .map((c) => ({ userId: c.userId, score: scores[c.userId] ?? 0 }))
-    .sort((a, b) => b.score - a.score);
+    .map((c) => ({ userId: c.userId, score: exact.get(c.userId) ?? ZERO }))
+    .sort((a, b) => (lessThan(b.score, a.score) ? -1 : lessThan(a.score, b.score) ? 1 : 0));
 
   if (ranked.length === 0) {
     return {
@@ -140,21 +179,21 @@ export function runRulesV01(input: MatchmakingInput): MatchmakingOutput {
   }
 
   const top = ranked[0]!;
-  const second = ranked[1]?.score ?? 0;
-  const margin = top.score - second;
+  const second = ranked[1]?.score ?? ZERO;
+  const margin = subScore(top.score, second);
 
-  if (top.score < MIN_SCORE || margin < MIN_MARGIN) {
+  if (lessThan(top.score, MIN_SCORE) || lessThan(margin, MIN_MARGIN)) {
     const reasons = [
-      top.score < MIN_SCORE
-        ? `Top score ${top.score.toFixed(2)} below threshold ${MIN_SCORE}`
-        : `Margin ${margin.toFixed(2)} below threshold ${MIN_MARGIN}`,
+      lessThan(top.score, MIN_SCORE)
+        ? `Top score ${toNumber(top.score).toFixed(2)} below threshold ${toNumber(MIN_SCORE)}`
+        : `Margin ${toNumber(margin).toFixed(2)} below threshold ${toNumber(MIN_MARGIN)}`,
     ];
     if (ranked.length > 1) {
-      reasons.push(`Best candidate score: ${top.score.toFixed(2)}`);
+      reasons.push(`Best candidate score: ${toNumber(top.score).toFixed(2)}`);
     }
     return {
       decision: "wait",
-      confidence: clamp(top.score, 0, 1),
+      confidence: clamp(toNumber(top.score), 0, 1),
       reasons,
       scores,
       moduleId: RULES_V01_ID,
@@ -166,14 +205,14 @@ export function runRulesV01(input: MatchmakingInput): MatchmakingOutput {
   const candidate = eligible.find((c) => c.userId === top.userId);
   const reasons = [
     `Selected ${candidate?.firstName ?? "candidate"} ${candidate?.lastName ?? ""}`.trim(),
-    `Score ${top.score.toFixed(2)} (margin ${margin.toFixed(2)})`,
+    `Score ${toNumber(top.score).toFixed(2)} (margin ${toNumber(margin).toFixed(2)})`,
     ...candidateReasons.slice(0, 2),
   ];
 
   return {
     decision: "propose",
     proposedUserId: top.userId,
-    confidence: clamp(top.score, 0, 1),
+    confidence: clamp(toNumber(top.score), 0, 1),
     reasons,
     scores,
     moduleId: RULES_V01_ID,

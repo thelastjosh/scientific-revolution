@@ -6,6 +6,7 @@ expensive runs. Core Lean 4 only (no Mathlib).
 - `Sourceful/Lifecycle.lean`: states from `shared/schema.ts`, two step functions
   - `V0`: the code before the Dec 12 fixes (`server/matchmaking/runner.ts`, `PUT /api/tasks/:id`)
   - `V1`: the repaired design, with proofs of the three properties
+- `Sourceful/Matching.lean`: the matching rule rules-v0.1, with proofs (see the last section)
 - `check/explore.py`: bounded exhaustive check of the same models, including
   two requests overlapping (races). Run: `python3 -I lean/check/explore.py`
 
@@ -71,3 +72,33 @@ and a race test (three parallel submits, accept against decline, double accept,
 archive against accept, reopen and resubmit, expiry, repeated declines) passes
 15 rounds three times. The same test fails on the old code (double accepts,
 accept and decline both succeeding, stuck expired offers).
+
+## The matching rule (rules-v0.1)
+
+`Sourceful/Matching.lean` models `server/matchmaking/modules/rules-v0.1.ts`:
+drop the owner and excluded people, rank by score, wait unless the top score
+clears `MIN_SCORE` and beats the runner-up by `MIN_MARGIN`. Proved for any exact
+scores with `0 < MIN_MARGIN ≤ MIN_SCORE`:
+
+1. `propose_safe`: only a real candidate who is neither the owner nor excluded is proposed.
+2. `propose_iff_clear_winner`: the rule proposes u exactly when u clears
+   `MIN_SCORE` and beats every other eligible person by at least `MIN_MARGIN`.
+   A tie at the top always waits.
+3. `order_independent`: reordering the candidates never changes the decision.
+4. `no_eligible_waits`: with nobody eligible the rule waits.
+
+`check/rules_check.ts` runs the real module on 278,216 inputs (every pair of
+people for small tasks, plus random groups with the owner and decliners mixed
+in) and compares it with the proved rule computed in exact fractions. CI runs it.
+
+**Finding G (fixed Dec 12).** The module compared floating point scores. When
+the margin was exactly 0.03 (for example 0.35 against 0.32, or 0.20 against
+0.08 plus the 0.15 org boost), `top - second` came out as 0.0299... and the
+module waited where the rule says propose: 34 of the checked inputs. Scores are
+now exact fractions, and the checker finds no disagreements. The benchmark
+fixtures give the same answers as before.
+
+**Open question, not changed.** The org boost (0.15) is above `MIN_SCORE`
+(0.12), so someone with no skill overlap at all is proposed if they are the only
+member of the task's organization and nobody else scores 0.03 more. That may be
+intended.
