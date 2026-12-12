@@ -11,6 +11,7 @@ export const matchmakingProposalStatusSchema = z.enum([
   "accepted",
   "declined",
   "expired",
+  "withdrawn",
 ]);
 export type MatchmakingProposalStatus = z.infer<typeof matchmakingProposalStatusSchema>;
 

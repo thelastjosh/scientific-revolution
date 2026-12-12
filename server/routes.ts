@@ -55,6 +55,7 @@ import { registerConnectorRoutes } from "./connector-routes";
 import { extractCvText } from "./onboarding-cv-service";
 import { registerNetworkRoutes } from "./network-routes";
 import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
+import { releaseTaskProposals } from "./matchmaking/runner";
 import { assertUserOrganizationMember } from "./task-organization";
 import {
   adminSendTestEmail,
@@ -708,17 +709,39 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (parsed.data.organizationId !== undefined) setPayload.organizationId = parsed.data.organizationId;
     if (parsed.data.deliveryChannels !== undefined) setPayload.deliveryChannels = parsed.data.deliveryChannels;
 
-    const rows = await db
-      .update(networkTasks)
-      .set(setPayload)
-      .where(and(eq(networkTasks.id, req.params.id), eq(networkTasks.ownerUserId, req.userId)))
-      .returning();
-    const row = rows[0];
-    if (!row) return res.status(404).json({ message: "Task not found" });
+    const userId = req.userId;
+    const updated = await db.transaction(async (tx) => {
+      // Lock the task row so a status change and an offer acceptance cannot interleave.
+      const lockedRows = await tx
+        .select({ status: networkTasks.status })
+        .from(networkTasks)
+        .where(and(eq(networkTasks.id, req.params.id), eq(networkTasks.ownerUserId, userId)))
+        .for("update");
+      const locked = lockedRows[0];
+      if (!locked) return null;
+
+      const nextStatus = parsed.data.status;
+      const statusChanged = nextStatus !== undefined && nextStatus !== locked.status;
+      const payload: typeof setPayload & { assigneeUserId?: null } = { ...setPayload };
+      // Moving back to draft ends the current assignment (see lean/README.md).
+      if (statusChanged && nextStatus === "draft") payload.assigneeUserId = null;
+
+      const rows = await tx
+        .update(networkTasks)
+        .set(payload)
+        .where(and(eq(networkTasks.id, req.params.id), eq(networkTasks.ownerUserId, userId)))
+        .returning();
+      const row = rows[0];
+      if (!row) return null;
+      if (statusChanged) await releaseTaskProposals(tx, row.id, nextStatus);
+      return { row, previousStatus: locked.status };
+    });
+    if (!updated) return res.status(404).json({ message: "Task not found" });
+    const { row, previousStatus } = updated;
 
     try {
-      await sendTaskHandoffEmailIfNeeded({ task: row, previousStatus: existing.status });
-      await sendConnectorHandoffsIfNeeded({ task: row, previousStatus: existing.status });
+      await sendTaskHandoffEmailIfNeeded({ task: row, previousStatus });
+      await sendConnectorHandoffsIfNeeded({ task: row, previousStatus });
     } catch (e) {
       console.error("[task-handoff]", e);
     }

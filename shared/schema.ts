@@ -385,6 +385,8 @@ export const matchmakingProposalStatusEnum = pgEnum("matchmaking_proposal_status
   "accepted",
   "declined",
   "expired",
+  // An accepted offer whose task the owner moved back to draft.
+  "withdrawn",
 ]);
 
 /** Append-only log of every matchmaking module invocation. */
@@ -433,7 +435,13 @@ export const matchmakingProposals = pgTable(
     responseSource: varchar("response_source", { length: 24 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("matchmaking_proposals_token_uidx").on(t.token)],
+  (t) => [
+    uniqueIndex("matchmaking_proposals_token_uidx").on(t.token),
+    // At most one live offer per task (see lean/Sourceful/Lifecycle.lean).
+    uniqueIndex("matchmaking_proposals_one_pending_uidx")
+      .on(t.taskId)
+      .where(sql`${t.status} = 'pending'`),
+  ],
 );
 
 export type MatchmakingProposal = typeof matchmakingProposals.$inferSelect;

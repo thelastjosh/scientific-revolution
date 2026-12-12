@@ -4,7 +4,7 @@ First building block for checking Sourceful's rules in Lean before anything
 expensive runs. Core Lean 4 only (no Mathlib).
 
 - `Sourceful/Lifecycle.lean`: states from `shared/schema.ts`, two step functions
-  - `V0`: the code as written today (`server/matchmaking/runner.ts`, `PUT /api/tasks/:id`)
+  - `V0`: the code before the Dec 12 fixes (`server/matchmaking/runner.ts`, `PUT /api/tasks/:id`)
   - `V1`: the repaired design, with proofs of the three properties
 - `check/explore.py`: bounded exhaustive check of the same models, including
   two requests overlapping (races). Run: `python3 -I lean/check/explore.py`
@@ -23,7 +23,7 @@ fixed in one edit; every other proof and `decide` example checked as written.
    whenever any answer is, and it never strands a task (`wait_always_valid`,
    `submit_enabled_after_decline_wait`).
 
-## What breaks in V0 (the code today)
+## What broke in V0 (the code before the fixes)
 
 Shortest traces from `check/explore.py` (depth 11, users 1 and 2, owner 0).
 
@@ -47,10 +47,27 @@ Property 3 holds in V0: a wait run only appends a `matchmaking_runs` row.
 4. The runner turns a proposal for the owner or a declined person into wait (fixes F).
 5. At most one live offer per task, enforced by the database (fixes C).
 
-For D and E the Lean model is atomic, so the matching code changes are:
+## Fixes in the app code (Dec 12, 2026)
 
-- Accept and decline as one conditional update in a transaction:
-  `UPDATE matchmaking_proposals SET status = 'accepted' WHERE id = $1 AND status = 'pending' AND expires_at > now()`,
-  then `UPDATE network_tasks ... WHERE id = $2 AND status = 'draft'`; roll back if either touches 0 rows.
-- `CREATE UNIQUE INDEX matchmaking_proposals_one_pending ON matchmaking_proposals (task_id) WHERE status = 'pending';`
-- Treat `expires_at < now()` as expired in `getPendingProposal` and `declineMatchProposal`.
+The code now follows V1. Every write locks the task row first, then its offers,
+so the handlers cannot interleave or deadlock.
+
+| Change | Fixes | Where |
+|--------|-------|-------|
+| Accept runs in one transaction: offer must be pending and unexpired, task must still be `draft`. Otherwise 400, 410 or 409, and nothing changes. | A, B, D | `acceptMatchProposal` |
+| Decline runs in one transaction with the same checks; it reruns only if the task is still `draft`. | D, E | `declineMatchProposal` |
+| A new offer is created only inside a transaction that sees the task as `draft`; a partial unique index allows one live offer per task. | C | `createProposal`, migration 0014 |
+| An owner status change expires live offers; moving back to `draft` also clears the assignee and marks the accepted offer `withdrawn`. | A, B | `PUT /api/tasks/:id`, `releaseTaskProposals` |
+| Expired offers no longer count as live, and are shown as expired. | E | `getPendingProposal`, `proposalToSummary` |
+| The runner turns a proposal for the owner or a decliner into wait. | F | `enforceExclusions` |
+
+Migration `0014_matchmaking_lifecycle_fixes.sql` adds the `withdrawn` status,
+expires stale and duplicate live offers, then creates the index. Migrations do
+not run on deploy here: run `npm run db:migrate` against production before
+deploying this code.
+
+Checked on a scratch Postgres 16: the migration cleans up bad rows as intended,
+and a race test (three parallel submits, accept against decline, double accept,
+archive against accept, reopen and resubmit, expiry, repeated declines) passes
+15 rounds three times. The same test fails on the old code (double accepts,
+accept and decline both succeeding, stuck expired offers).
