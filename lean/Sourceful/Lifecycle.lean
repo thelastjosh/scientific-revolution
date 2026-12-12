@@ -400,7 +400,8 @@ theorem submit_enabled_after_decline_wait {t t' : TaskState} (hs : step t (.decl
     · rename_i hg
       injection hs with hs
       subst hs
-      refine ⟨_, ?_⟩
+      refine ⟨?_, ?_⟩
+      rotate_left
       simp only [step]
       rw [if_pos ⟨hg.2, by simp [headPending, runMatch]⟩]
     · simp at hs
