@@ -9,10 +9,11 @@ expensive runs. Core Lean 4 only (no Mathlib).
 - `check/explore.py`: bounded exhaustive check of the same models, including
   two requests overlapping (races). Run: `python3 -I lean/check/explore.py`
 
-**Status (Dec 10, 2026): the Lean file has not been compiled yet.** The session that
-wrote it could not download the Lean toolchain (release.lean-lang.org is blocked
-there). First job once Lean runs: `cd lean && lake build`, then repair proofs.
-The Python check does run, and its results are below.
+**Status (Dec 12, 2026): checked.** `lake build` passes on Lean v4.24.0 with no
+`sorry` and no warnings. The GitHub workflow `.github/workflows/lean.yml` builds
+`lean/` and runs the Python check on every push that touches it. The first build
+had one error (a witness placeholder in `submit_enabled_after_decline_wait`),
+fixed in one edit; every other proof and `decide` example checked as written.
 
 ## Properties
 
