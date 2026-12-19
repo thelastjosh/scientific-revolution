@@ -221,7 +221,7 @@ function fromDb(r: DbRow): StoredRow {
 }
 
 class PostgresStore implements FellowshipStore {
-  private ready: Promise<void> | null = null;
+  private tableReady: Promise<void> | null = null;
 
   private db() {
     const db = getDb();
@@ -235,17 +235,17 @@ class PostgresStore implements FellowshipStore {
 
   /** Create the table on first use. Idempotent. */
   private async ensureTable(): Promise<void> {
-    if (!this.ready) {
+    if (!this.tableReady) {
       const db = this.db();
-      this.ready = db.execute(sql.raw(TABLE_SQL)).then(
+      this.tableReady = db.execute(sql.raw(TABLE_SQL)).then(
         () => undefined,
         (e: unknown) => {
-          this.ready = null;
+          this.tableReady = null;
           throw e;
         },
       );
     }
-    return this.ready;
+    return this.tableReady;
   }
 
   async create(input: FellowshipSubmission, meta: { ipHash: string | null }): Promise<CreateResult> {
