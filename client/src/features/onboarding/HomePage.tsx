@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearch } from "wouter";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,12 +27,20 @@ function useIsBelowMd(): boolean {
   return below;
 }
 
-export default function Home() {
+type HomeProps = {
+  /** Fixed invite for a landing page (e.g. a fellowship); otherwise read from ?invite= */
+  inviteToken?: string | null;
+  /** A short line shown above the chat, so people know they are on the right page */
+  banner?: ReactNode;
+};
+
+export default function Home({ inviteToken: fixedInvite, banner }: HomeProps = {}) {
   const searchString = useSearch();
   const inviteToken = useMemo(() => {
+    if (fixedInvite !== undefined) return fixedInvite;
     const q = new URLSearchParams(searchString);
     return q.get("invite")?.trim() || null;
-  }, [searchString]);
+  }, [searchString, fixedInvite]);
 
   const isSmallScreen = useIsBelowMd();
   /** Desktop-only: user has collapsed the context pane */
@@ -105,6 +113,11 @@ export default function Home() {
       </aside>
 
       <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        {banner ? (
+          <div className="shrink-0 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+            {banner}
+          </div>
+        ) : null}
         <HomeChatPanel inviteToken={inviteToken} />
       </main>
     </div>
