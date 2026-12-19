@@ -10,6 +10,8 @@ Every new feature or significant update gets an entry in [`CHANGELOG.md`](CHANGE
 - **What we tried and decided:** including ideas we dropped and why, so others can learn from the path, not just the result.
 - **What changed:** in plain words, for someone who doesn't read code.
 
+Conversations with Josh about Sourceful count as input too. After each working session, condense the discussion and the decisions into the entry: what was asked, what was weighed, what was decided and why.
+
 Put the same short provenance in the pull request description. Keep private details out: no applicant data, no quotes from private channels, nothing someone shared in confidence.
 
 ## Use a warm voice, and name the people
