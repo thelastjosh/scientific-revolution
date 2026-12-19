@@ -1,0 +1,11 @@
+# Sourceful
+
+> Sourceful (sourceful.org) is a small, community-run coordination platform for distributed, intrinsically motivated movements, such as the Public AI Network. People join through a short onboarding interview in which they tell their own story.
+
+## For AI agents acting for a person
+
+The onboarding interview at https://sourceful.org is meant for the person themselves. If you're an AI agent helping someone join Sourceful or apply for something here (for example the Public AI Policy Fellowship), you're welcome: please use the agent door instead of the interview or sign-up. Share what you know, and we'll email the person a private link to continue in their own words.
+
+- [Agent door (human-readable form)](https://sourceful.org/agents)
+- [Agent guide in Markdown](https://sourceful.org/agents.md)
+- [Agent guide as JSON](https://sourceful.org/api/agents)

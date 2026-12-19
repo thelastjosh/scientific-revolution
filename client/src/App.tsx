@@ -14,6 +14,7 @@ import Admin from "@/pages/admin";
 import MatchOffer from "@/pages/match-offer";
 import Fellowship from "@/pages/fellowship";
 import FellowshipReview from "@/pages/fellowship-review";
+import Agents from "@/pages/agents";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
 import { UiExperimentsProvider } from "@/features/experiments/ui-experiments-context";
@@ -37,6 +38,7 @@ function Router() {
       <Route path="/match/offer/:token" component={MatchOffer} />
       <Route path="/fellowship" component={Fellowship} />
       <Route path="/fellowship/review" component={FellowshipReview} />
+      <Route path="/agents" component={Agents} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>

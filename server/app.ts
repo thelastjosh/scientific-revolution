@@ -85,8 +85,12 @@ export async function createApp(): Promise<Express> {
       const duration = Date.now() - start;
       if (path.startsWith("/api")) {
         let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-        // Fellowship pilot responses hold applicant names and emails; keep them out of logs.
-        if (capturedJsonResponse && !path.startsWith("/api/fellowship")) {
+        // Fellowship and agent-door responses hold people's names; keep them out of logs.
+        if (
+          capturedJsonResponse &&
+          !path.startsWith("/api/fellowship") &&
+          !path.startsWith("/api/agents")
+        ) {
           logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
         }
         log(logLine);

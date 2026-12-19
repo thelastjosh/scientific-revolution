@@ -56,6 +56,8 @@ import { extractCvText } from "./onboarding-cv-service";
 import { registerNetworkRoutes } from "./network-routes";
 import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
+import { registerAgentRoutes } from "./routes/agent-routes";
+import { registerHumanCheckRoutes } from "./human-check";
 import { assertUserOrganizationMember } from "./task-organization";
 import {
   adminSendTestEmail,
@@ -214,6 +216,9 @@ function maskCredentialRef(ref: string | null | undefined): string {
 }
 
 export async function registerRoutes(app: Express): Promise<void> {
+  // First, so the human check runs before the routes it guards.
+  registerHumanCheckRoutes(app);
+  registerAgentRoutes(app);
   registerAuthRoutes(app);
 
   app.get("/api/dashboard", async (req: Request, res: Response) => {

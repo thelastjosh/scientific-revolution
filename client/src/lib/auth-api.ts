@@ -1,3 +1,4 @@
+import { humanCheckedFetch } from "./human-check";
 import type { User } from "@shared/schema";
 
 export type PublicUser = Omit<User, "passwordHash">;
@@ -46,7 +47,7 @@ export async function register(payload: {
   password: string;
   inviteToken?: string | null;
 }): Promise<{ user: PublicUser }> {
-  const res = await fetch("/api/auth/register", {
+  const res = await humanCheckedFetch("/api/auth/register", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
