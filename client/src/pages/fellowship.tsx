@@ -157,14 +157,15 @@ export default function FellowshipPage() {
         <p className={labelCls}>{cohort.organizer} · via Sourceful</p>
         <h1 className="text-lg uppercase tracking-widest">{cohort.name}</h1>
         <p className="text-sm">
-          This isn't a typical application. There's no CV to upload and no cover letter to write.
-          AI can write those for anyone, and they don't tell us much about you.
+          This isn't just a CV and a cover letter. You'll still share your CV, through Sourceful's
+          usual onboarding at the end. But AI can write a cover letter for anyone, and it doesn't
+          tell us much about you.
         </p>
         <p className="text-sm">
-          Instead, think of the next 15 minutes as a short introduction to public AI policy and a
-          chance for us to get to know you. You'll read a primer on what fellows work on, with a
-          few questions to check your understanding, then tell us in your own words what draws you
-          here and what you hope to get out of it.
+          So think of the next 15 minutes as a short introduction to public AI policy and a chance
+          for us to get to know you. You'll read a primer on what fellows work on, with a few
+          questions to check your understanding, tell us in your own words what draws you here and
+          what you hope to get out of it, and then set up your Sourceful profile.
         </p>
         <p className="text-sm">
           Only five people will become fellows this year. Whatever happens with your application,
@@ -210,10 +211,19 @@ export default function FellowshipPage() {
       ) : done ? (
         <Alert>
           <AlertTitle>Thank you, we're glad you're here</AlertTitle>
-          <AlertDescription className="space-y-2">
+          <AlertDescription className="space-y-3">
+            <p className={labelCls}>Part 3 of 3 · Your Sourceful profile</p>
+            <p>
+              One last step: share your CV or LinkedIn and say hello in Sourceful's onboarding chat.
+              That's where your profile lives, so we can see your background next to your answers.
+              Please use the same email, {email}.
+            </p>
+            <Button onClick={() => setLocation("/")} className={btnCls}>
+              Continue to your profile
+            </Button>
             <p>
               We read every application ourselves. When we have news or questions, we'll write to you
-              at {email}. You don't need to send anything else.
+              at {email}.
             </p>
             <p>Whatever happens with the fellowship, there are ways to stay involved:</p>
             <ul className="list-disc pl-5 space-y-1">
@@ -225,18 +235,12 @@ export default function FellowshipPage() {
                 is open to everyone.
               </li>
               {eventsOptIn ? <li>We'll let you know about Public AI events in DC.</li> : null}
-              <li>
-                <button type="button" className="underline" onClick={() => setLocation("/")}>
-                  Tell Sourceful how you'd like to help
-                </button>
-                , and we'll look for a fit beyond the fellowship.
-              </li>
             </ul>
           </AlertDescription>
         </Alert>
       ) : step === "primer" ? (
         <section className="space-y-5">
-          <h2 className={labelCls}>Part 1 of 2 · Primer</h2>
+          <h2 className={labelCls}>Part 1 of 3 · Primer</h2>
           <p className="text-xs text-muted-foreground">
             The questions aren't pass or fail. They're here to help the ideas stick, and you'll see
             the answer right away.
@@ -293,7 +297,7 @@ export default function FellowshipPage() {
         </section>
       ) : (
         <section className="space-y-5">
-          <h2 className={labelCls}>Part 2 of 2 · About you</h2>
+          <h2 className={labelCls}>Part 2 of 3 · About you</h2>
           <p className="text-xs text-muted-foreground">
             Please write these yourself, in your own voice. Short and honest is better than
             polished.
