@@ -12,9 +12,14 @@ The first version asked applicants to "contribute to apply": do one small, real 
 
 Along the way, the fellowship call on publicai.network now says plainly that this is a DC-based cohort, since many applicants hadn't seen that.
 
+Then Josh reframed the whole page. The fellowship is the way in, but the page shouldn't feel like a sifting exercise, even if it still does some sifting. It should be an educational opportunity, an attempt to bring someone into the movement, and a chance to understand the person in front of us. Sourceful helps movements, but our first responsibility is to the individual and what is good for them. So the page says up front that this isn't just a CV and a cover letter, and why: AI can write a cover letter for anyone, and it tells us little about the person. Applicants still share their CV, through Sourceful's usual onboarding, as the last step.
+
 **What changed.**
 
-- `/fellowship` walks applicants through a short primer on public AI policy, drawn from the public call, with a quick self-check after each part. They then write one 100 to 200 word reflection, pick an issue area, and say where they'll be based. It takes about 15 minutes and needs no resume or cover letter.
-- Applicants can ask to hear about Public AI events in DC, whether or not they're selected, and are pointed to the Public AI Seminar, which is open to everyone.
+- `/fellowship` opens by saying this isn't just a CV and a cover letter and that, whatever happens, we hope people come away knowing more and with a way to stay involved.
+- Applicants read a short primer on public AI policy, drawn from the public call, with questions to check their understanding. The questions aren't pass or fail, and the answer shows right away.
+- They then answer two short questions in their own words: what draws them to public AI and their issue area, and what they hope to learn or get out of this, whether or not they're selected. They also pick an issue area and say where they'll be based. It takes about 15 minutes.
+- The last step is Sourceful's usual onboarding, where they share a CV or LinkedIn and set up their profile with the same email.
+- Applicants can ask to hear about Public AI events in DC, and the closing page points to the Public AI Seminar, which is open to everyone.
 - A link can preselect the issue area, for example `/fellowship?area=ai-governance-policy-fellow`, so each role page can link straight in.
 - `/fellowship/review` lets organizers filter, shortlist, take notes and export. Gentle flags (not DC-based, finished very fast, chatbot phrasing, duplicate text) help with sorting but never reject anyone.
