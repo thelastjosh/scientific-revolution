@@ -36,6 +36,7 @@ import {
 } from "@shared/onboarding-opening";
 import { PREVIEW_TITLE_FONT_REM } from "./home-chat-font";
 import { OnboardingIntro } from "./OnboardingIntro";
+import { HumanCheckNote } from "./HumanCheckNote";
 import { useAuth } from "@/features/auth/auth-context";
 import {
   applyInvite,
@@ -911,6 +912,7 @@ export function HomeChatPanel({
             <ArrowUpCircle className="w-7 h-7" strokeWidth={1.5} />
           </button>
         </div>
+        <HumanCheckNote signedIn={Boolean(user)} />
       </div>
       <ProfileSummaryDrawer
         open={profileDrawerOpen}

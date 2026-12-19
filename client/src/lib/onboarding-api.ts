@@ -1,3 +1,4 @@
+import { humanCheckedFetch } from "./human-check";
 import type { LinkDerivedProfile } from "@shared/link-profile";
 
 export type { LinkDerivedProfile };
@@ -42,7 +43,7 @@ export async function postOnboardingChat(body: {
   entryOpeningLine?: string | null;
   messages: { role: "user" | "assistant"; content: string }[];
 }): Promise<{ message: string }> {
-  const r = await fetch("/api/onboarding/chat", {
+  const r = await humanCheckedFetch("/api/onboarding/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -57,7 +58,7 @@ export async function postOnboardingChat(body: {
 }
 
 export async function postProfileFromLink(url: string): Promise<LinkDerivedProfile> {
-  const r = await fetch("/api/onboarding/profile-from-link", {
+  const r = await humanCheckedFetch("/api/onboarding/profile-from-link", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url }),
@@ -220,7 +221,7 @@ export async function extractCvFromUpload(input: {
   mimeType: string;
   contentBase64: string;
 }) {
-  const r = await fetch("/api/onboarding/cv/extract", {
+  const r = await humanCheckedFetch("/api/onboarding/cv/extract", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
