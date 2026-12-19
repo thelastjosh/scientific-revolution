@@ -132,7 +132,7 @@ export default function FellowshipPage() {
         {info.canReview ? (
           <button
             type="button"
-            onClick={() => setLocation("/fellowship/review")}
+            onClick={() => setLocation("/publicai/policy-fellowship/review")}
             className="text-xs uppercase tracking-widest underline"
           >
             See who has come in through this page

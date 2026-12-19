@@ -1,12 +1,12 @@
 /**
  * Public AI Policy Fellowship: the way in through Sourceful.
  *
- * The fellowship call links to /fellowship. That page resets expectations
+ * The fellowship call links to /publicai/policy-fellowship. That page resets expectations
  * (this isn't just a CV and a cover letter), offers an optional primer on
  * public AI policy, and then starts the usual Sourceful interview through a
  * shared invite link, so applicants tell their own story in whatever form
  * they like: a CV, a LinkedIn link, or a conversation. Organizers see who
- * came in through that link on /fellowship/review.
+ * came in through that link on /publicai/policy-fellowship/review.
  *
  * Primer text is drawn from the public call at
  * https://publicai.network/policy-fellowship/ — keep the two in step.
