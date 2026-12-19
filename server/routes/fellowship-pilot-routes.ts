@@ -5,8 +5,9 @@ import {
   FELLOWSHIP_COHORT,
   FELLOWSHIP_ISSUE_AREAS,
   FELLOWSHIP_PRESENCE_OPTIONS,
+  FELLOWSHIP_PRIMER,
+  FELLOWSHIP_REFLECTION,
   FELLOWSHIP_REVIEW_STATUSES,
-  FELLOWSHIP_STARTER_TASKS,
   fellowshipSubmissionSchema,
 } from "@shared/fellowship-pilot";
 import { isAdminUser } from "../admin-access";
@@ -73,19 +74,30 @@ export function registerFellowshipPilotRoutes(app: Express): void {
   app.get(
     "/api/fellowship/pilot",
     safe(async (req, res) => {
+      let mode = fellowshipPilotMode();
+      const store = getFellowshipStore();
+      if (store) {
+        try {
+          await store.ready();
+        } catch (e) {
+          console.error("[fellowship-pilot] storage not ready", e);
+          mode = "closed";
+        }
+      }
       res.json({
-        mode: fellowshipPilotMode(),
+        mode,
         cohort: FELLOWSHIP_COHORT,
         issueAreas: FELLOWSHIP_ISSUE_AREAS,
         presenceOptions: FELLOWSHIP_PRESENCE_OPTIONS,
-        tasks: FELLOWSHIP_STARTER_TASKS,
+        primer: FELLOWSHIP_PRIMER,
+        reflection: FELLOWSHIP_REFLECTION,
         canReview: canReview(req),
       });
     }),
   );
 
   app.post(
-    "/api/fellowship/contributions",
+    "/api/fellowship/applications",
     safe(async (req, res) => {
       const mode = fellowshipPilotMode();
       const store = getFellowshipStore();
@@ -116,19 +128,19 @@ export function registerFellowshipPilotRoutes(app: Express): void {
   );
 
   app.get(
-    "/api/fellowship/contributions",
+    "/api/fellowship/applications",
     safe(async (req, res) => {
       if (!req.user) return res.status(401).json({ message: "Sign in required" });
       if (!canReview(req)) return res.status(403).json({ message: "Reviewer access required" });
       const store = getFellowshipStore();
-      if (!store) return res.json({ mode: fellowshipPilotMode(), contributions: [] });
+      if (!store) return res.json({ mode: fellowshipPilotMode(), applications: [] });
       const rows = await store.list();
-      res.json({ mode: fellowshipPilotMode(), contributions: withFlags(rows) });
+      res.json({ mode: fellowshipPilotMode(), applications: withFlags(rows) });
     }),
   );
 
   app.patch(
-    "/api/fellowship/contributions/:id",
+    "/api/fellowship/applications/:id",
     safe(async (req, res) => {
       if (!req.user) return res.status(401).json({ message: "Sign in required" });
       if (!canReview(req)) return res.status(403).json({ message: "Reviewer access required" });
@@ -138,7 +150,7 @@ export function registerFellowshipPilotRoutes(app: Express): void {
       if (!parsed.success) return res.status(400).json({ message: "Invalid update" });
       const updated = await store.update(req.params.id, parsed.data);
       if (!updated) return res.status(404).json({ message: "Not found" });
-      res.json({ contribution: withFlags([updated])[0] });
+      res.json({ application: withFlags([updated])[0] });
     }),
   );
 }

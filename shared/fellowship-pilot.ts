@@ -1,33 +1,32 @@
 /**
- * "Contribute to apply" pilot for the Public AI Policy Fellowship.
+ * Fellowship application pilot for the Public AI Policy Fellowship.
  *
- * Applicants apply by doing one small, real piece of fellowship work instead of
- * sending a cover letter. This file holds the cohort details and the starter
- * tasks; it holds no applicant data.
+ * Applicants go through a short primer on public AI policy (with quick
+ * self-checks), write one short reflection, and can opt in to hear about
+ * Public AI events in DC. The goal is a light, educational step that is
+ * quick for organizers to read, rather than a cover letter or a work sample.
  *
- * The public call lives at https://publicai.network/policy-fellowship/ — keep
- * the facts below in step with it.
+ * Primer text is drawn from the public call at
+ * https://publicai.network/policy-fellowship/ — keep the two in step.
+ * This file holds no applicant data.
  */
 import { z } from "zod";
 
-export type FellowshipIssueArea = {
-  id: string;
-  label: string;
-};
+export type FellowshipIssueArea = { id: string; label: string };
 
-export type FellowshipStarterTask = {
+export type FellowshipPrimerSection = {
   id: string;
   title: string;
-  /** One line shown in the task picker. */
-  summary: string;
-  /** Full brief, shown once the applicant picks the task. Plain text, paragraphs split by blank lines. */
-  brief: string;
-  /** What a strong contribution includes, shown as a checklist. */
-  lookFor: string[];
-  minWords: number;
-  maxWords: number;
-  /** Rough time an applicant should spend. */
-  timeHint: string;
+  /** Plain text; paragraphs split by blank lines. */
+  body: string;
+  check: {
+    question: string;
+    options: string[];
+    /** Index into options. */
+    answer: number;
+    /** Shown after the applicant answers. */
+    explain: string;
+  };
 };
 
 export const FELLOWSHIP_COHORT = {
@@ -35,6 +34,7 @@ export const FELLOWSHIP_COHORT = {
   name: "Public AI Policy Fellowship",
   organizer: "Public AI Network",
   callUrl: "https://publicai.network/policy-fellowship/",
+  seminarUrl: "https://publicai.network/seminar/",
   basedIn: "Washington, DC",
   locationNote:
     "This is a DC-based cohort. Fellows meet in person in Washington, DC, and do the rest of the work remotely, so you should live in or near DC for the pilot.",
@@ -54,77 +54,79 @@ export const FELLOWSHIP_ISSUE_AREAS: FellowshipIssueArea[] = [
   { id: "ai-safety-security", label: "Safety, security, and risk" },
 ];
 
-/**
- * Starter tasks. Each one is a small piece of the work fellows do in the pilot,
- * and each finished contribution can go into the shared library or the policy
- * gap map, whether or not the applicant is selected.
- */
-export const FELLOWSHIP_STARTER_TASKS: FellowshipStarterTask[] = [
+export const FELLOWSHIP_PRIMER: FellowshipPrimerSection[] = [
   {
-    id: "gap-map-entry",
-    title: "Add an entry to the policy gap map",
-    summary: "Find one place where AI policy is missing or thin in your issue area, and write it up.",
-    brief:
-      "Fellows keep a map of where AI policy is missing or thin. Add one entry for your issue area. It can be federal, state, or local.\n\nWrite the gap in one sentence. Say who it affects. Name what already exists nearby (a law, an agency program, a report) and link to it. Then say what public AI builders, researchers, or communities need that it doesn't cover.",
-    lookFor: [
-      "The gap stated in one plain sentence",
-      "Who it affects, concretely",
-      "At least one linked source for what already exists",
-      "What public AI needs that current policy misses",
-    ],
-    minWords: 200,
-    maxWords: 500,
-    timeHint: "about an hour",
+    id: "what-public-ai-needs",
+    title: "What public AI needs",
+    body:
+      "Public AI is AI built and run as public infrastructure. The community building it knows what it needs: compute, data, open models, and public institutions that can build and run them.\n\nMost of that hasn't been written down yet as model policies or concrete recommendations a staffer can pick up. That translation is the fellowship's job.",
+    check: {
+      question: "What is the main gap the fellowship works on?",
+      options: [
+        "Building new AI models",
+        "Turning what public AI needs into concrete policy recommendations",
+        "Placing fellows inside congressional offices",
+      ],
+      answer: 1,
+      explain: "Fellows translate community needs into recommendations, model policies and resources. They don't build models.",
+    },
   },
   {
-    id: "staffer-explainer",
-    title: "Explain one public AI idea to a congressional staffer",
-    summary: "Write a short explainer a staffer with no technical background could use tomorrow.",
-    brief:
-      "Pick one idea: public compute, open-weight models, a public data commons, or public AI services run by government. Explain it to a congressional staffer who has never worked on technology.\n\nSay what it is, why it matters to their boss's constituents, and one question it raises for policy. No jargon. End with two or three sources a staffer could read next.",
-    lookFor: [
-      "Readable by someone with no technical background",
-      "Tied to something a constituent would notice",
-      "One open policy question, stated fairly",
-      "Two or three sources to read next",
-    ],
-    minWords: 250,
-    maxWords: 500,
-    timeHint: "about an hour",
+    id: "why-now",
+    title: "Why now",
+    body:
+      "AI doesn't fit Congress's committee map. It touches commerce, labor, energy, defense, education and the judiciary at once.\n\nCommittee staffing is roughly where it was in the 1980s, the Office of Technology Assessment is gone, and more than 100 new Members have just arrived, many of whom will learn AI policy on the job.",
+    check: {
+      question: "Why is AI hard for Congress to handle?",
+      options: [
+        "It falls under one small committee",
+        "It cuts across many committees, with thin staffing and no technology assessment office",
+        "Congress has already passed most of the AI laws it needs",
+      ],
+      answer: 1,
+      explain: "AI cuts across many committees, staffing is thin, and the Office of Technology Assessment no longer exists.",
+    },
   },
   {
-    id: "recommendation-sketch",
-    title: "Turn a public AI need into a policy recommendation",
-    summary: "Take one thing public AI builders need and sketch a model policy that would provide it.",
-    brief:
-      "Pick one need in your issue area. For example: researchers at public universities can't get time on GPUs, or a city can't judge whether an AI tool it is buying is any good.\n\nSketch a model policy that meets it. Say what the mechanism is, who would carry it out (which agency or level of government), roughly how big it would need to be, and one risk or trade-off. Fellows don't advocate for or against specific bills, so describe the policy on its own terms.",
-    lookFor: [
-      "A specific need, not a general theme",
-      "A mechanism someone could actually run",
-      "Who carries it out, and at what scale",
-      "One honest risk or trade-off",
-    ],
-    minWords: 300,
-    maxWords: 600,
-    timeHint: "one to two hours",
+    id: "what-fellows-do",
+    title: "What fellows do",
+    body:
+      "Each fellow takes one issue area. Over February to August 2027, at 3 to 5 hours a week, a fellow maps where policy is missing (the policy gap map), talks with builders and communities, turns what they need into recommendations and model policies, writes short explainers for staffers, and runs at least one briefing with partner organizations.\n\nA short technical primer at the start covers how AI is built and run. No technical background is needed.",
+    check: {
+      question: "Which of these is part of a fellow's work?",
+      options: [
+        "Recording policy gaps in their issue area on a shared map",
+        "Writing code for open models",
+        "Campaigning for candidates",
+      ],
+      answer: 0,
+      explain: "Fellows record gaps on the policy gap map, then turn them into recommendations and resources.",
+    },
   },
   {
-    id: "source-pack",
-    title: "Build a source pack for the shared library",
-    summary: "Gather and annotate five primary sources on one question in your issue area.",
-    brief:
-      "Fellows build a shared library that outlasts the pilot. Pick one question in your issue area, for example \"What compute does the federal government already make available to researchers?\"\n\nFind five primary sources: CRS or GAO reports, agency documents, state laws, court decisions, or peer-reviewed research. For each, give the link and two or three sentences on what a staffer can use it for.",
-    lookFor: [
-      "One clear question at the top",
-      "Five primary sources, each linked",
-      "Annotations that say what each source is good for",
-      "Sources a staffer can trust",
-    ],
-    minWords: 200,
-    maxWords: 600,
-    timeHint: "about an hour",
+    id: "ground-rules",
+    title: "Ground rules",
+    body:
+      "The fellowship runs through Metagov, a 501(c)(3), so US rules on lobbying and political activity apply.\n\nFellows can research and publish recommendations, including model policies. They don't endorse candidates or argue for or against specific bills. Briefings are educational and open to both parties. Fellows work outside government offices; this is not a placement program.",
+    check: {
+      question: "Which of these can a fellow do?",
+      options: [
+        "Endorse a candidate who supports public AI",
+        "Urge a Member to vote for a specific bill",
+        "Publish a model policy for public compute",
+      ],
+      answer: 2,
+      explain: "Model policies are fine. Endorsements and advocacy for or against specific bills are not.",
+    },
   },
 ];
+
+export const FELLOWSHIP_REFLECTION = {
+  prompt:
+    "In your issue area, what is one question you'd want to help a congressional staffer answer first, and why that one?",
+  minWords: 100,
+  maxWords: 200,
+} as const;
 
 export const FELLOWSHIP_PRESENCE_OPTIONS = [
   { id: "dc_area", label: "I live in or near Washington, DC" },
@@ -142,22 +144,22 @@ export function countWords(text: string): number {
   return t ? t.split(/\s+/).length : 0;
 }
 
-export function findStarterTask(id: string): FellowshipStarterTask | undefined {
-  return FELLOWSHIP_STARTER_TASKS.find((t) => t.id === id);
+/** Number of self-check answers that match the primer's answers. */
+export function scorePrimer(answers: Record<string, number>): number {
+  return FELLOWSHIP_PRIMER.filter((s) => answers[s.id] === s.check.answer).length;
 }
 
 export const fellowshipSubmissionSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email().max(200),
-  issueAreaId: z.enum(
-    FELLOWSHIP_ISSUE_AREAS.map((a) => a.id) as [string, ...string[]],
-  ),
-  taskId: z.enum(FELLOWSHIP_STARTER_TASKS.map((t) => t.id) as [string, ...string[]]),
+  issueAreaId: z.enum(FELLOWSHIP_ISSUE_AREAS.map((a) => a.id) as [string, ...string[]]),
   presence: z.enum(
     FELLOWSHIP_PRESENCE_OPTIONS.map((o) => o.id) as [FellowshipPresence, ...FellowshipPresence[]],
   ),
-  contribution: z.string().trim().min(1).max(12000),
-  /** Optional link to a doc or page with the work (or a profile). */
+  /** Section id → chosen option index. */
+  primerAnswers: z.record(z.string().max(64), z.number().int().min(0).max(10)),
+  reflection: z.string().trim().min(1).max(3000),
+  /** Optional link to a resume, LinkedIn or personal site. */
   link: z
     .string()
     .trim()
@@ -166,29 +168,30 @@ export const fellowshipSubmissionSchema = z.object({
     .refine((u) => /^https?:\/\//i.test(u), "Link must start with http:// or https://")
     .optional()
     .or(z.literal("")),
-  /** How they made it, including any AI tools. Optional, shown to reviewers. */
-  process: z.string().trim().max(1000).optional().or(z.literal("")),
+  /** Opt-in to hear about Public AI events in DC. */
+  eventsOptIn: z.boolean().optional(),
   /** Honeypot: real people leave this empty. */
   website: z.string().max(200).optional(),
-  /** Milliseconds between opening the task and submitting. */
+  /** Milliseconds between opening the page and submitting. */
   elapsedMs: z.number().int().min(0).max(1000 * 60 * 60 * 24 * 30).optional(),
 });
 
 export type FellowshipSubmission = z.infer<typeof fellowshipSubmissionSchema>;
 
-/** What organizers see for one contribution. */
-export type FellowshipContribution = {
+/** What organizers see for one application. */
+export type FellowshipApplication = {
   id: string;
   createdAt: string;
   name: string;
   email: string;
   issueAreaId: string;
-  taskId: string;
   presence: FellowshipPresence;
-  contribution: string;
+  reflection: string;
   link: string | null;
-  process: string | null;
   wordCount: number;
+  primerScore: number;
+  primerTotal: number;
+  eventsOptIn: boolean;
   elapsedMs: number | null;
   status: FellowshipReviewStatus;
   reviewerNote: string | null;

@@ -6,8 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   FELLOWSHIP_ISSUE_AREAS,
   FELLOWSHIP_REVIEW_STATUSES,
-  FELLOWSHIP_STARTER_TASKS,
-  type FellowshipContribution,
+  type FellowshipApplication,
   type FellowshipPilotMode,
   type FellowshipReviewStatus,
 } from "@shared/fellowship-pilot";
@@ -16,7 +15,6 @@ const labelCls = "text-[10px] uppercase tracking-widest text-muted-foreground";
 const btnCls = "rounded-none uppercase tracking-wider text-[10px] h-7 px-2";
 
 const areaLabel = (id: string) => FELLOWSHIP_ISSUE_AREAS.find((a) => a.id === id)?.label ?? id;
-const taskLabel = (id: string) => FELLOWSHIP_STARTER_TASKS.find((t) => t.id === id)?.title ?? id;
 
 function csvCell(v: unknown): string {
   const s = v === null || v === undefined ? "" : String(v);
@@ -25,7 +23,7 @@ function csvCell(v: unknown): string {
 
 export default function FellowshipReviewPage() {
   const [, setLocation] = useLocation();
-  const [rows, setRows] = useState<FellowshipContribution[] | null>(null);
+  const [rows, setRows] = useState<FellowshipApplication[] | null>(null);
   const [mode, setMode] = useState<FellowshipPilotMode | null>(null);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
   const [statusFilter, setStatusFilter] = useState<FellowshipReviewStatus | "all">("all");
@@ -34,19 +32,19 @@ export default function FellowshipReviewPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    fetch("/api/fellowship/contributions", { credentials: "include" })
+    fetch("/api/fellowship/applications", { credentials: "include" })
       .then(async (r) => {
         const data = (await r.json().catch(() => ({}))) as {
           message?: string;
           mode?: FellowshipPilotMode;
-          contributions?: FellowshipContribution[];
+          applications?: FellowshipApplication[];
         };
         if (!r.ok) {
           setError({ status: r.status, message: data.message ?? `Error ${r.status}` });
           return;
         }
         setMode(data.mode ?? null);
-        setRows(data.contributions ?? []);
+        setRows(data.applications ?? []);
       })
       .catch((e: Error) => setError({ status: 0, message: e.message }));
   }, []);
@@ -69,7 +67,7 @@ export default function FellowshipReviewPage() {
   }, [rows]);
 
   const patch = async (id: string, body: { status?: FellowshipReviewStatus; reviewerNote?: string | null }) => {
-    const r = await fetch(`/api/fellowship/contributions/${encodeURIComponent(id)}`, {
+    const r = await fetch(`/api/fellowship/applications/${encodeURIComponent(id)}`, {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -77,13 +75,13 @@ export default function FellowshipReviewPage() {
     });
     const data = (await r.json().catch(() => ({}))) as {
       message?: string;
-      contribution?: FellowshipContribution;
+      application?: FellowshipApplication;
     };
-    if (!r.ok || !data.contribution) {
+    if (!r.ok || !data.application) {
       setError({ status: r.status, message: data.message ?? "Update failed" });
       return;
     }
-    const updated = data.contribution;
+    const updated = data.application;
     // Keep flags computed across all rows (the single-row response can't see duplicates).
     setRows((prev) =>
       (prev ?? []).map((x) =>
@@ -93,16 +91,17 @@ export default function FellowshipReviewPage() {
   };
 
   const exportCsv = () => {
-    const header = ["status", "name", "email", "issue_area", "task", "based", "words", "flags", "link", "note", "submitted"];
+    const header = ["status", "name", "email", "issue_area", "based", "primer", "words", "events", "flags", "link", "note", "submitted"];
     const lines = visible.map((r) =>
       [
         r.status,
         r.name,
         r.email,
         areaLabel(r.issueAreaId),
-        taskLabel(r.taskId),
         r.presence,
+        `${r.primerScore}/${r.primerTotal}`,
         r.wordCount,
+        r.eventsOptIn ? "yes" : "",
         r.flags.join("; "),
         r.link,
         r.reviewerNote,
@@ -115,7 +114,7 @@ export default function FellowshipReviewPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "fellowship-contributions.csv";
+    a.download = "fellowship-applications.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -144,7 +143,7 @@ export default function FellowshipReviewPage() {
   return (
     <div className="min-h-screen p-6 max-w-4xl mx-auto font-mono space-y-4">
       <header className="space-y-1">
-        <h1 className="text-lg uppercase tracking-widest">Fellowship contributions</h1>
+        <h1 className="text-lg uppercase tracking-widest">Fellowship applications</h1>
         <p className="text-xs text-muted-foreground">
           Flags help you sort. Nothing is rejected automatically.
           {mode === "memory" ? " Preview: these rows live in memory, include made-up examples, and reset on restart." : ""}
@@ -196,7 +195,7 @@ export default function FellowshipReviewPage() {
                 <button type="button" className="text-left" onClick={() => setOpenId(open ? null : r.id)}>
                   <span className="font-semibold text-sm">{r.name}</span>{" "}
                   <span className="text-xs text-muted-foreground">
-                    {taskLabel(r.taskId)} · {areaLabel(r.issueAreaId)} · {r.wordCount} words
+                    {areaLabel(r.issueAreaId)} · primer {r.primerScore}/{r.primerTotal} · {r.wordCount} words
                   </span>
                 </button>
                 <span className={labelCls}>{r.status}</span>
@@ -214,9 +213,10 @@ export default function FellowshipReviewPage() {
                 <div className="space-y-2 text-sm">
                   <p className="text-xs text-muted-foreground">
                     {r.email} · submitted {r.createdAt.slice(0, 16).replace("T", " ")} UTC
+                    {r.eventsOptIn ? " · wants DC event news" : ""}
                     {r.demo ? " · made-up example" : ""}
                   </p>
-                  <div className="whitespace-pre-wrap border-l-2 border-border pl-3">{r.contribution}</div>
+                  <div className="whitespace-pre-wrap border-l-2 border-border pl-3">{r.reflection}</div>
                   {r.link ? (
                     <p className="text-xs">
                       Link:{" "}
@@ -225,7 +225,6 @@ export default function FellowshipReviewPage() {
                       </a>
                     </p>
                   ) : null}
-                  {r.process ? <p className="text-xs">How they made it: {r.process}</p> : null}
                   <Textarea
                     rows={2}
                     className="rounded-none text-xs"
