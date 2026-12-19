@@ -20,5 +20,5 @@ Write everything at Sourceful, from interface copy to commit messages, the way a
 
 ## Practical notes
 
-- Preview deployments share the production Postgres database. Anything new that writes data must stay off the live database on previews (see `server/fellowship-pilot/store.ts` for one way to do this).
+- Preview deployments share the production Postgres database. Anything new that writes data must stay off the live database on previews (see `mayWrite()` in `server/fellowship-pilot/invite.ts` for one way to do this).
 - Request logs include API response bodies. Keep personal data out of them (see the `/api/fellowship` exclusion in `server/app.ts`).
