@@ -12,14 +12,14 @@ The first version asked applicants to "contribute to apply": do one small, real 
 
 Along the way, the fellowship call on publicai.network now says plainly that this is a DC-based cohort, since many applicants hadn't seen that.
 
-Then Josh reframed the whole page. The fellowship is the way in, but the page shouldn't feel like a sifting exercise, even if it still does some sifting. It should be an educational opportunity, an attempt to bring someone into the movement, and a chance to understand the person in front of us. Sourceful helps movements, but our first responsibility is to the individual and what is good for them. So the page says up front that this isn't just a CV and a cover letter, and why: AI can write a cover letter for anyone, and it tells us little about the person. Applicants still share their CV, through Sourceful's usual onboarding, as the last step.
+Then Josh reframed the whole page. The fellowship is the way in, but the page shouldn't feel like a sifting exercise, even if it still does some sifting. It should be an educational opportunity, an attempt to bring someone into the movement, and a chance to understand the person in front of us. Sourceful helps movements, but our first responsibility is to the individual and what is good for them. So the page says up front that this isn't just a CV and a cover letter, and why: AI can write a cover letter for anyone, and it tells us little about the person.
+
+Josh then pushed back on two things. The CV stays: Sourceful's usual onboarding, where people share a CV, a LinkedIn link or just talk, is still the general, well-tuned way for someone to tell their story in whatever form they like. And nobody should be forced through a long form, because that isn't motivating. His suggestion: the first contribution is simply to sit through a Sourceful interview.
 
 **What changed.**
 
-- `/fellowship` opens by saying this isn't just a CV and a cover letter and that, whatever happens, we hope people come away knowing more and with a way to stay involved.
-- Applicants read a short primer on public AI policy, drawn from the public call, with questions to check their understanding. The questions aren't pass or fail, and the answer shows right away.
-- They then answer two short questions in their own words: what draws them to public AI and their issue area, and what they hope to learn or get out of this, whether or not they're selected. They also pick an issue area and say where they'll be based. It takes about 15 minutes.
-- The last step is Sourceful's usual onboarding, where they share a CV or LinkedIn and set up their profile with the same email.
-- Applicants can ask to hear about Public AI events in DC, and the closing page points to the Public AI Seminar, which is open to everyone.
-- A link can preselect the issue area, for example `/fellowship?area=ai-governance-policy-fellow`, so each role page can link straight in.
-- `/fellowship/review` lets organizers filter, shortlist, take notes and export. Gentle flags (not DC-based, finished very fast, chatbot phrasing, duplicate text) help with sorting but never reject anyone.
+- `/fellowship` is one short page. It thanks people, says this isn't just a CV and a cover letter (and why), explains that the first step is a Sourceful interview where they tell their story their way, and says plainly that the cohort is DC-based. Whatever happens, we hope people leave knowing more and with a way to stay involved.
+- An optional five-minute primer on public AI policy, drawn from the public call, with questions that just help the ideas stick. Nothing is recorded.
+- "Start your Sourceful interview" opens the usual onboarding through a shared fellowship invite, so the interviewer knows why they came and what to ask about: their story, what draws them to public AI and which issue area, whether they're in or near DC, and what they hope to get out of this.
+- `/fellowship/review` shows organizers everyone who created a profile through that invite, with their bio, a profile excerpt and a link to their profile, plus a CSV export.
+- Along the way we tried, and set aside, a form with a primer quiz and written answers. It shipped briefly but nobody was sent to it.

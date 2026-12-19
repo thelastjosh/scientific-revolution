@@ -1,18 +1,17 @@
 /**
- * Fellowship application pilot for the Public AI Policy Fellowship.
+ * Public AI Policy Fellowship: the way in through Sourceful.
  *
- * The fellowship call is the way in, but the page is meant as an invitation
- * into the movement and a chance to understand the person, not a CV drop.
- * Applicants go through a short primer on public AI policy (with optional
- * self-checks), answer two short questions about themselves, and can opt in
- * to hear about Public AI events in DC. Our responsibility is to the person
- * in front of us, whatever happens with their application.
+ * The fellowship call links to /fellowship. That page resets expectations
+ * (this isn't just a CV and a cover letter), offers an optional primer on
+ * public AI policy, and then starts the usual Sourceful interview through a
+ * shared invite link, so applicants tell their own story in whatever form
+ * they like: a CV, a LinkedIn link, or a conversation. Organizers see who
+ * came in through that link on /fellowship/review.
  *
  * Primer text is drawn from the public call at
  * https://publicai.network/policy-fellowship/ — keep the two in step.
  * This file holds no applicant data.
  */
-import { z } from "zod";
 
 export type FellowshipIssueArea = { id: string; label: string };
 
@@ -124,95 +123,24 @@ export const FELLOWSHIP_PRIMER: FellowshipPrimerSection[] = [
 ];
 
 /**
- * Two short questions. They are there to understand the person, not to test
- * writing: what draws them, and what they hope to get out of this.
+ * Shared onboarding invite for the fellowship. The interviewer sees the
+ * description, and so does the applicant in their profile preview, so it is
+ * written to be read by both.
  */
-export const FELLOWSHIP_REFLECTION = {
-  prompt: "What draws you to public AI, and to this issue area in particular?",
-  minWords: 50,
-  maxWords: 200,
+export const FELLOWSHIP_INVITE = {
+  token: "public-ai-policy-fellowship-2027",
+  organizationId: "public-ai",
+  inviterRelationshipLabel: "Public AI Policy Fellowship",
+  description:
+    "Came in through the Public AI Policy Fellowship 2027 call (a DC-based cohort of five fellows, February to August 2027). This conversation is how we get to know you: your story, what draws you to public AI and which issue area, whether you're in or near Washington, DC, and what you hope to learn or get out of this, whether or not you're selected. Share a CV or LinkedIn if you like, or just talk.",
 } as const;
 
-export const FELLOWSHIP_HOPES = {
-  prompt:
-    "What would you most like to learn or get out of this, whether or not you're selected as a fellow?",
-  minWords: 20,
-  maxWords: 150,
-} as const;
-
-export const FELLOWSHIP_PRESENCE_OPTIONS = [
-  { id: "dc_area", label: "I live in or near Washington, DC" },
-  { id: "relocating", label: "I'll be in the DC area by February 2027" },
-  { id: "elsewhere", label: "I'm based somewhere else" },
-] as const;
-
-export type FellowshipPresence = (typeof FELLOWSHIP_PRESENCE_OPTIONS)[number]["id"];
-
-export const FELLOWSHIP_REVIEW_STATUSES = ["new", "shortlisted", "maybe", "declined"] as const;
-export type FellowshipReviewStatus = (typeof FELLOWSHIP_REVIEW_STATUSES)[number];
-
-export function countWords(text: string): number {
-  const t = text.trim();
-  return t ? t.split(/\s+/).length : 0;
-}
-
-/** Number of self-check answers that match the primer's answers. */
-export function scorePrimer(answers: Record<string, number>): number {
-  return FELLOWSHIP_PRIMER.filter((s) => answers[s.id] === s.check.answer).length;
-}
-
-export const fellowshipSubmissionSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  email: z.string().trim().toLowerCase().email().max(200),
-  issueAreaId: z.enum(FELLOWSHIP_ISSUE_AREAS.map((a) => a.id) as [string, ...string[]]),
-  presence: z.enum(
-    FELLOWSHIP_PRESENCE_OPTIONS.map((o) => o.id) as [FellowshipPresence, ...FellowshipPresence[]],
-  ),
-  /** Section id → chosen option index. */
-  primerAnswers: z.record(z.string().max(64), z.number().int().min(0).max(10)),
-  reflection: z.string().trim().min(1).max(3000),
-  hopes: z.string().trim().min(1).max(2000),
-  /** Optional link to a resume, LinkedIn or personal site. */
-  link: z
-    .string()
-    .trim()
-    .max(500)
-    .url()
-    .refine((u) => /^https?:\/\//i.test(u), "Link must start with http:// or https://")
-    .optional()
-    .or(z.literal("")),
-  /** Opt-in to hear about Public AI events in DC. */
-  eventsOptIn: z.boolean().optional(),
-  /** Honeypot: real people leave this empty. */
-  website: z.string().max(200).optional(),
-  /** Milliseconds between opening the page and submitting. */
-  elapsedMs: z.number().int().min(0).max(1000 * 60 * 60 * 24 * 30).optional(),
-});
-
-export type FellowshipSubmission = z.infer<typeof fellowshipSubmissionSchema>;
-
-/** What organizers see for one application. */
-export type FellowshipApplication = {
-  id: string;
-  createdAt: string;
+/** One person who started the Sourceful interview from the fellowship link. */
+export type FellowshipPerson = {
+  userId: string;
   name: string;
   email: string;
-  issueAreaId: string;
-  presence: FellowshipPresence;
-  reflection: string;
-  hopes: string;
-  link: string | null;
-  wordCount: number;
-  primerScore: number;
-  primerTotal: number;
-  eventsOptIn: boolean;
-  elapsedMs: number | null;
-  status: FellowshipReviewStatus;
-  reviewerNote: string | null;
-  /** Reviewer hints. They sort, they never reject. */
-  flags: string[];
-  /** True for the made-up examples seeded into the preview store. */
-  demo: boolean;
+  joinedAt: string;
+  bio: string | null;
+  profileExcerpt: string | null;
 };
-
-export type FellowshipPilotMode = "memory" | "postgres" | "closed";
