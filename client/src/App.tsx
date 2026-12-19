@@ -35,8 +35,8 @@ function Router() {
       <Route path="/profile" component={Profile} />
       <Route path="/node/:id" component={PublicProfile} />
       <Route path="/match/offer/:token" component={MatchOffer} />
-      <Route path="/fellowship" component={Fellowship} />
-      <Route path="/fellowship/review" component={FellowshipReview} />
+      <Route path="/publicai/policy-fellowship" component={Fellowship} />
+      <Route path="/publicai/policy-fellowship/review" component={FellowshipReview} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>
