@@ -19,7 +19,8 @@ import {
   type AgentIntroInput,
   type AgentIntroResult,
 } from "@shared/agent-intro";
-import { getDb } from "../db";
+import { inviteReplyTo } from "../email/interview-store";
+import { getDb, mayWrite } from "../db";
 import { sendAppEmail } from "../email/send-app-email";
 
 /** One introduction per person per day, and a ceiling for the whole door. */
@@ -33,11 +34,6 @@ export class AgentIntroError extends Error {
   ) {
     super(message);
   }
-}
-
-function mayWrite(): boolean {
-  if (process.env.VERCEL === "1") return process.env.VERCEL_ENV === "production";
-  return true;
 }
 
 function appBaseUrl(): string {
@@ -101,6 +97,7 @@ async function checkLimits(email: string): Promise<void> {
 }
 
 async function sendPersonEmail(input: AgentIntroInput, token: string, expiresAt: Date) {
+  const replyTo = await inviteReplyTo(input.person.email, token);
   const link = `${appBaseUrl()}/?invite=${encodeURIComponent(token)}`;
   const first = escapeHtml(input.person.firstName);
   const agent = escapeHtml(input.agent.name);
@@ -111,6 +108,7 @@ async function sendPersonEmail(input: AgentIntroInput, token: string, expiresAt:
   const until = expiresAt.toLocaleDateString("en-US", { month: "long", day: "numeric" });
   // Only fixed text, the person's first name and the agent's name go in the
   // email; the agent's notes stay with the invite until the person opens it.
+  const replyNote = replyTo ? "You can also reply here to tell us your story." : "";
   const html = `
     <p>Hi ${first},</p>
     <p>An AI agent called <b>${agent}</b> told us it's helping you, and shared a few notes about you${
@@ -118,8 +116,9 @@ async function sendPersonEmail(input: AgentIntroInput, token: string, expiresAt:
     }. Thank you for finding us.</p>
     <p>Sourceful is a small, community-run place for people who want to help with public-interest work. We'd love to hear from you directly. When you're ready, open your private link and spend about ten minutes telling us your story in your own words. Your agent's notes will be there for you to check, correct or ignore.</p>
     <p><a href="${link}">Continue as yourself</a></p>
+    ${replyNote ? `<p>${replyNote}</p>` : ""}
     <p>The link is just for you and works until ${escapeHtml(until)}.</p>
-    <p>If you didn't ask an agent to do this, you can ignore this email. Nothing happens unless you open the link, and nothing is shared with anyone.</p>
+    <p>If you didn't ask an agent to do this, you can ignore this email. Nothing happens unless you respond, and nothing is shared with anyone.</p>
     <p>Warmly,<br/>The Sourceful team</p>
   `;
   const text = [
@@ -133,15 +132,16 @@ async function sendPersonEmail(input: AgentIntroInput, token: string, expiresAt:
     "",
     `Continue as yourself: ${link}`,
     "",
+    replyNote,
     `The link is just for you and works until ${until}.`,
     "",
-    "If you didn't ask an agent to do this, you can ignore this email. Nothing happens unless you open the link, and nothing is shared with anyone.",
+    "If you didn't ask an agent to do this, you can ignore this email. Nothing happens unless you respond, and nothing is shared with anyone.",
     "",
     "Warmly,",
     "The Sourceful team",
   ].join("\n");
 
-  const sent = await sendAppEmail({ to: input.person.email, subject, html, text });
+  const sent = await sendAppEmail({ to: input.person.email, subject, html, text, replyTo });
   const db = getDb();
   if (db) {
     try {

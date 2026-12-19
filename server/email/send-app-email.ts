@@ -33,6 +33,7 @@ async function sendViaResend(input: SendAppEmailInput): Promise<SendAppEmailResu
     to: input.to,
     subject: input.subject,
     html: input.html,
+    text: input.text,
     replyTo,
     headers: input.headers,
   });

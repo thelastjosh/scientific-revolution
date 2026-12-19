@@ -1,3 +1,4 @@
+import { resumeInterview } from "./email/interview-store";
 import type { Express, Request, Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -29,7 +30,7 @@ import {
 } from "./onboarding-context-service";
 import { buildProfileFromPublicUrl } from "./onboarding-link-profile";
 import { getDashboardBundle } from "./dashboard-service";
-import { getDb } from "./db";
+import { getDb, mayWrite } from "./db";
 import { storage } from "./storage";
 import {
   createTaskFromDraft,
@@ -291,6 +292,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Must not cache: openingMessage is A/B random; cached responses always repeat one line.
       res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate");
       res.json({
+        interview: !token || inviteValidity === "valid"
+          ? await resumeInterview(req.get("X-Interview-Token"), token)
+          : undefined,
         openingMessage: openingMessageFromInvite(invite),
         inviteValidity,
         inviteFirstName: invite?.firstName?.trim() ?? null,
@@ -313,7 +317,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           : null,
       });
     } catch (e: unknown) {
-      console.error("[onboarding/bootstrap]", e);
+      console.error("[onboarding/bootstrap] failed");
       res.status(500).json({ message: "Failed to load onboarding" });
     }
   });
@@ -357,6 +361,7 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   app.post("/api/invites", async (req: Request, res: Response) => {
     if (!req.userId) return res.status(401).json({ message: "Sign in required" });
+    if (!mayWrite()) return res.status(403).json({ message: "Invites are disabled on previews" });
     const parsed = inviteCreateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.flatten() });
     const inviter = await storage.getUser(req.userId);

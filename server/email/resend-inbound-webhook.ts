@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { Resend } from "resend";
 import { getResendClient } from "./resend-client";
-import { applyInboundTaskEmailReply } from "./apply-inbound-task-email";
+import { routeInbound } from "./inbound";
 
 function rawBodyUtf8(req: Request): string {
   const raw = (req as Request & { rawBody?: Buffer }).rawBody;
@@ -13,7 +13,7 @@ function rawBodyUtf8(req: Request): string {
  * Resend inbound webhook: `email.received` → fetch full message, route by Reply-To token, append timeline + task history.
  */
 export function registerResendInboundWebhook(app: Express): void {
-  app.post("/internal/webhooks/resend/inbound", async (req: Request, res: Response) => {
+  app.post(["/internal/webhooks/resend/inbound", "/api/webhooks/resend/inbound"], async (req: Request, res: Response) => {
     const webhookSecret = process.env.RESEND_WEBHOOK_SIGNING_SECRET?.trim();
     if (!webhookSecret) {
       console.warn("[resend-inbound] RESEND_WEBHOOK_SIGNING_SECRET not set");
@@ -57,17 +57,17 @@ export function registerResendInboundWebhook(app: Express): void {
       return res.status(503).json({ message: "Resend API not configured" });
     }
 
-    const full = await resend.emails.receiving.get(emailId);
-    if (full.error || !full.data) {
-      console.warn("[resend-inbound] receiving.get failed", full.error?.message);
-      return res.status(502).json({ message: full.error?.message ?? "Failed to load inbound email" });
+    const full = await resend.emails.receiving.get(emailId).catch(() => null);
+    if (!full || full.error || !full.data) {
+      console.warn("[resend-inbound] receiving.get failed");
+      return res.status(502).json({ message: "Failed to load inbound email" });
     }
 
     const msg = full.data;
     const toList = [...(msg.to ?? [])];
 
     try {
-      const result = await applyInboundTaskEmailReply({
+      const result = await routeInbound({
         provider: "resend",
         externalEmailId: emailId,
         from: msg.from,
@@ -76,6 +76,14 @@ export function registerResendInboundWebhook(app: Express): void {
         bodyHtml: msg.html,
         messageIdForThread: msg.message_id,
         recipientAddresses: toList,
+        headers: msg.headers,
+        attachments: msg.attachments?.map(file => ({
+          filename: file.filename,
+          size: file.size,
+          downloadUrl: async () => (await resend.emails.receiving.attachments.get({
+            emailId, id: file.id,
+          })).data?.download_url,
+        })),
       });
       return res.status(200).json({ ok: true, ...result });
     } catch (e) {
@@ -83,8 +91,8 @@ export function registerResendInboundWebhook(app: Express): void {
       if (errMsg === "Database not configured") {
         return res.status(503).json({ message: errMsg });
       }
-      console.error("[resend-inbound] processing error", e);
-      return res.status(500).json({ message: errMsg });
+      console.error("[resend-inbound] processing error");
+      return res.status(500).json({ message: "Processing failed" });
     }
   });
 }

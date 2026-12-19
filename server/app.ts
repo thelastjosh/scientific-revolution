@@ -85,9 +85,10 @@ export async function createApp(): Promise<Express> {
       const duration = Date.now() - start;
       if (path.startsWith("/api")) {
         let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-        // Fellowship and agent-door responses hold people's names; keep them out of logs.
+        // Invitations, interviews and webhook responses can contain personal information.
         if (
           capturedJsonResponse &&
+          !/^\/api\/(onboarding|invites|webhooks|auth|profile)(?:\/|$)/i.test(path) &&
           !path.startsWith("/api/fellowship") &&
           !path.startsWith("/api/agents")
         ) {
@@ -114,6 +115,10 @@ export async function createApp(): Promise<Express> {
         ? (err as { message: string }).message
         : "Internal Server Error";
 
+    if (/^\/(api|internal)\/webhooks\//i.test(_req.path)) {
+      res.status(status).json({ message: "Webhook request failed" });
+      return;
+    }
     console.error("[express]", err);
     res.status(status).json({ message });
   });

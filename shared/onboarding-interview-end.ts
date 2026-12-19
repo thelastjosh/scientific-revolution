@@ -39,14 +39,15 @@ function interviewFlowStarted(
 export function shouldShowInChatProfilePreview(
   assistantText: string,
   allUserMessages: { text: string }[],
-  helpMeOnboardPrompt: string,
+  helpMeOnboardPrompt?: string,
 ): boolean {
   const trimmed = assistantText.trim();
   if (trimmed.length < 24) return false;
 
   const userTurns = allUserMessages;
   if (userTurns.length < 2) return false;
-  if (!interviewFlowStarted(userTurns, helpMeOnboardPrompt)) return false;
+  // A direct conversation already starts in interview mode. Only the web has an entry menu.
+  if (helpMeOnboardPrompt && !interviewFlowStarted(userTurns, helpMeOnboardPrompt)) return false;
   if (!WRAP_UP_PATTERNS.some((p) => p.test(trimmed))) return false;
   return true;
 }

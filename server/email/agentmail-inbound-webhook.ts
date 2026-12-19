@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import { Webhook } from "svix";
 import { serialization } from "agentmail";
 import { getAgentMailClient } from "./agentmail-client";
-import { applyInboundTaskEmailReply } from "./apply-inbound-task-email";
+import { routeInbound } from "./inbound";
 
 function rawBodyUtf8(req: Request): string {
   const raw = (req as Request & { rawBody?: Buffer }).rawBody;
@@ -21,7 +21,7 @@ const RECEIVED_EVENT_TYPES = new Set([
  * AgentMail inbound webhook: `message.received` → route by Reply-To token, append timeline + task history.
  */
 export function registerAgentMailInboundWebhook(app: Express): void {
-  app.post("/internal/webhooks/agentmail/inbound", async (req: Request, res: Response) => {
+  app.post(["/internal/webhooks/agentmail/inbound", "/api/webhooks/agentmail/inbound"], async (req: Request, res: Response) => {
     const webhookSecret = process.env.AGENTMAIL_WEBHOOK_SIGNING_SECRET?.trim();
     if (!webhookSecret) {
       console.warn("[agentmail-inbound] AGENTMAIL_WEBHOOK_SIGNING_SECRET not set");
@@ -58,11 +58,11 @@ export function registerAgentMailInboundWebhook(app: Express): void {
     try {
       parsed = await serialization.events.MessageReceivedEvent.parse(event);
     } catch (e) {
-      console.warn("[agentmail-inbound] parse failed", e);
+      console.warn("[agentmail-inbound] parse failed");
       return res.status(400).json({ message: "Invalid message.received payload" });
     }
     if (!parsed.ok) {
-      console.warn("[agentmail-inbound] parse invalid", parsed.errors);
+      console.warn("[agentmail-inbound] parse invalid");
       return res.status(400).json({ message: "Invalid message.received payload" });
     }
 
@@ -72,21 +72,23 @@ export function registerAgentMailInboundWebhook(app: Express): void {
 
     let bodyText = message.extractedText ?? message.text;
     let bodyHtml = message.extractedHtml ?? message.html;
-    if (!bodyText && !bodyHtml) {
-      const client = getAgentMailClient();
+    const client = getAgentMailClient();
+    let details = message;
+    if ((!bodyText && !bodyHtml) || (!Object.keys(message.headers ?? {}).length && process.env.ONBOARDING_EMAIL_INBOX)) {
       if (client) {
         try {
           const full = await client.inboxes.messages.get(inboxId, emailId);
-          bodyText = full.extractedText ?? full.text;
-          bodyHtml = full.extractedHtml ?? full.html;
+          details = full;
+          bodyText ||= full.extractedText ?? full.text;
+          bodyHtml ||= full.extractedHtml ?? full.html;
         } catch (e) {
-          console.warn("[agentmail-inbound] messages.get failed", e);
+          console.warn("[agentmail-inbound] messages.get failed");
         }
       }
     }
 
     try {
-      const result = await applyInboundTaskEmailReply({
+      const result = await routeInbound({
         provider: "agentmail",
         externalEmailId: emailId,
         from: message.from,
@@ -95,6 +97,18 @@ export function registerAgentMailInboundWebhook(app: Express): void {
         bodyHtml,
         messageIdForThread: emailId,
         recipientAddresses: message.to ?? [],
+        inboxId,
+        // Flagged events retain task routing but can never start an interview.
+        headers: eventType === "message.received" && details.headers
+          ? { ...(details.references?.length ? { references: details.references.join(" ") } : {}), ...details.headers }
+          : undefined,
+        attachments: details.attachments?.map(file => ({
+          filename: file.filename,
+          size: file.size,
+          downloadUrl: async () => (await client?.inboxes.messages.getAttachment(
+            inboxId, emailId, file.attachmentId,
+          ))?.downloadUrl,
+        })),
       });
       return res.status(200).json({ ok: true, ...result });
     } catch (e) {
@@ -102,8 +116,8 @@ export function registerAgentMailInboundWebhook(app: Express): void {
       if (msg === "Database not configured") {
         return res.status(503).json({ message: msg });
       }
-      console.error("[agentmail-inbound] processing error", e);
-      return res.status(500).json({ message: msg });
+      console.error("[agentmail-inbound] processing error");
+      return res.status(500).json({ message: "Processing failed" });
     }
   });
 }

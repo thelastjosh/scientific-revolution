@@ -8,7 +8,7 @@ import { ProfileSummaryDrawer } from "./ProfileSummaryDrawer";
 import { InlineProfilePreview } from "./InlineProfilePreview";
 import { ProfilePreviewFollowUp } from "./ProfilePreviewFollowUp";
 import { shouldShowOnboardingBlock } from "./onboarding-intent";
-import { shouldShowInChatProfilePreview } from "./onboarding-interview-end";
+import { shouldShowInChatProfilePreview } from "@shared/onboarding-interview-end";
 import { WhatIsSrOriginsBlock } from "./WhatIsSrOriginsBlock";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -177,6 +177,14 @@ export function HomeChatPanel({
         if (cancelled) return;
         setInviteFirstName(bootstrap.inviteFirstName);
         setInviteProfile(bootstrap.inviteProfile);
+        if (bootstrap.interview?.length) {
+          setMessages([
+            ...bootstrap.interview.map(m => ({ id: id(), role: m.role, text: m.content })),
+            { id: id(), role: "assistant", text: "", authCardMode: "register" },
+          ]);
+        } else if (window.location.hash.startsWith("#resume=")) {
+          setBootstrapError("That interview link is unavailable. You can start a new conversation here.");
+        }
         if (inviteToken) {
           const liveValidity = await validateInvite(inviteToken);
           if (!cancelled) setInviteValidity(liveValidity);

@@ -117,6 +117,18 @@ export const inviteRedemptions = pgTable(
 
 export type InviteRedemption = typeof inviteRedemptions.$inferSelect;
 
+/** A conversation before the person has a Sourceful account. */
+export const emailInterviews = pgTable("email_interviews", {
+  id: text("id").primaryKey(),
+  sender: text("sender").notNull(),
+  inviteToken: varchar("invite_token", { length: 128 })
+    .references(() => onboardingInvites.token, { onDelete: "cascade" }),
+  messages: jsonb("messages").$type<{ role: "user" | "assistant"; content: string }[]>()
+    .notNull().default(sql`'[]'::jsonb`),
+  resumeToken: text("resume_token").unique(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const emailEvents = pgTable("email_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),

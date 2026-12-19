@@ -8,12 +8,7 @@
 import { desc, eq } from "drizzle-orm";
 import { FELLOWSHIP_INVITE, type FellowshipPerson } from "@shared/fellowship-pilot";
 import { inviteRedemptions, onboardingInvites, organizations, users } from "@shared/schema";
-import { getDb } from "../db";
-
-function mayWrite(): boolean {
-  if (process.env.VERCEL === "1") return process.env.VERCEL_ENV === "production";
-  return true;
-}
+import { getDb, mayWrite } from "../db";
 
 let ensured: Promise<boolean> | null = null;
 

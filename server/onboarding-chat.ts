@@ -1,3 +1,4 @@
+import { shouldShowInChatProfilePreview } from "@shared/onboarding-interview-end";
 import Anthropic from "@anthropic-ai/sdk";
 import type { MessageParam } from "@anthropic-ai/sdk/resources/messages";
 import type { OnboardingInvite } from "@shared/schema";
@@ -21,7 +22,7 @@ export function getAnthropicModel(): string {
   return process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL;
 }
 
-type ChatTurn = { role: "user" | "assistant"; content: string };
+export type ChatTurn = { role: "user" | "assistant"; content: string };
 
 /**
  * Strip leading assistant-only content (deterministic opening) so Anthropic
@@ -56,6 +57,7 @@ export async function completeOnboardingReply(
   invite: OnboardingInvite | null,
   messages: ChatTurn[],
   entryOpeningLine?: string | null,
+  directInterview = false,
 ): Promise<string> {
   if (!hasUserMessage(messages)) {
     const err = new Error("At least one user message is required");
@@ -109,11 +111,16 @@ export async function completeOnboardingReply(
     throw err;
   }
 
-  const client = new Anthropic({ apiKey });
+  const client = new Anthropic({
+    apiKey,
+    ...(directInterview ? { timeout: 18_000, maxRetries: 0 } : {}),
+  });
   const response = await client.messages.create({
     model: getAnthropicModel(),
     max_tokens: 640,
-    system,
+    system: directInterview
+      ? system + "\nAsk one question at a time. Once you understand their story, interests and how they want to help, end with a short profile summary starting with ‘Profile summary’. The host handles sign-up and links."
+      : system,
     messages: anthropicMessages,
   });
 
@@ -121,5 +128,18 @@ export async function completeOnboardingReply(
   if (!textBlock || textBlock.type !== "text") {
     throw new Error("No text in model response");
   }
-  return textBlock.text.trim();
+  const text = textBlock.text.trim();
+  if (!text) throw new Error("Empty model reply");
+  return text;
+}
+
+/** Messaging channels supply the conversation and handle delivery and sign-up themselves. */
+export async function advanceInterview(
+  invite: OnboardingInvite | null,
+  messages: ChatTurn[],
+  complete = completeOnboardingReply,
+) {
+  const reply = await complete(invite, messages, null, true);
+  const answers = messages.filter(m => m.role === "user").map(m => ({ text: m.content }));
+  return { reply, ready: shouldShowInChatProfilePreview(reply, answers) };
 }
