@@ -5,6 +5,7 @@ import {
   FELLOWSHIP_COHORT,
   FELLOWSHIP_ISSUE_AREAS,
   FELLOWSHIP_PRESENCE_OPTIONS,
+  FELLOWSHIP_HOPES,
   FELLOWSHIP_PRIMER,
   FELLOWSHIP_REFLECTION,
   FELLOWSHIP_REVIEW_STATUSES,
@@ -91,6 +92,7 @@ export function registerFellowshipPilotRoutes(app: Express): void {
         presenceOptions: FELLOWSHIP_PRESENCE_OPTIONS,
         primer: FELLOWSHIP_PRIMER,
         reflection: FELLOWSHIP_REFLECTION,
+        hopes: FELLOWSHIP_HOPES,
         canReview: canReview(req),
       });
     }),

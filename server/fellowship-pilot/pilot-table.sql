@@ -15,6 +15,7 @@ create table if not exists public.fellowship_applications (
   issue_area_id  varchar(64) not null,
   presence       varchar(32) not null,
   reflection     text not null,
+  hopes          text not null default '',
   link           text,
   word_count     integer not null default 0,
   primer_score   integer not null default 0,
@@ -28,6 +29,7 @@ create table if not exists public.fellowship_applications (
   updated_at     timestamptz not null default now(),
   constraint fellowship_applications_cohort_email unique (cohort_key, email)
 );
+alter table public.fellowship_applications add column if not exists hopes text not null default '';
 alter table public.fellowship_applications enable row level security;
 alter table public.fellowship_applications force row level security;
 revoke all on public.fellowship_applications from anon, authenticated;

@@ -64,6 +64,7 @@ function toRow(input: FellowshipSubmission, id: string, createdAt: Date): Stored
     issueAreaId: input.issueAreaId,
     presence: input.presence,
     reflection: input.reflection,
+    hopes: input.hopes,
     link: input.link ? input.link : null,
     wordCount: countWords(input.reflection),
     primerScore: scorePrimer(input.primerAnswers),
@@ -97,6 +98,8 @@ function demoRows(): StoredRow[] {
       presence: "dc_area",
       reflection:
         "I'd start with: what compute can a regional public university get today for teaching, not research? Staffers hear a lot about frontier labs and very little about the instructors who can't run a model in class. The answer is concrete, it touches constituents in almost every district, and it shows quickly where existing programs stop. It also sets up the next question, which is who should run a teaching allocation and how big it needs to be. This is a made-up example seeded into the preview so organizers can see the review page.",
+      hopes:
+        "I'd like to understand how a staffer actually decides what to read, and to meet people in DC working on public compute. Even if I'm not selected, I'd love to join the seminar.",
       wordCount: 0,
       primerScore: 4,
       eventsOptIn: true,
@@ -112,6 +115,7 @@ function demoRows(): StoredRow[] {
       presence: "elsewhere",
       reflection:
         "Certainly! In today's rapidly evolving landscape, AI governance plays a pivotal role. This is a made-up example of a low-effort application, seeded so organizers can see how the review flags look.",
+      hopes: "Gain valuable experience.",
       wordCount: 0,
       primerScore: 1,
       eventsOptIn: false,
@@ -159,6 +163,7 @@ create table if not exists public.fellowship_applications (
   issue_area_id  varchar(64) not null,
   presence       varchar(32) not null,
   reflection     text not null,
+  hopes          text not null default '',
   link           text,
   word_count     integer not null default 0,
   primer_score   integer not null default 0,
@@ -172,6 +177,7 @@ create table if not exists public.fellowship_applications (
   updated_at     timestamptz not null default now(),
   constraint fellowship_applications_cohort_email unique (cohort_key, email)
 );
+alter table public.fellowship_applications add column if not exists hopes text not null default '';
 alter table public.fellowship_applications enable row level security;
 alter table public.fellowship_applications force row level security;
 revoke all on public.fellowship_applications from anon, authenticated;
@@ -185,6 +191,7 @@ type DbRow = {
   issue_area_id: string;
   presence: string;
   reflection: string;
+  hopes: string;
   link: string | null;
   word_count: number;
   primer_score: number;
@@ -196,7 +203,7 @@ type DbRow = {
 };
 
 const SELECT_COLUMNS = sql.raw(
-  "id, created_at, name, email, issue_area_id, presence, reflection, link, word_count, primer_score, primer_total, events_opt_in, elapsed_ms, status, reviewer_note",
+  "id, created_at, name, email, issue_area_id, presence, reflection, hopes, link, word_count, primer_score, primer_total, events_opt_in, elapsed_ms, status, reviewer_note",
 );
 
 function fromDb(r: DbRow): StoredRow {
@@ -208,6 +215,7 @@ function fromDb(r: DbRow): StoredRow {
     issueAreaId: r.issue_area_id,
     presence: r.presence as FellowshipPresence,
     reflection: r.reflection,
+    hopes: r.hopes,
     link: r.link,
     wordCount: Number(r.word_count),
     primerScore: Number(r.primer_score),
@@ -253,11 +261,11 @@ class PostgresStore implements FellowshipStore {
     const row = toRow(input, randomUUID(), new Date());
     const result = await this.db().execute(sql`
       insert into fellowship_applications
-        (id, cohort_key, name, email, issue_area_id, presence, reflection, link,
+        (id, cohort_key, name, email, issue_area_id, presence, reflection, hopes, link,
          word_count, primer_score, primer_total, events_opt_in, elapsed_ms, ip_hash)
       values
         (${row.id}, 'policy-fellowship-2027', ${row.name}, ${row.email}, ${row.issueAreaId},
-         ${row.presence}, ${row.reflection}, ${row.link}, ${row.wordCount}, ${row.primerScore},
+         ${row.presence}, ${row.reflection}, ${row.hopes}, ${row.link}, ${row.wordCount}, ${row.primerScore},
          ${row.primerTotal}, ${row.eventsOptIn}, ${row.elapsedMs}, ${meta.ipHash})
       on conflict (cohort_key, email) do nothing
       returning id
@@ -336,7 +344,9 @@ export function withFlags(rows: StoredRow[]): FellowshipApplication[] {
     if (r.elapsedMs !== null && r.elapsedMs < 3 * 60 * 1000) {
       flags.push(`Done in ${Math.max(1, Math.round(r.elapsedMs / 60000))} min`);
     }
-    if (CHATBOT_ARTIFACTS.some((re) => re.test(r.reflection))) flags.push("Chatbot phrasing");
+    if (CHATBOT_ARTIFACTS.some((re) => re.test(r.reflection) || re.test(r.hopes))) {
+      flags.push("Chatbot phrasing");
+    }
     if ((seen.get(normalizeForDup(r.reflection)) ?? 0) > 1) flags.push("Same text as another");
     return { ...r, flags };
   });

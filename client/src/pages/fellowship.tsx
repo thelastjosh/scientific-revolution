@@ -29,6 +29,7 @@ type PilotInfo = {
   presenceOptions: { id: string; label: string }[];
   primer: FellowshipPrimerSection[];
   reflection: { prompt: string; minWords: number; maxWords: number };
+  hopes: { prompt: string; minWords: number; maxWords: number };
   canReview: boolean;
 };
 
@@ -58,6 +59,7 @@ export default function FellowshipPage() {
   const [email, setEmail] = useState("");
   const [presence, setPresence] = useState("");
   const [reflection, setReflection] = useState("");
+  const [hopes, setHopes] = useState("");
   const [link, setLink] = useState("");
   const [eventsOptIn, setEventsOptIn] = useState(false);
   const [website, setWebsite] = useState("");
@@ -81,6 +83,7 @@ export default function FellowshipPage() {
   }, [params]);
 
   const words = countWords(reflection);
+  const hopesWords = countWords(hopes);
   const allAnswered = !!info && info.primer.every((s) => answers[s.id] !== undefined);
 
   const canSubmit =
@@ -92,6 +95,8 @@ export default function FellowshipPage() {
     !!presence &&
     words >= info.reflection.minWords &&
     words <= info.reflection.maxWords &&
+    hopesWords >= info.hopes.minWords &&
+    hopesWords <= info.hopes.maxWords &&
     !submitting;
 
   const submit = async () => {
@@ -108,6 +113,7 @@ export default function FellowshipPage() {
           presence,
           primerAnswers: answers,
           reflection,
+          hopes,
           link,
           eventsOptIn,
           website,
@@ -151,9 +157,18 @@ export default function FellowshipPage() {
         <p className={labelCls}>{cohort.organizer} · via Sourceful</p>
         <h1 className="text-lg uppercase tracking-widest">{cohort.name}</h1>
         <p className="text-sm">
-          Applying takes about 15 minutes. First, a short primer on public AI policy with a quick
-          check after each part. Then one short reflection and your details. No resume or cover
-          letter needed.
+          This isn't a typical application. There's no CV to upload and no cover letter to write.
+          AI can write those for anyone, and they don't tell us much about you.
+        </p>
+        <p className="text-sm">
+          Instead, think of the next 15 minutes as a short introduction to public AI policy and a
+          chance for us to get to know you. You'll read a primer on what fellows work on, with a
+          few questions to check your understanding, then tell us in your own words what draws you
+          here and what you hope to get out of it.
+        </p>
+        <p className="text-sm">
+          Only five people will become fellows this year. Whatever happens with your application,
+          we hope you come away knowing more, and with a way to stay involved in the movement.
         </p>
         <div className="border border-border p-3 text-sm">
           <strong>{cohort.locationNote}</strong>
@@ -194,31 +209,38 @@ export default function FellowshipPage() {
         </Alert>
       ) : done ? (
         <Alert>
-          <AlertTitle>Thanks, your application is in</AlertTitle>
+          <AlertTitle>Thank you, we're glad you're here</AlertTitle>
           <AlertDescription className="space-y-2">
             <p>
-              Organizers review applications as they arrive and will write to you at {email}. You
-              don't need to send anything else.
+              We read every application ourselves. When we have news or questions, we'll write to you
+              at {email}. You don't need to send anything else.
             </p>
-            <p>
-              The{" "}
-              <a href={cohort.seminarUrl} className="underline" target="_blank" rel="noreferrer">
-                Public AI Seminar
-              </a>{" "}
-              is open to everyone if you'd like to meet the community in the meantime.
-            </p>
-            <p>
-              Want to help public AI in other ways?{" "}
-              <button type="button" className="underline" onClick={() => setLocation("/")}>
-                Tell Sourceful how you can help
-              </button>
-              .
-            </p>
+            <p>Whatever happens with the fellowship, there are ways to stay involved:</p>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>
+                The{" "}
+                <a href={cohort.seminarUrl} className="underline" target="_blank" rel="noreferrer">
+                  Public AI Seminar
+                </a>{" "}
+                is open to everyone.
+              </li>
+              {eventsOptIn ? <li>We'll let you know about Public AI events in DC.</li> : null}
+              <li>
+                <button type="button" className="underline" onClick={() => setLocation("/")}>
+                  Tell Sourceful how you'd like to help
+                </button>
+                , and we'll look for a fit beyond the fellowship.
+              </li>
+            </ul>
           </AlertDescription>
         </Alert>
       ) : step === "primer" ? (
         <section className="space-y-5">
           <h2 className={labelCls}>Part 1 of 2 · Primer</h2>
+          <p className="text-xs text-muted-foreground">
+            The questions aren't pass or fail. They're here to help the ideas stick, and you'll see
+            the answer right away.
+          </p>
           {info.primer.map((s, i) => {
             const picked = answers[s.id];
             const answered = picked !== undefined;
@@ -232,7 +254,7 @@ export default function FellowshipPage() {
                     {p}
                   </p>
                 ))}
-                <p className={labelCls}>Quick check</p>
+                <p className={labelCls}>Check your understanding</p>
                 <p className="text-sm">{s.check.question}</p>
                 <div className="space-y-1">
                   {s.check.options.map((o, idx) => (
@@ -271,7 +293,11 @@ export default function FellowshipPage() {
         </section>
       ) : (
         <section className="space-y-5">
-          <h2 className={labelCls}>Part 2 of 2 · Your application</h2>
+          <h2 className={labelCls}>Part 2 of 2 · About you</h2>
+          <p className="text-xs text-muted-foreground">
+            Please write these yourself, in your own voice. Short and honest is better than
+            polished.
+          </p>
 
           <div className="space-y-2">
             <p className={labelCls}>Issue area</p>
@@ -290,7 +316,7 @@ export default function FellowshipPage() {
           </div>
 
           <div className="space-y-1">
-            <p className={labelCls}>Reflection</p>
+            <p className={labelCls}>What draws you</p>
             <p className="text-sm">{info.reflection.prompt}</p>
             <Textarea
               value={reflection}
@@ -302,6 +328,22 @@ export default function FellowshipPage() {
               className={`text-xs ${words > 0 && (words < info.reflection.minWords || words > info.reflection.maxWords) ? "text-destructive" : "text-muted-foreground"}`}
             >
               {words} words ({info.reflection.minWords}–{info.reflection.maxWords})
+            </p>
+          </div>
+
+          <div className="space-y-1">
+            <p className={labelCls}>What you hope for</p>
+            <p className="text-sm">{info.hopes.prompt}</p>
+            <Textarea
+              value={hopes}
+              onChange={(e) => setHopes(e.target.value)}
+              rows={5}
+              className="rounded-none text-sm"
+            />
+            <p
+              className={`text-xs ${hopesWords > 0 && (hopesWords < info.hopes.minWords || hopesWords > info.hopes.maxWords) ? "text-destructive" : "text-muted-foreground"}`}
+            >
+              {hopesWords} words ({info.hopes.minWords}–{info.hopes.maxWords})
             </p>
           </div>
 

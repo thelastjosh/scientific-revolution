@@ -1,10 +1,12 @@
 /**
  * Fellowship application pilot for the Public AI Policy Fellowship.
  *
- * Applicants go through a short primer on public AI policy (with quick
- * self-checks), write one short reflection, and can opt in to hear about
- * Public AI events in DC. The goal is a light, educational step that is
- * quick for organizers to read, rather than a cover letter or a work sample.
+ * The fellowship call is the way in, but the page is meant as an invitation
+ * into the movement and a chance to understand the person, not a CV drop.
+ * Applicants go through a short primer on public AI policy (with optional
+ * self-checks), answer two short questions about themselves, and can opt in
+ * to hear about Public AI events in DC. Our responsibility is to the person
+ * in front of us, whatever happens with their application.
  *
  * Primer text is drawn from the public call at
  * https://publicai.network/policy-fellowship/ — keep the two in step.
@@ -121,11 +123,21 @@ export const FELLOWSHIP_PRIMER: FellowshipPrimerSection[] = [
   },
 ];
 
+/**
+ * Two short questions. They are there to understand the person, not to test
+ * writing: what draws them, and what they hope to get out of this.
+ */
 export const FELLOWSHIP_REFLECTION = {
-  prompt:
-    "In your issue area, what is one question you'd want to help a congressional staffer answer first, and why that one?",
-  minWords: 100,
+  prompt: "What draws you to public AI, and to this issue area in particular?",
+  minWords: 50,
   maxWords: 200,
+} as const;
+
+export const FELLOWSHIP_HOPES = {
+  prompt:
+    "What would you most like to learn or get out of this, whether or not you're selected as a fellow?",
+  minWords: 20,
+  maxWords: 150,
 } as const;
 
 export const FELLOWSHIP_PRESENCE_OPTIONS = [
@@ -159,6 +171,7 @@ export const fellowshipSubmissionSchema = z.object({
   /** Section id → chosen option index. */
   primerAnswers: z.record(z.string().max(64), z.number().int().min(0).max(10)),
   reflection: z.string().trim().min(1).max(3000),
+  hopes: z.string().trim().min(1).max(2000),
   /** Optional link to a resume, LinkedIn or personal site. */
   link: z
     .string()
@@ -187,6 +200,7 @@ export type FellowshipApplication = {
   issueAreaId: string;
   presence: FellowshipPresence;
   reflection: string;
+  hopes: string;
   link: string | null;
   wordCount: number;
   primerScore: number;

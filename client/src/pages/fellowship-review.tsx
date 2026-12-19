@@ -91,7 +91,7 @@ export default function FellowshipReviewPage() {
   };
 
   const exportCsv = () => {
-    const header = ["status", "name", "email", "issue_area", "based", "primer", "words", "events", "flags", "link", "note", "submitted"];
+    const header = ["status", "name", "email", "issue_area", "based", "primer", "words", "events", "flags", "draws_them", "hopes", "link", "note", "submitted"];
     const lines = visible.map((r) =>
       [
         r.status,
@@ -103,6 +103,8 @@ export default function FellowshipReviewPage() {
         r.wordCount,
         r.eventsOptIn ? "yes" : "",
         r.flags.join("; "),
+        r.reflection,
+        r.hopes,
         r.link,
         r.reviewerNote,
         r.createdAt,
@@ -145,7 +147,8 @@ export default function FellowshipReviewPage() {
       <header className="space-y-1">
         <h1 className="text-lg uppercase tracking-widest">Fellowship applications</h1>
         <p className="text-xs text-muted-foreground">
-          Flags help you sort. Nothing is rejected automatically.
+          Each of these is a person who wants to be part of public AI. Flags help you sort, and
+          nothing is rejected automatically.
           {mode === "memory" ? " Preview: these rows live in memory, include made-up examples, and reset on restart." : ""}
         </p>
       </header>
@@ -216,7 +219,10 @@ export default function FellowshipReviewPage() {
                     {r.eventsOptIn ? " · wants DC event news" : ""}
                     {r.demo ? " · made-up example" : ""}
                   </p>
+                  <p className={labelCls}>What draws them</p>
                   <div className="whitespace-pre-wrap border-l-2 border-border pl-3">{r.reflection}</div>
+                  <p className={labelCls}>What they hope for</p>
+                  <div className="whitespace-pre-wrap border-l-2 border-border pl-3">{r.hopes}</div>
                   {r.link ? (
                     <p className="text-xs">
                       Link:{" "}
