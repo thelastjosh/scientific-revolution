@@ -34,7 +34,7 @@ export const FELLOWSHIP_COHORT = {
   name: "Public AI Policy Fellowship",
   organizer: "Public AI Network",
   callUrl: "https://publicai.network/policy-fellowship/",
-  seminarUrl: "https://publicai.network/seminar/",
+  seminarUrl: "https://publicai.network/seminar.html",
   basedIn: "Washington, DC",
   locationNote:
     "This is a DC-based cohort. Fellows meet in person in Washington, DC, and do the rest of the work remotely, so you should live in or near DC for the pilot.",
