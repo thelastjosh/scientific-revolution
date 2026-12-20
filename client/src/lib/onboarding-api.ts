@@ -5,6 +5,7 @@ export type { LinkDerivedProfile };
 
 export type OnboardingBootstrap = {
   openingMessage: string;
+  interview?: { role: "assistant" | "user"; content: string }[];
   inviteValidity?: "valid" | "expired_time" | "exhausted_uses" | "revoked" | "not_found";
   inviteFirstName: string | null;
   inviteProfile: {
@@ -30,7 +31,11 @@ export async function fetchOnboardingBootstrap(
   const q = inviteToken
     ? `?invite=${encodeURIComponent(inviteToken)}`
     : "";
-  const r = await fetch(`/api/onboarding/bootstrap${q}`, { cache: "no-store" });
+  const token = new URLSearchParams(window.location.hash.slice(1)).get("resume");
+  const r = await fetch(`/api/onboarding/bootstrap${q}`, {
+    cache: "no-store",
+    headers: token && /^[a-f0-9]{64}$/.test(token) ? { "X-Interview-Token": token } : {},
+  });
   if (!r.ok) {
     throw new Error(`Bootstrap failed (${r.status})`);
   }

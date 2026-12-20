@@ -6,6 +6,17 @@ Project management
 - [SPECIFICATION.md](SPECIFICATION.md) — product direction and surfaces.
 - [ARCHITECTURE-AGENT-GATEWAY.md](ARCHITECTURE-AGENT-GATEWAY.md) — federated org agent registry and Sail ↔ agent network contract.
 
+## Email interviews (optional)
+
+1. Apply migration 0014 with `npm run db:migrate`. Configure outbound email and the corresponding webhook signing secret below. Subscribe AgentMail to `message.received` at `/api/webhooks/agentmail/inbound` or Resend to `email.received` at `/api/webhooks/resend/inbound`. The original `/internal/webhooks/…` paths still work on Express.
+2. Set `APP_BASE_URL` to the public HTTPS origin, `ONBOARDING_EMAIL_INBOX` to a dedicated address like `join@example.org` and `ONBOARDING_EMAIL_SECRET` to a separate random secret of at least 32 characters. Use a short mailbox name (1–11 letters, digits, dots, underscores or hyphens). Verify that your provider preserves the full plus address, original message ID and mail headers. The plus tag routes replies back to that sender's interview. Removing the inbox setting disables interviews. Previews never process inbound mail.
+3. Direct mail starts a new interview. We accept up to three new interviews per sender in 24 hours and 60 across the inbox in an hour. Signed replies can continue an existing interview at either limit. To give it context, set `ONBOARDING_EMAIL_DEFAULT_INVITE_TOKEN` to a valid shared invite already in the database. For the fellowship, visit the fellowship page in production first to create the shared invite. Replies to personal invitations use their own invite instead.
+4. Configure `ANTHROPIC_API_KEY`. Each thread gets up to `ONBOARDING_EMAIL_MAX_TURNS` replies (1–30, default 10). At wrap-up, the limit or a model outage, a private seven-day link opens the conversation and the usual sign-up card. A reply never signs anyone in or redeems an invite.
+
+Treat the inbox as a public entry point. Set provider spam and volume controls before enabling it. The interview stores the sender, messages and a short excerpt of the first supported CV (PDF or DOCX up to 4 MiB) in Postgres. Link expiry does not delete this history. A delivery is claimed once per provider and message ID. Check `email_events` for interview rows marked `failed` or stuck at `received` before following up manually. An ambiguous send is never retried automatically.
+
+Run `npm run test:email` for local checks without provider credentials.
+
 ## Environment (task email / Resend)
 
 | Variable | Purpose |

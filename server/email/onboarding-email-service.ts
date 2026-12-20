@@ -1,5 +1,6 @@
 import { emailEvents } from "@shared/schema";
-import { getDb } from "../db";
+import { inviteReplyTo } from "./interview-store";
+import { getDb, mayWrite } from "../db";
 import { sendAppEmail } from "./send-app-email";
 
 function appBaseUrl(): string {
@@ -16,6 +17,7 @@ async function logEmailEvent(input: {
   errorMessage?: string | null;
   payload?: Record<string, unknown>;
 }) {
+  if (!mayWrite()) return;
   const db = getDb();
   if (!db) return;
   try {
@@ -46,17 +48,21 @@ export async function sendInviteEmail(input: {
   creatorUserId?: string | null;
 }) {
   const inviteUrl = `${appBaseUrl()}/?invite=${encodeURIComponent(input.inviteToken)}`;
+  if (!mayWrite()) return { sent: false as const, reason: "preview", inviteUrl };
+  const replyTo = await inviteReplyTo(input.recipientEmail, input.inviteToken);
   const subject = `${input.inviterName} invited you to Sourceful`;
   const html = `
     <p>${input.inviterName} invited you to join Sourceful.</p>
     ${input.organizationName ? `<p>Organization context: <b>${input.organizationName}</b></p>` : ""}
     ${input.contextSummary ? `<p>${input.contextSummary}</p>` : ""}
+    ${replyTo ? "<p>You can also reply to this email to start the interview. What would you like to work on?</p>" : ""}
     <p><a href="${inviteUrl}">Accept invite</a></p>
   `;
 
   const sendResult = await sendAppEmail({
     to: input.recipientEmail,
     subject,
+    replyTo,
     html,
   });
   if (!sendResult.ok) {

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { networkTasks } from "@shared/schema";
 import { getDb } from "../db";
 import { appendCommunicationEvent } from "../network-communication-service";
@@ -17,11 +17,11 @@ export function parseMailbox(addr: string): string {
 
 export function findRouteTokenInRecipients(addresses: string[]): string | null {
   for (const raw of addresses) {
-    const email = parseMailbox(raw).toLowerCase();
+    const email = parseMailbox(raw);
     const at = email.lastIndexOf("@");
     if (at <= 0) continue;
     const local = email.slice(0, at);
-    const tok = tokenFromReplyLocalPart(local);
+    const tok = tokenFromReplyLocalPart(local.replace(/^reply-/i, "reply-"));
     if (tok) return tok;
   }
   return null;
@@ -50,21 +50,9 @@ export async function applyInboundTaskEmailReply(input: {
   recipientAddresses: string[];
 }): Promise<{ routed: boolean; taskId?: string }> {
   const token = findRouteTokenInRecipients(input.recipientAddresses);
-  if (!token) {
-    console.info(`[${input.provider}-inbound] no routing token in recipients`, {
-      emailId: input.externalEmailId,
-      to: input.recipientAddresses,
-    });
-    return { routed: false };
-  }
-
+  if (!token) return { routed: false };
   const decoded = decodeTaskEmailRouteToken(token);
-  if (!decoded) {
-    console.info(`[${input.provider}-inbound] invalid or expired route token`, {
-      emailId: input.externalEmailId,
-    });
-    return { routed: false };
-  }
+  if (!decoded) return { routed: false };
 
   const db = getDb();
   if (!db) {
@@ -74,10 +62,6 @@ export async function applyInboundTaskEmailReply(input: {
   const taskRows = await db.select().from(networkTasks).where(eq(networkTasks.id, decoded.taskId)).limit(1);
   const task = taskRows[0];
   if (!task || task.ownerUserId !== decoded.ownerUserId) {
-    console.info(`[${input.provider}-inbound] unknown task or owner mismatch`, {
-      emailId: input.externalEmailId,
-      taskId: decoded.taskId,
-    });
     return { routed: false };
   }
 
@@ -85,6 +69,22 @@ export async function applyInboundTaskEmailReply(input: {
   const body = inboundBodyText(input.bodyText, input.bodyHtml);
   const traceId = `inbound-${input.externalEmailId}`;
   const dedupeKey = `${input.provider}:inbound:${input.externalEmailId}`;
+
+  // Claim the provider message once, even when two deliveries race.
+  const entry = {
+    kind: "email_reply_received", at: new Date().toISOString(), from: input.from,
+    subject: input.subject, emailId: input.externalEmailId, provider: input.provider,
+  };
+  const ref = JSON.stringify([{ system: input.provider, id: `inbound:${input.externalEmailId}` }]);
+  const [claimed] = await db.update(networkTasks).set({
+    history: sql`${networkTasks.history} || ${JSON.stringify([entry])}::jsonb`,
+    externalRefs: sql`${networkTasks.externalRefs} || ${ref}::jsonb`,
+    updatedAt: new Date(),
+  }).where(and(
+    eq(networkTasks.id, task.id),
+    sql`NOT (${networkTasks.externalRefs} @> ${ref}::jsonb)`,
+  )).returning({ id: networkTasks.id });
+  if (!claimed) return { routed: true, taskId: task.id };
 
   if (orgId) {
     try {
@@ -101,36 +101,9 @@ export async function applyInboundTaskEmailReply(input: {
         payload: { emailId: input.externalEmailId, subject: input.subject },
       });
     } catch (e) {
-      console.error(`[${input.provider}-inbound] appendCommunicationEvent`, e);
+      console.error(`[${input.provider}-inbound] appendCommunicationEvent`);
     }
-  }
 
-  const hist = [
-    ...(task.history ?? []),
-    {
-      kind: "email_reply_received",
-      at: new Date().toISOString(),
-      from: input.from,
-      subject: input.subject,
-      emailId: input.externalEmailId,
-      provider: input.provider,
-    },
-  ];
-  const refs = [
-    ...(task.externalRefs ?? []),
-    { system: input.provider, id: `inbound:${input.externalEmailId}` },
-  ];
-
-  await db
-    .update(networkTasks)
-    .set({
-      history: hist,
-      externalRefs: refs,
-      updatedAt: new Date(),
-    })
-    .where(eq(networkTasks.id, task.id));
-
-  if (orgId) {
     const agent = await getAgentByOrganizationId(orgId);
     const manifest = agent?.capabilityManifest ?? [];
     if (agent && agent.status === "active" && manifest.includes("email")) {

@@ -44,7 +44,7 @@ export async function extractCvText(input: {
       const parsed = await parser.getText();
       text = parsed.text ?? "";
     } catch (error) {
-      console.warn("[onboarding-cv] PDF parsing unavailable in runtime", error);
+      console.warn("[onboarding-cv] PDF parsing unavailable in runtime");
       throw new Error(
         "PDF parsing is unavailable in this runtime. Please upload DOCX or TXT, or enable PDF runtime dependencies (@napi-rs/canvas)."
       );

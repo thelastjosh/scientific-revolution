@@ -16,3 +16,9 @@ export function getDb() {
   }
   return drizzle(pool, { schema });
 }
+
+// Vercel previews share the production database.
+export function mayWrite(): boolean {
+  if (process.env.VERCEL === "1") return process.env.VERCEL_ENV === "production";
+  return true;
+}

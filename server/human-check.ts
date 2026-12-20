@@ -78,7 +78,7 @@ const used = new Map<string, number>();
 function rememberUsed(challenge: string, expires: number): boolean {
   const now = Math.floor(Date.now() / 1000);
   if (used.size > 5000) {
-    for (const [k, exp] of used) if (exp < now) used.delete(k);
+    used.forEach((exp, k) => { if (exp < now) used.delete(k); });
   }
   if (used.has(challenge)) return false;
   used.set(challenge, expires);
