@@ -6,6 +6,7 @@ import {
   fetchConnectorCatalog,
   fetchMyConnectors,
   patchMyConnector,
+  requestSlackCode,
   testMyConnector,
   upsertMyConnector,
 } from "@/lib/connectors-api";
@@ -19,7 +20,7 @@ function findMine(connectors: UserConnectorDto[], id: ConnectorId) {
   return connectors.find((c) => c.provider === id);
 }
 
-function TelegramSetupCard({
+function ConnectorSetupCard({
   catalog,
   mine,
   actionButtonClass,
@@ -30,31 +31,44 @@ function TelegramSetupCard({
   actionButtonClass: string;
   onSaved: () => void;
 }) {
-  const [label, setLabel] = useState(mine?.accountLabel ?? "My Telegram");
+  const slack = catalog.id === "slack";
+  const [label, setLabel] = useState(mine?.accountLabel ?? "My " + catalog.label);
   const [chatId, setChatId] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setLabel(mine?.accountLabel ?? "My Telegram");
-  }, [mine?.accountLabel, mine?.id]);
+    setLabel(mine?.accountLabel ?? "My " + catalog.label);
+  }, [mine?.accountLabel, mine?.id, catalog.label]);
 
   const save = async () => {
     if (!chatId.trim() && !mine) {
       toast({
-        title: "Chat ID required",
-        description: "Paste your Telegram numeric chat ID to connect.",
+        title: "ID required",
+        description: catalog.setupHint,
         variant: "destructive",
       });
       return;
     }
     setBusy(true);
     try {
-      await upsertMyConnector("telegram", {
-        accountLabel: label,
-        chatId: chatId.trim() || undefined,
-      });
+      const id = chatId.trim();
+      if (!id && mine) {
+        await patchMyConnector(catalog.id, { accountLabel: label, status: "active" });
+      } else {
+        const credential = slack
+          ? id.startsWith("D") ? { channelId: id } : { userId: id }
+          : { chatId: id };
+        if (slack && !code.trim()) {
+          await requestSlackCode(credential);
+          toast({ title: "Check your Slack DMs", description: "Enter the code below within ten minutes." });
+          return;
+        }
+        await upsertMyConnector(catalog.id, { accountLabel: label, credential, code: code || undefined });
+        setCode("");
+      }
       setChatId("");
-      toast({ title: "Telegram connector saved" });
+      toast({ title: catalog.label + " connector saved" });
       onSaved();
     } catch (e) {
       toast({
@@ -70,8 +84,8 @@ function TelegramSetupCard({
   const test = async () => {
     setBusy(true);
     try {
-      const out = await testMyConnector("telegram");
-      toast({ title: "Test sent", description: out.detail ?? "Check Telegram." });
+      const out = await testMyConnector(catalog.id);
+      toast({ title: "Test sent", description: "Check " + catalog.label + "." });
     } catch (e) {
       toast({
         title: "Test failed",
@@ -86,8 +100,8 @@ function TelegramSetupCard({
   const disable = async () => {
     setBusy(true);
     try {
-      await patchMyConnector("telegram", { status: "disabled" });
-      toast({ title: "Telegram connector disabled" });
+      await patchMyConnector(catalog.id, { status: "disabled" });
+      toast({ title: catalog.label + " connector disabled" });
       onSaved();
     } catch (e) {
       toast({
@@ -103,8 +117,8 @@ function TelegramSetupCard({
   const remove = async () => {
     setBusy(true);
     try {
-      await deleteMyConnector("telegram");
-      toast({ title: "Telegram connector removed" });
+      await deleteMyConnector(catalog.id);
+      toast({ title: catalog.label + " connector removed" });
       onSaved();
     } catch (e) {
       toast({
@@ -140,15 +154,27 @@ function TelegramSetupCard({
       </label>
       <label className="block space-y-1">
         <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-          Chat ID {mine ? "(leave blank to keep current)" : ""}
+          {slack ? "Member or DM ID" : "Chat ID"} {mine ? "(leave blank to keep current)" : ""}
         </span>
         <input
           value={chatId}
           onChange={(e) => setChatId(e.target.value)}
-          placeholder="e.g. 123456789"
+          placeholder={slack ? "U0123456789" : "e.g. 123456789"}
           className="w-full border border-border bg-transparent px-2 py-2 text-xs font-mono"
         />
       </label>
+      {slack && chatId.trim() && (
+        <label className="block space-y-1">
+          <span className="text-[10px] uppercase tracking-widest text-muted-foreground">Code from Slack</span>
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Request a code, then paste it here"
+            autoComplete="one-time-code"
+            className="w-full border border-border bg-transparent px-2 py-2 text-xs font-mono"
+          />
+        </label>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -156,7 +182,7 @@ function TelegramSetupCard({
           onClick={() => void save()}
           className={actionButtonClass}
         >
-          {busy ? "Saving…" : mine ? "Update" : "Connect"}
+          {busy ? "Saving…" : slack && chatId.trim() && !code.trim() ? "Send code" : mine ? "Update" : "Connect"}
         </button>
         {mine?.status === "active" ? (
           <button type="button" disabled={busy} onClick={() => void test()} className={actionButtonClass}>
@@ -214,7 +240,7 @@ export function ConnectorsPane({ actionButtonClass }: ConnectorsPaneProps) {
         <p className="text-xs uppercase tracking-widest text-muted-foreground">Connectors</p>
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           Link outbound channels for task handoffs. When you open a task, Sail notifies your active
-          connectors (email via notify address, Telegram here).
+          connectors (email via notify address, Slack or Telegram here).
         </p>
       </div>
 
@@ -223,12 +249,12 @@ export function ConnectorsPane({ actionButtonClass }: ConnectorsPaneProps) {
       ) : null}
 
       {catalog.map((entry) => {
-        if (entry.id === "telegram" && entry.status === "available") {
+        if (entry.status === "available") {
           return (
-            <TelegramSetupCard
+            <ConnectorSetupCard
               key={entry.id}
               catalog={entry}
-              mine={findMine(mine, "telegram")}
+              mine={findMine(mine, entry.id)}
               actionButtonClass={actionButtonClass}
               onSaved={invalidate}
             />

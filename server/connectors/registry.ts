@@ -1,3 +1,4 @@
+import { slackAdapter } from "./adapters/slack-adapter";
 import type { ConnectorCatalogEntry, ConnectorId } from "@shared/connectors/types";
 import { telegramAdapter } from "./adapters/telegram-adapter";
 import type { ConnectorAdapter } from "./types";
@@ -52,6 +53,15 @@ type RegistryEntry = {
 
 const REGISTRY: Record<ConnectorId, RegistryEntry> = {
   telegram: { catalog: TELEGRAM_CATALOG, adapter: telegramAdapter },
+  slack: {
+    catalog: {
+      id: "slack", label: "Slack", status: "available",
+      description: "Get task handoffs in a direct message.",
+      capabilities: { outboundSend: true, taskHandoff: true, adminTest: true, userTest: true },
+      setupHint: "Copy your member ID from your Slack profile (U…) or paste your DM ID with the app (D…).",
+    },
+    adapter: slackAdapter,
+  },
   phone: { catalog: PHONE_CATALOG, adapter: null },
   signal: { catalog: SIGNAL_CATALOG, adapter: null },
 };

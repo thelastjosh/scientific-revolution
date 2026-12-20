@@ -77,7 +77,10 @@ export async function createApp(): Promise<Express> {
 
     const originalResJson = res.json;
     res.json = function (bodyJson, ...args) {
-      capturedJsonResponse = bodyJson as Record<string, unknown>;
+      // Keep signed webhook challenges and resumed interview text out of the logger.
+      if (!/^\/(api|internal)\/(onboarding|invites|webhooks|auth|profile|connectors)(?:\/|$)/i.test(path)) {
+        capturedJsonResponse = bodyJson as Record<string, unknown>;
+      }
       return originalResJson.apply(res, [bodyJson, ...args]);
     };
 
@@ -88,7 +91,6 @@ export async function createApp(): Promise<Express> {
         // Invitations, interviews and webhook responses can contain personal information.
         if (
           capturedJsonResponse &&
-          !/^\/api\/(onboarding|invites|webhooks|auth|profile)(?:\/|$)/i.test(path) &&
           !path.startsWith("/api/fellowship") &&
           !path.startsWith("/api/agents")
         ) {

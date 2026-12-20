@@ -17,6 +17,45 @@ Treat the inbox as a public entry point. Set provider spam and volume controls b
 
 Run `npm run test:email` for local checks without provider credentials.
 
+## Slack direct messages (optional)
+
+Use one Slack app for one workspace. At [Your Apps](https://api.slack.com/apps), choose **Create New App → From a manifest**, select your workspace and paste this YAML. The Messages tab lets people write to the bot.
+
+```yaml
+display_information:
+  name: Sourceful
+features:
+  bot_user:
+    display_name: Sourceful
+    always_online: false
+  app_home:
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+oauth_config:
+  scopes:
+    bot:
+      - im:history
+      - im:read
+      - im:write
+      - chat:write
+      - files:read
+settings:
+  event_subscriptions:
+    bot_events:
+      - message.im
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+```
+
+1. Apply migration 0015 with `npm run db:migrate`. Install the app in the workspace. Save the **Bot User OAuth Token** from **OAuth & Permissions** as `SLACK_BOT_TOKEN` on the server. Outbound messages work independently of interviews. In **Dashboard → Connectors → Slack**, paste your Slack member ID (U…) or your DM ID with the app (D…). Choose **Send code**, paste the code from your DM within ten minutes and connect. Then choose **Send test**. The connector accepts `{"userId":"U0123456789"}` or `{"channelId":"D0123456789"}`. Admins can also use **Test Slack**. When you open a task, active connectors get a handoff. Reply to tasks in Sourceful. DMs to the bot go to the interviewer when enabled.
+2. For interviews, set production variables `SLACK_SIGNING_SECRET` from **Basic Information**, `APP_BASE_URL` to the public HTTPS origin, `ANTHROPIC_API_KEY` for the interviewer and `SLACK_ONBOARDING_ENABLED=true`. Deploy before setting the request URL so the server can verify Slack's challenge. Previews skip Slack. Set the flag to false to disable interviews and their resume links.
+3. In **Event Subscriptions**, enable events and set the Request URL to `https://<host>/api/webhooks/slack/events`. Check that Slack shows **Verified** and `message.im` under bot events, save and reinstall if prompted. Standalone Express also accepts `/internal/webhooks/slack/events`.
+4. Optionally set `SLACK_ONBOARDING_DEFAULT_INVITE_TOKEN` to a valid shared invite without an email address. For the fellowship, visit `/publicai/policy-fellowship` in production first, then use `public-ai-policy-fellowship-2027`. Send a DM and check that the bot replies privately. A PDF or DOCX up to 4 MiB is welcome. When the interview wraps up, reaches `SLACK_ONBOARDING_MAX_TURNS` (1–30, default 10), or the model is unavailable, open the private seven-day link and check that your conversation and sign-up card appear. Only the web sign-up can create an account or redeem an invite.
+
+Postgres keeps the workspace and member IDs, messages and a short CV excerpt after links expire. Anyone with a live link can read that interview. A new DM after wrap-up starts another interview. Limits are three starts per member per day and 60 overall per hour.
+
+The handler waits for delivery within the Vercel function's 60-second budget. [Slack may retry after three seconds](https://docs.slack.dev/apis/events-api/). A committed event ID prevents a second model call or send, even on another instance. A separate message arriving mid-turn gets a temporary error so Slack can retry. Check `slack_events` for `failed` or stalled `received` deliveries and follow up manually. An interrupted send can leave someone without a reply. Run `npm run test:slack` locally without credentials.
+
 ## Environment (task email / Resend)
 
 | Variable | Purpose |

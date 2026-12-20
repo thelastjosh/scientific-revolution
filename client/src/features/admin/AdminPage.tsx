@@ -82,7 +82,7 @@ export default function AdminPage() {
   });
 
   const notifyMutation = useMutation({
-    mutationFn: (input: { userId: string; channel: "email" | "workspace_message" | "telegram" }) =>
+    mutationFn: (input: { userId: string; channel: "email" | "workspace_message" | "telegram" | "slack" }) =>
       postAdminMemberNotifyTest(input.userId, { channel: input.channel }),
     onSuccess: (_, v) => {
       toast({
@@ -263,19 +263,22 @@ export default function AdminPage() {
                         >
                           Test message
                         </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          className="h-7 rounded-none text-[10px] uppercase tracking-wider w-full max-w-[140px]"
-                          disabled={
-                            notifyMutation.isPending ||
-                            !a.integrations.some((i) => i.provider === "telegram" && i.status === "active")
-                          }
-                          onClick={() => notifyMutation.mutate({ userId: a.id, channel: "telegram" })}
-                        >
-                          Test Telegram
-                        </Button>
+                        {(["telegram", "slack"] as const).map(channel => (
+                          <Button
+                            key={channel}
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="h-7 rounded-none text-[10px] uppercase tracking-wider w-full max-w-[140px]"
+                            disabled={
+                              notifyMutation.isPending ||
+                              !a.integrations.some((i) => i.provider === channel && i.status === "active")
+                            }
+                            onClick={() => notifyMutation.mutate({ userId: a.id, channel })}
+                          >
+                            Test {channel === "slack" ? "Slack" : "Telegram"}
+                          </Button>
+                        ))}
                       </div>
                     </TableCell>
                   </TableRow>

@@ -34,7 +34,7 @@ export async function fetchOnboardingBootstrap(
   const token = new URLSearchParams(window.location.hash.slice(1)).get("resume");
   const r = await fetch(`/api/onboarding/bootstrap${q}`, {
     cache: "no-store",
-    headers: token && /^[a-f0-9]{64}$/.test(token) ? { "X-Interview-Token": token } : {},
+    headers: token && /^(?:slack-)?[a-f0-9]{64}$/.test(token) ? { "X-Interview-Token": token } : {},
   });
   if (!r.ok) {
     throw new Error(`Bootstrap failed (${r.status})`);

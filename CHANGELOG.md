@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 19, 2026 · Say hello to Sourceful in Slack
+
+**Where it came from.** During the Public AI Policy Fellowship call, organizers wanted people to be able to start a conversation wherever they were already writing. We started with email. For people who spend time together in Slack, a direct message felt like a natural next step.
+
+**What we weighed.** We could have asked people to follow a link and start over on the site. Instead, the same interviewer can ask a question at a time in Slack and bring the conversation along when you’re ready to join.
+
+**What changed.** If your workspace turns this on, send Sourceful a direct message. You can attach a PDF or Word CV, too. A private link gives you seven days to finish signing up on the site. You decide whether to join. If you already have an account, you can also ask Sourceful to send task handoffs to your Slack DMs. A code in your DM helps make sure the tasks reach you.
+
 ## December 19, 2026 · Start your interview by email
 
 **Where it came from.** In the first week of the Public AI Policy Fellowship call, people were already writing to the organizers. We wanted someone with a story to tell to be able to start right there, in a reply.
