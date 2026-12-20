@@ -28,7 +28,13 @@ export type TelegramCredentialPayload = {
   chatId: string;
 };
 
-export type ConnectorCredentialPayload = TelegramCredentialPayload;
+export type PhoneNumberCredentialPayload = {
+  phoneNumber: string;
+};
+
+export type ConnectorCredentialPayload =
+  | TelegramCredentialPayload
+  | PhoneNumberCredentialPayload;
 
 export type UserConnectorDto = {
   id: string;

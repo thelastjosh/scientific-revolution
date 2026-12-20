@@ -20,5 +20,17 @@ Shared orchestration (CRUD, test send, task handoff) lives in `connector-service
 
 ## Telegram (reference)
 
-- Env: `TELEGRAM_BOT_TOKEN`
+- Env: `TELEGRAM_BOT_TOKEN` (plus `TELEGRAM_BOT_USERNAME` and `TELEGRAM_WEBHOOK_SECRET` for one-click `/start connect_<token>` linking)
 - Credential: `{ "chatId": "<numeric>" }`
+
+## Signal
+
+- Env: `SIGNAL_BRIDGE_URL` (`https://` in production; `http://127.0.0.1` allowed locally) + `SIGNAL_ACCOUNT_NUMBER` (E.164)
+- Credential: `{ "phoneNumber": "+14155550101" }` (E.164)
+- Transport: `POST ${SIGNAL_BRIDGE_URL}/v2/send` (`signal-cli-rest-api`)
+
+## Phone (SMS via Twilio)
+
+- Env: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` (E.164)
+- Credential: `{ "phoneNumber": "+14155550101" }` (E.164)
+- Transport: Twilio REST API (`Messages.json`)

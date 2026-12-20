@@ -31,17 +31,40 @@ Run `npm run test:email` for local checks without provider credentials.
 
 **Optional agent fan-out:** If the org has an **active** gateway agent whose `capability_manifest` includes `email`, an inbound reply triggers a `task_update` dispatch after the event is recorded.
 
-## Connectors (Telegram)
+## Direct-message interviews (Telegram, Signal, SMS — optional)
 
-Pluggable outbound connectors live under [`server/connectors/`](server/connectors/). **Telegram** is the first send-capable integration.
+All three direct-message onboarding channels share one core (`server/dm/`) and stay **off by default** until enabled.
+
+1. Apply migration `0015_dm_interviews.sql` with `npm run db:migrate`. Set `APP_BASE_URL` to your public HTTPS origin and configure `ANTHROPIC_API_KEY`.
+2. **Telegram** (`/api/webhooks/telegram/inbound`, or `/internal/webhooks/telegram/inbound` on standalone Express):
+   - Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, and configure your BotFather webhook with `secret_token`.
+   - Set `TELEGRAM_BOT_USERNAME` to enable one-click **Connect with Telegram** links (`/start connect_<token>`, single-use, 10-minute TTL) in Dashboard → Connectors.
+   - Set `TELEGRAM_ONBOARDING_ENABLED=true` to accept private-chat onboarding interviews (including PDF/DOCX CV uploads up to 4 MiB). Optional `TELEGRAM_ONBOARDING_DEFAULT_INVITE_TOKEN` attaches a valid shared invite.
+3. **Signal** (`/api/webhooks/signal/inbound` or `/internal/webhooks/signal/inbound`):
+   - Run a `signal-cli-rest-api` bridge and set `SIGNAL_BRIDGE_URL` (`https://` required in production; `http://127.0.0.1` allowed locally) and `SIGNAL_ACCOUNT_NUMBER` (E.164). This activates the outbound Signal connector.
+   - Set `SIGNAL_WEBHOOK_SECRET` (HMAC-SHA256 `X-Signal-Signature` over raw JSON body) and `SIGNAL_ONBOARDING_ENABLED=true` to accept 1:1 onboarding DMs (group and self-echo messages are ignored).
+4. **SMS via Twilio** (`/api/webhooks/twilio/sms` or `/internal/webhooks/twilio/sms`):
+   - Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` (E.164). This activates the outbound Phone (SMS) connector.
+   - Set `SMS_ONBOARDING_ENABLED=true` to accept inbound SMS interviews (verified with Twilio's `X-Twilio-Signature` HMAC-SHA1 over the canonical HTTPS URL + sorted form parameters). Standard opt-out keywords (`STOP`, `UNSUBSCRIBE`, `CANCEL`, `END`, `QUIT`) are honored immediately without sending an AI reply.
+
+Every channel shares the same limits: up to 3 new interviews per sender per 24 hours, 60 per channel per hour, and `DM_ONBOARDING_MAX_TURNS` (1–30, default 10) turns before handing off with a private seven-day web sign-up link. Preview deployments never write to Postgres or reply to inbound webhooks.
+
+Run `npm run test:dm` for local checks without provider credentials.
+
+## Connectors (Telegram, Signal, Phone SMS)
+
+Pluggable outbound connectors live under [`server/connectors/`](server/connectors/).
 
 | Variable | Purpose |
 |----------|---------|
 | `TELEGRAM_BOT_TOKEN` | Bot API token from [@BotFather](https://t.me/BotFather) for handoff + test sends. |
+| `TELEGRAM_BOT_USERNAME` + `TELEGRAM_WEBHOOK_SECRET` | Enables one-click **Connect with Telegram** links in Dashboard → Connectors. |
+| `SIGNAL_BRIDGE_URL` + `SIGNAL_ACCOUNT_NUMBER` | Activates the **Signal** connector (`signal-cli-rest-api` `/v2/send`). |
+| `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_FROM_NUMBER` | Activates the **Phone (SMS)** connector via Twilio REST API. |
 
-**Dashboard:** **Connectors** pane — save label + Telegram `chat_id`, **Send test**, disable/remove. **Tasks:** opening a task (`status` → `open`) sends handoff email (notify address) and Telegram (if you have an active Telegram connector).
+**Dashboard:** **Connectors** pane — connect Telegram in one click (or paste a numeric `chat_id`), or verify your Signal or SMS phone number with a one-time `connect <code>` message sent from your device (preventing unverified sends to arbitrary numbers), then **Send test** (rate-limited), disable, or remove. **Tasks:** opening a task (`status` → `open`) sends handoff email and notifies active connectors.
 
-**Admin:** **Test Telegram** on an account (requires that user’s active `telegram` row in `channel_credentials`).
+**Admin:** Admin test notifications support email, workspace message, Telegram, Signal, and Phone (SMS) for members with an active connector in `channel_credentials`.
 
 Contributor checklist: [`server/connectors/README.md`](server/connectors/README.md).
 

@@ -2,6 +2,19 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 19, 2026 · Start an interview over Telegram, Signal, or SMS
+
+**Where it came from.** Following Josh Tan's focus on letting people start Sourceful onboarding wherever they already talk — email and direct messages — we extended the same interview flow beyond email to Telegram, Signal, and SMS, and finished the one-click Telegram linking tracked in `TODOS.md`.
+
+**What we tried and decided.** Writing three separate DM flows would duplicate rate limits, deduplication, turn caps, and resume links and make them drift apart. Instead, we built one shared DM interview core (`server/dm/`) with three thin, independently gated channel wrappers. All three stay off by default until an organizer turns them on. A direct message never creates an account or redeems an invite on its own; at wrap-up, at the turn limit, or if the model is down, the person gets a private seven-day link to finish signing up on the web. For Telegram linking, short-lived single-use hashed tokens let someone connect their account with one tap instead of hunting for a numeric chat ID, while keeping the manual option around if a server only sets a bot token.
+
+**What changed.**
+
+- **Shared DM onboarding core:** One Postgres schema (`0015_dm_interviews.sql`, with row-level security enabled and forced), atomic event deduplication, per-sender daily (3) and per-channel hourly (60) start caps, a configurable turn cap (`DM_ONBOARDING_MAX_TURNS`), preview-deploy write guards, and the same seven-day web resume link used by email onboarding.
+- **Telegram:** Secret-token-verified inbound webhook supporting one-click `/start connect_<token>` linking from Dashboard → Connectors, plus optional private-chat DM onboarding and PDF/DOCX CV uploads (capped at 4 MiB with strict host and redirect checks).
+- **Signal:** HMAC-signed webhook and outbound Signal connector backed by a configurable `signal-cli-rest-api` bridge, supporting both phone-number and privacy-mode UUID senders, verifying phone ownership via a one-time `connect <code>` message, and filtering out group chats and self-echoes.
+- **SMS via Twilio:** Twilio `X-Twilio-Signature` verified inbound SMS webhook and outbound Phone connector with one-time `connect <code>` number verification and test-send rate limits, honoring standard opt-out keywords (`STOP`, `UNSUBSCRIBE`, `CANCEL`, `END`, `QUIT`) immediately without sending an AI reply, coalescing back-to-back texts sent mid-turn, and keeping the seven-day web link intact inside SMS length limits.
+
 ## December 19, 2026 · Start your interview by email
 
 **Where it came from.** In the first week of the Public AI Policy Fellowship call, people were already writing to the organizers. We wanted someone with a story to tell to be able to start right there, in a reply.

@@ -22,7 +22,7 @@ export async function fetchMyConnectors(): Promise<UserConnectorDto[]> {
 
 export async function upsertMyConnector(
   provider: ConnectorId,
-  body: { accountLabel?: string; chatId?: string },
+  body: { accountLabel?: string; chatId?: string; phoneNumber?: string },
 ): Promise<UserConnectorDto> {
   const r = await fetch(`/api/connectors/mine/${encodeURIComponent(provider)}`, {
     method: "PUT",
@@ -69,6 +69,63 @@ export async function deleteMyConnector(provider: ConnectorId): Promise<void> {
   if (!r.ok) {
     throw new Error(typeof data.message === "string" ? data.message : `Delete failed (${r.status})`);
   }
+}
+
+export async function createTelegramConnectLink(): Promise<{
+  url: string;
+  expiresAt: string;
+}> {
+  const r = await fetch("/api/connectors/telegram/connect-link", {
+    method: "POST",
+    credentials: "include",
+  });
+  const data = (await r.json().catch(() => ({}))) as {
+    message?: string;
+    url?: string;
+    expiresAt?: string;
+  };
+  if (!r.ok || !data.url || !data.expiresAt) {
+    throw new Error(
+      typeof data.message === "string"
+        ? data.message
+        : `Could not create Telegram link (${r.status})`,
+    );
+  }
+  return { url: data.url, expiresAt: data.expiresAt };
+}
+
+export async function createConnectorVerifyCode(
+  provider: "signal" | "phone",
+): Promise<{
+  provider: "signal" | "phone";
+  destination: string;
+  command: string;
+  expiresAt: string;
+}> {
+  const r = await fetch(`/api/connectors/${encodeURIComponent(provider)}/connect-token`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const data = (await r.json().catch(() => ({}))) as {
+    message?: string;
+    provider?: "signal" | "phone";
+    destination?: string;
+    command?: string;
+    expiresAt?: string;
+  };
+  if (!r.ok || !data.destination || !data.command || !data.expiresAt) {
+    throw new Error(
+      typeof data.message === "string"
+        ? data.message
+        : `Could not create verification code (${r.status})`,
+    );
+  }
+  return {
+    provider,
+    destination: data.destination,
+    command: data.command,
+    expiresAt: data.expiresAt,
+  };
 }
 
 export async function testMyConnector(

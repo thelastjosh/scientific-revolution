@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  index,
   integer,
   jsonb,
   pgEnum,
@@ -128,6 +129,94 @@ export const emailInterviews = pgTable("email_interviews", {
   resumeToken: text("resume_token").unique(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Direct-message onboarding conversations (Telegram, Signal, SMS). */
+export const dmInterviews = pgTable(
+  "dm_interviews",
+  {
+    id: text("id").primaryKey(),
+    channel: varchar("channel", { length: 24 }).notNull(),
+    externalChatId: text("external_chat_id").notNull(),
+    externalSenderId: text("external_sender_id").notNull(),
+    inviteToken: varchar("invite_token", { length: 128 }).references(
+      () => onboardingInvites.token,
+      { onDelete: "cascade" },
+    ),
+    messages: jsonb("messages")
+      .$type<{ role: "user" | "assistant"; content: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    cvExcerpt: text("cv_excerpt"),
+    resumeTokenHash: text("resume_token_hash").unique(),
+    turnCount: integer("turn_count").notNull().default(0),
+    status: varchar("status", { length: 24 }).notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("dm_interviews_channel_chat_updated_idx").on(
+      t.channel,
+      t.externalChatId,
+      t.updatedAt,
+    ),
+    index("dm_interviews_channel_sender_updated_idx").on(
+      t.channel,
+      t.externalSenderId,
+      t.updatedAt,
+    ),
+  ],
+);
+
+export type DmInterview = typeof dmInterviews.$inferSelect;
+
+/** Atomic deduplication and rate-limit log for inbound DM events. */
+export const dmEvents = pgTable(
+  "dm_events",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    channel: varchar("channel", { length: 24 }).notNull(),
+    externalEventId: text("external_event_id").notNull(),
+    interviewId: text("interview_id").references(() => dmInterviews.id, {
+      onDelete: "set null",
+    }),
+    senderId: text("sender_id").notNull(),
+    eventType: varchar("event_type", { length: 32 }).notNull(),
+    status: varchar("status", { length: 24 }).notNull().default("received"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("dm_events_channel_external_event_uidx").on(
+      t.channel,
+      t.externalEventId,
+    ),
+    index("dm_events_channel_type_created_idx").on(
+      t.channel,
+      t.eventType,
+      t.createdAt,
+    ),
+  ],
+);
+
+export type DmEvent = typeof dmEvents.$inferSelect;
+
+/** Short-lived, single-use hashed tokens for 1-click DM account linking. */
+export const dmConnectTokens = pgTable(
+  "dm_connect_tokens",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: varchar("provider", { length: 24 }).notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("dm_connect_tokens_user_provider_idx").on(t.userId, t.provider)],
+);
+
+export type DmConnectToken = typeof dmConnectTokens.$inferSelect;
 
 export const emailEvents = pgTable("email_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ConnectorCatalogEntry, ConnectorId, UserConnectorDto } from "@shared/connectors/types";
 import {
+  createConnectorVerifyCode,
+  createTelegramConnectLink,
   deleteMyConnector,
   fetchConnectorCatalog,
   fetchMyConnectors,
@@ -32,11 +34,32 @@ function TelegramSetupCard({
 }) {
   const [label, setLabel] = useState(mine?.accountLabel ?? "My Telegram");
   const [chatId, setChatId] = useState("");
+  const [connectUrl, setConnectUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setLabel(mine?.accountLabel ?? "My Telegram");
   }, [mine?.accountLabel, mine?.id]);
+
+  const startOneClickConnect = async () => {
+    setBusy(true);
+    try {
+      const link = await createTelegramConnectLink();
+      setConnectUrl(link.url);
+      toast({
+        title: "Telegram link ready",
+        description: "Open the link in Telegram and tap Start. It expires in 10 minutes.",
+      });
+    } catch (e) {
+      toast({
+        title: "One-click link unavailable",
+        description: (e as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async () => {
     if (!chatId.trim() && !mine) {
@@ -149,14 +172,194 @@ function TelegramSetupCard({
           className="w-full border border-border bg-transparent px-2 py-2 text-xs font-mono"
         />
       </label>
+      {connectUrl ? (
+        <div className="border border-border p-2 space-y-1.5">
+          <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
+            Waiting for Telegram…
+          </p>
+          <a
+            href={connectUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block text-xs underline break-all"
+          >
+            Open in Telegram and tap Start
+          </a>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onSaved()}
+            className={actionButtonClass}
+          >
+            Refresh status
+          </button>
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void startOneClickConnect()}
+          className={actionButtonClass}
+        >
+          Connect with Telegram
+        </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => void save()}
           className={actionButtonClass}
         >
-          {busy ? "Saving…" : mine ? "Update" : "Connect"}
+          {busy ? "Saving…" : mine ? "Update manually" : "Save chat ID"}
+        </button>
+        {mine?.status === "active" ? (
+          <button type="button" disabled={busy} onClick={() => void test()} className={actionButtonClass}>
+            Send test
+          </button>
+        ) : null}
+        {mine ? (
+          <>
+            <button type="button" disabled={busy} onClick={() => void disable()} className={actionButtonClass}>
+              Disable
+            </button>
+            <button type="button" disabled={busy} onClick={() => void remove()} className={actionButtonClass}>
+              Remove
+            </button>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function PhoneNumberSetupCard({
+  catalog,
+  mine,
+  actionButtonClass,
+  onSaved,
+}: {
+  catalog: ConnectorCatalogEntry;
+  mine: UserConnectorDto | undefined;
+  actionButtonClass: string;
+  onSaved: () => void;
+}) {
+  const provider = catalog.id as "signal" | "phone";
+  const [verifyInfo, setVerifyInfo] = useState<{
+    destination: string;
+    command: string;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const requestCode = async () => {
+    setBusy(true);
+    try {
+      const info = await createConnectorVerifyCode(provider);
+      setVerifyInfo({ destination: info.destination, command: info.command });
+      toast({
+        title: "Verification code ready",
+        description: `Send "${info.command}" to ${info.destination} within 10 minutes.`,
+      });
+    } catch (e) {
+      toast({
+        title: "Verification unavailable",
+        description: (e as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const test = async () => {
+    setBusy(true);
+    try {
+      const out = await testMyConnector(catalog.id);
+      toast({ title: "Test sent", description: out.detail ?? `Check ${catalog.label}.` });
+    } catch (e) {
+      toast({
+        title: "Test failed",
+        description: (e as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disable = async () => {
+    setBusy(true);
+    try {
+      await patchMyConnector(catalog.id, { status: "disabled" });
+      toast({ title: `${catalog.label} connector disabled` });
+      onSaved();
+    } catch (e) {
+      toast({
+        title: "Could not disable",
+        description: (e as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await deleteMyConnector(catalog.id);
+      toast({ title: `${catalog.label} connector removed` });
+      onSaved();
+    } catch (e) {
+      toast({
+        title: "Could not remove",
+        description: (e as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="border border-border p-3 space-y-3">
+      <div>
+        <p className="text-xs uppercase tracking-widest text-muted-foreground">{catalog.label}</p>
+        <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">{catalog.setupHint}</p>
+      </div>
+      {mine ? (
+        <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
+          Status: <span className="text-foreground">{mine.status}</span>
+          {" · "}
+          {mine.credentialRefPreview}
+        </p>
+      ) : null}
+      {verifyInfo ? (
+        <div className="border border-border p-2 space-y-1.5">
+          <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
+            Waiting for verification…
+          </p>
+          <p className="text-xs leading-relaxed">
+            Send <code className="font-mono">{verifyInfo.command}</code> to{" "}
+            <code className="font-mono">{verifyInfo.destination}</code> from your device (expires in 10 minutes).
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onSaved()}
+            className={actionButtonClass}
+          >
+            Refresh status
+          </button>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void requestCode()}
+          className={actionButtonClass}
+        >
+          {busy ? "Generating…" : mine ? "Re-verify number" : `Connect ${catalog.label}`}
         </button>
         {mine?.status === "active" ? (
           <button type="button" disabled={busy} onClick={() => void test()} className={actionButtonClass}>
@@ -229,6 +432,17 @@ export function ConnectorsPane({ actionButtonClass }: ConnectorsPaneProps) {
               key={entry.id}
               catalog={entry}
               mine={findMine(mine, "telegram")}
+              actionButtonClass={actionButtonClass}
+              onSaved={invalidate}
+            />
+          );
+        }
+        if ((entry.id === "signal" || entry.id === "phone") && entry.status === "available") {
+          return (
+            <PhoneNumberSetupCard
+              key={entry.id}
+              catalog={entry}
+              mine={findMine(mine, entry.id)}
               actionButtonClass={actionButtonClass}
               onSaved={invalidate}
             />
