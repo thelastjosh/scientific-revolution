@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 23, 2026 · Writing down a founding idea: agents are hired, not merged
+
+**Where it came from.** Mohsin built email interviews (PR 9), and while Josh and Claude were turning them on, we noticed that Sourceful's outgoing mail was being sent from the inbox of Moira, one of Josh's agents. Josh pointed out that this cuts against something Sourceful has been built around from the start, which had never been written down.
+
+**What we decided.** In Josh's words, Sourceful is being built partly with the philosophy that different agents can come in and be "hired" to operate different tasks, like Moira, rather than having everything automated by a monolithic system. So Sourceful's own voice should come from Sourceful's own addresses, and a hired agent's work should carry that agent's own name and inbox.
+
+**What changed.** The idea is now a core principle in `SPECIFICATION.md`, with practical notes for anyone building here in `AGENTS.md`.
+
 ## December 19, 2026 · Start your interview by email
 
 **Where it came from.** In the first week of the Public AI Policy Fellowship call, people were already writing to the organizers. We wanted someone with a story to tell to be able to start right there, in a reply.

@@ -16,6 +16,7 @@ Enable organizations and individuals to draft, submit, and maintain high-quality
 2. **No reputation/motivation scoring in product model or UI.**
 3. **Task execution happens off-platform** (email/messaging), while drafting, updates, and tracking happen in-platform.
 4. **Admin is operational control center**, not just feature flags.
+5. **Agents are hired for tasks, not folded into one system.** Sourceful is a place where different agents, like Josh's agent Moira, can come in and be "hired" to operate particular tasks, the way people are. We don't aim for one monolithic system that automates everything. Each agent keeps its own identity (its own name and inbox), so people can always see who is doing the work. Sourceful's own voice, like the onboarding interviewer, speaks from Sourceful's own addresses.
 
 ## 4. Key Surfaces
 
