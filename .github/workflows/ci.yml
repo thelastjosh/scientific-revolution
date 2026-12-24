@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, next]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # A throwaway database. Nothing here can reach the live one.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sourceful
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_URL: postgres://postgres:postgres@localhost:5432/sourceful
+      SESSION_SECRET: ci-only-session-secret
+      MATCHMAKER_SKIP_EMAIL: "true"
+      APP_BASE_URL: http://localhost:5000
+      PORT: "5000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:email
+      - run: npm run build:client
+      - run: npm run build:vercel-api
+      - name: Migrate and seed an empty database
+        run: |
+          # The migrations expect the roles Supabase creates.
+          for role in anon authenticated service_role; do
+            psql "$POSTGRES_URL" -c "CREATE ROLE $role NOLOGIN"
+          done
+          npm run db:migrate
+          npm run db:seed
+      - run: npm run matchmaking:bench
+      - name: The site answers
+        run: |
+          npm run dev > server.log 2>&1 &
+          for _ in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://localhost:5000/ && curl -fsS -o /dev/null http://localhost:5000/api/agents; then
+              exit 0
+            fi
+            sleep 1
+          done
+          tail -50 server.log
+          exit 1
