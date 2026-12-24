@@ -149,6 +149,12 @@ function main() {
     console.log(`\nModule disagreement on tasks: ${disagreement.join(", ")}`);
   }
   console.log(`\nWrote ${outPath}\n`);
+
+  const wrong = [...moduleStats].filter(([, s]) => s.correct < s.labeled);
+  if (wrong.length > 0) {
+    console.error(`Wrong answers from: ${wrong.map(([id]) => id).join(", ")}`);
+    process.exitCode = 1;
+  }
 }
 
 main();
