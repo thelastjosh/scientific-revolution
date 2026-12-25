@@ -1,6 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { matchmakingProposals, matchmakingRuns } from "@shared/schema";
 import { getDb } from "../db";
+import { offerStatus } from "./runner";
 
 export type MatchmakingMetrics = {
   totals: {
@@ -61,15 +62,16 @@ export async function getMatchmakingMetrics(): Promise<MatchmakingMetrics> {
     db.select().from(matchmakingProposals).orderBy(desc(matchmakingProposals.createdAt)),
   ]);
 
+  const offerStatuses = proposalRows.map(offerStatus);
   const totals = {
     runs: runRows.length,
     proposeRuns: runRows.filter((r) => r.decision === "propose").length,
     waitRuns: runRows.filter((r) => r.decision === "wait").length,
     proposals: proposalRows.length,
-    acceptedProposals: proposalRows.filter((p) => p.status === "accepted").length,
-    declinedProposals: proposalRows.filter((p) => p.status === "declined").length,
-    pendingProposals: proposalRows.filter((p) => p.status === "pending").length,
-    expiredProposals: proposalRows.filter((p) => p.status === "expired").length,
+    acceptedProposals: offerStatuses.filter((s) => s === "accepted").length,
+    declinedProposals: offerStatuses.filter((s) => s === "declined").length,
+    pendingProposals: offerStatuses.filter((s) => s === "pending").length,
+    expiredProposals: offerStatuses.filter((s) => s === "expired").length,
   };
 
   const responded =

@@ -4,6 +4,7 @@ import net, { type AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { randomBytes } from "node:crypto";
 import { after, afterEach, before, test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { and, desc, eq, inArray } from "drizzle-orm";
 
 const database = new URL(process.env.POSTGRES_URL ?? "postgres://unset");
@@ -325,23 +326,80 @@ test("a link works once", async () => {
   }
 });
 
-test("a late yes is turned away, and then the task can go out again", async () => {
-  const { taskId, token } = await offeredTask();
-  await db.update(matchmakingProposals).set({ expiresAt: new Date(Date.now() - 1000) })
+const runOut = (token: string) =>
+  db.update(matchmakingProposals).set({ expiresAt: new Date(Date.now() - 1000) })
     .where(eq(matchmakingProposals.token, token));
-  const late = await accept(token);
-  assert.equal(late.status, 410);
-  assert.equal(late.json.message, "Offer has expired");
-  assert.deepEqual(await saved(taskId), {
-    status: "draft", assignee: null, history: [], offers: [[ids.first, "expired"]], runs: 1,
-  });
-  assert.equal((await accept(token)).status, 400);
 
-  assert.equal((await submit(taskId)).json.decision, "propose");
+test("once an offer runs out unanswered, the owner can ask again", async () => {
+  const { taskId, token } = await offeredTask();
+  assert.equal((await submit(taskId)).status, 409, "there is still time to answer");
+
+  await runOut(token);
+  const { matchmaking } = (await matching(taskId)).json;
+  assert.equal(matchmaking.pendingProposal, null, "nobody is being waited for");
+  assert.equal(matchmaking.waitingForMatch, false);
+  assert.equal((await read(token)).json.offer.proposal.status, "expired");
+
+  const r = await submit(taskId);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.decision, "propose");
   const again = await newestOffer(taskId);
   assert.notEqual(again.token, token);
+  assert.equal((await submit(taskId)).status, 409, "the new offer has time left");
   assert.equal((await accept(again.token)).status, 200);
   assert.equal((await saved(taskId)).assignee, ids.first);
+});
+
+test("a late yes or no gets a kind answer and changes nothing", async () => {
+  const { taskId, token } = await offeredTask();
+  await runOut(token);
+  const answerLate = async () => {
+    const before = await saved(taskId);
+    // Twice, because people press again.
+    for (const answer of [accept, decline, accept, decline]) {
+      const r = await answer(token);
+      assert.equal(r.status, 410);
+      assert.match(r.json.message, /ran out .* Thank you/);
+    }
+    assert.deepEqual(await saved(taskId), before);
+  };
+
+  await answerLate();
+  assert.equal((await submit(taskId)).json.decision, "propose");
+  const again = await newestOffer(taskId);
+  await answerLate();
+  assert.equal((await matching(taskId)).json.matchmaking.pendingProposal.candidateUserId, ids.first);
+
+  assert.equal((await accept(again.token)).status, 200);
+  await answerLate();
+
+  // Older offers may already be saved as run out. They get the same answer.
+  await db.update(matchmakingProposals).set({ status: "expired" })
+    .where(eq(matchmakingProposals.token, token));
+  await answerLate();
+});
+
+test("the admin numbers count a run-out offer as expired, not pending", async () => {
+  await offeredTask();
+  await runOut((await offeredTask()).token);
+  const count = async () => {
+    const now = Date.now();
+    const rows = await db.select().from(matchmakingProposals);
+    const open = rows.filter((o) => o.status === "pending" && o.expiresAt.getTime() >= now).length;
+    const answered = rows.filter((o) => ["accepted", "declined"].includes(o.status)).length;
+    return { pending: open, expired: rows.length - open - answered };
+  };
+  // Other test files share this database, so compare only when nothing moved in between.
+  for (let tries = 0; tries < 50; tries++) {
+    const before = await count();
+    const r = await call("GET", "/api/admin/matchmaking/metrics", cookies.admin);
+    assert.equal(r.status, 200);
+    if (!isDeepStrictEqual(await count(), before)) continue;
+    const { pendingProposals, expiredProposals } = r.json.metrics.totals;
+    assert.deepEqual({ pending: pendingProposals, expired: expiredProposals }, before);
+    return;
+  }
+  assert.fail("the offers never held still long enough to count");
 });
 
 test("a link nobody was sent does nothing", async () => {
