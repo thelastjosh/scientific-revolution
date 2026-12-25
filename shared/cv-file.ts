@@ -9,21 +9,18 @@ export const CV_ACCEPT = ".pdf,.docx,.txt,.md";
  */
 export const CV_MAX_BYTES = 3 * 1024 * 1024;
 
-export const CV_WRONG_TYPE = "We can read PDF, Word (.docx), .txt and .md files.";
+export const CV_WRONG_TYPE = "Unsupported file type. Use PDF, DOCX, TXT, or MD.";
 export const CV_OLD_WORD =
-  "We can't open older Word files (.doc). Save it as a PDF or .docx and try again.";
-export const CV_EMPTY = "That file is empty. Try another copy.";
+  "We can't open older Word files (.doc). Please save it as a PDF or DOCX and try again.";
+export const CV_EMPTY = "That file is empty. Please try another one.";
 export const CV_TOO_BIG =
-  "That file is over 3 MB, which is more than we can take. Try a smaller copy, or save just the text.";
+  "That file is over 3 MB, which is more than we can take. Please try a smaller copy, or save just the text.";
 export const CV_NO_TEXT =
-  "We couldn't find any text in that file. If it's a scan or a photo, try a copy with text you can select.";
-export const CV_UNREADABLE =
-  "We couldn't open that file. It may be damaged or locked with a password. Try another copy, or save it as .txt.";
-
+  "We couldn't find any text in that file. If it's a scan or a photo, please try a copy with text you can select.";
+export const CV_UNREADABLE_PDF = "We couldn't read that PDF. Please try a DOCX or TXT file.";
+export const CV_UNREADABLE_DOCX = "We couldn't read that file. Please try a DOCX, PDF or TXT file.";
 export const CV_NOT_TEXT =
-  "That file is named like a text file, but there's something else inside. Open it in the app it came from and save it as a PDF or .docx.";
-export const CV_PDF_UNAVAILABLE =
-  "We can't open PDFs just now, and that's on us. Try a .docx or .txt copy.";
+  "That file is named like a text file, but there's something else inside. Please open it in the app it came from and save it as a PDF or DOCX.";
 
 export type CvKind = "pdf" | "docx" | "text";
 

@@ -8,7 +8,8 @@ import {
   CV_NOT_TEXT,
   CV_OLD_WORD,
   CV_TOO_BIG,
-  CV_UNREADABLE,
+  CV_UNREADABLE_DOCX,
+  CV_UNREADABLE_PDF,
   CV_WRONG_TYPE,
   cvFileProblem,
 } from "@shared/cv-file";
@@ -77,13 +78,13 @@ test("text and PDF files are read", async () => {
 });
 
 test("a file with no text in it isn't treated as read", async () => {
-  await assert.rejects(read("cv.txt", " \n "), { message: CV_NO_TEXT });
-  await assert.rejects(read("scan.pdf", pdf("0 0 50 50 re f")), { message: CV_NO_TEXT });
+  await assert.rejects(read("cv.txt", " \n "), { status: 400, message: CV_NO_TEXT });
+  await assert.rejects(read("scan.pdf", pdf("0 0 50 50 re f")), { status: 400, message: CV_NO_TEXT });
 });
 
 test("a file that won't open says so without technical words", async () => {
-  await assert.rejects(read("cv.pdf", "not a pdf"), { message: CV_UNREADABLE });
-  await assert.rejects(read("cv.docx", "PK not a zip"), { message: CV_UNREADABLE });
+  await assert.rejects(read("cv.pdf", "not a pdf"), { status: 400, message: CV_UNREADABLE_PDF });
+  await assert.rejects(read("cv.docx", "PK not a zip"), { status: 400, message: CV_UNREADABLE_DOCX });
 });
 
 test("another kind of file named .txt or .md isn't treated as text", async () => {
@@ -97,7 +98,7 @@ test("another kind of file named .txt or .md isn't treated as text", async () =>
   ];
   for (const [what, content] of others) {
     for (const name of ["cv.txt", "cv.md"]) {
-      await assert.rejects(read(name, content, "text/plain"), { message: CV_NOT_TEXT }, `${what} as ${name}`);
+      await assert.rejects(read(name, content, "text/plain"), { status: 400, message: CV_NOT_TEXT }, `${what} as ${name}`);
     }
   }
 });
@@ -122,7 +123,7 @@ test("text files are read however they were saved", async () => {
 });
 
 test("the server turns away the same kinds of file", async () => {
-  await assert.rejects(read("cv.doc", "old", "application/msword"), { message: CV_OLD_WORD });
-  await assert.rejects(read("photo.png", "png", "image/png"), { message: CV_WRONG_TYPE });
-  await assert.rejects(read("cv.pdf", ""), { message: CV_EMPTY });
+  await assert.rejects(read("cv.doc", "old", "application/msword"), { status: 400, message: CV_OLD_WORD });
+  await assert.rejects(read("photo.png", "png", "image/png"), { status: 400, message: CV_WRONG_TYPE });
+  await assert.rejects(read("cv.pdf", ""), { status: 400, message: CV_EMPTY });
 });
