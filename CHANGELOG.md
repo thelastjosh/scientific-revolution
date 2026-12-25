@@ -2,6 +2,19 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · A lighter first visit
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions. Opening any page downloaded the whole site first, including the charts on the admin page, which almost nobody sees. On a slow phone, that kept people waiting before we could even say hello.
+
+**What we weighed.** We could have split every page out. We kept the first conversation and the sign-in and sign-up pages together, because most visits start there and a second wait would undo the gain. Splitting pages also brings a new way to fail: if we update Sourceful while you have it open, the page you ask for next may have moved. Reloading fixes that, but with no connection a reload would only leave you with your browser's error page. So we check for a new version first.
+
+**What changed.**
+
+- A first visit downloads 158 kB of code instead of 290 kB. On a simulated slow connection, the first words appeared in about 1.3 seconds instead of 2.
+- Your dashboard, profiles, task offers and the other pages arrive when you open them, with a "Loading…" note if that takes a moment.
+- If we've updated Sourceful since you opened it, the page you asked for loads in the new version by itself.
+- If your connection drops, we say so and offer a "Try again" button.
+
 ## December 25, 2026 · Profile pages show the real person
 
 **Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions, and reading through the site turned up two pages left over from an early sketch. If you opened someone's profile from the fellowship list, you saw invented skills, activity and praise, the same for everybody. Another page, `/profile`, said "Profile Saved" when nothing had been saved.
