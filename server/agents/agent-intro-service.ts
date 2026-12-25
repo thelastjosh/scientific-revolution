@@ -22,6 +22,8 @@ import {
 import { inviteReplyTo } from "../email/interview-store";
 import { getDb, mayWrite } from "../db";
 import { sendAppEmail } from "../email/send-app-email";
+import { escapeHtml } from "../email/html";
+import { logFailure } from "../errors";
 
 /** One introduction per person per day, and a ceiling for the whole door. */
 const PER_EMAIL_PER_DAY = 1;
@@ -38,15 +40,6 @@ export class AgentIntroError extends Error {
 
 function appBaseUrl(): string {
   return (process.env.APP_BASE_URL?.trim() || "https://sourceful.org").replace(/\/+$/, "");
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function isFellowship(opportunity: string | undefined): boolean {
@@ -155,7 +148,7 @@ async function sendPersonEmail(input: AgentIntroInput, token: string, expiresAt:
         payload: { agentName: input.agent.name },
       });
     } catch (e) {
-      console.error("[agents] could not log email event", (e as Error).message);
+      logFailure("agents/email-event", e);
     }
   }
   return sent;

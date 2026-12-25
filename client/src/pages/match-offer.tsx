@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -42,6 +42,7 @@ export default function MatchOfferPage() {
   const [result, setResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
+  const answered = useRef(false);
 
   useEffect(() => {
     if (!token) {
@@ -61,6 +62,9 @@ export default function MatchOfferPage() {
     if (!action || !token || loading || !offer || acting || result) return;
     if (action !== "accept" && action !== "decline") return;
     if (offer.proposal.status !== "pending") return;
+    // The link answers once. After that, the buttons are there.
+    if (answered.current) return;
+    answered.current = true;
 
     setActing(true);
     postOfferAction(token, action)

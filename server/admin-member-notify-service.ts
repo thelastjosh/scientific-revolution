@@ -4,14 +4,7 @@ import { getDb } from "./db";
 import { sendAppEmail } from "./email/send-app-email";
 import { getEmailProvider, emailNotConfiguredReason } from "./email/email-provider";
 import { getOutboundFromEmail } from "./email/from-address";
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+import { escapeLines } from "./email/html";
 
 async function logEmailEvent(input: {
   userId?: string | null;
@@ -78,7 +71,7 @@ export async function adminSendTestEmail(input: {
   const body =
     input.body?.trim() ||
     `This is a test message from the Sail admin console, sent via AgentMail from ${fromAddress}. If you received this, outbound email is working.`;
-  const html = `<p>${escapeHtml(body).replace(/\n/g, "<br/>")}</p>`;
+  const html = `<p>${escapeLines(body)}</p>`;
 
   try {
     const sendResult = await sendAppEmail({
