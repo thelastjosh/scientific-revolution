@@ -42,7 +42,9 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 
 **Left**
 - Choosing tasks from the chat as well. Only the task pane does it today.
-- Things the rules can't read yet: tables, "you need to ...", "have a look at ...", "Ana said she will ...", and tasks in languages other than English.
+- Things the rules can't read yet: tables, "Ana told Bo she will ...", "you must ...", and tasks in languages other than English.
+- "You need to ..." can be general advice ("you need to show your ticket at the door"). Without a name, a deadline ("by Friday") or "send me", it comes back as low, so it starts unticked. When it opens with "if", "when" or "to", we leave it out, so a real task written that way is missed.
+- "Ana said he will ..." names Ana, even when "he" is someone from the sentence before.
 - Names that only turn up once, at the end or in front of something that isn't a verb ("Leaflets (Ana)", "Ana: leaflets"). They stay in the title, because "Kitchen: tiles" looks the same.
 - Lists without bullets that are split into groups by a blank line or a heading in capitals: only the first group is read as a list. "Need a third first aider" as a plain bullet isn't read either.
 - Short text that was wrapped just before a capital letter is read as two lines under a to-do heading. Two "can we ..." lines in a row are read as one.

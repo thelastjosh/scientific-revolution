@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · More ways of writing a task
+
+**Where it came from.** When we taught Sourceful to find the tasks in your notes, we kept a list of what it still missed (`TODOS.md`). Three everyday ones were on it: "you need to ...", "have a look at ..." and "Ana said she will ...". People had to spot those themselves and add them by hand.
+
+**What we weighed.** Each of these has a twin that isn't a task. "You need to send me your address" is one, "you need to be 18" isn't. We wrote both kinds into made-up documents first, and only then the rules.
+
+"You need to bring a coat" can be a task or friendly advice, and the words alone don't say which. We considered leaving it out, as before, or adding it with full confidence. We chose the middle: it's on your list, marked as unsure and unticked, so you decide. A name, a deadline or "send me" makes us surer.
+
+**What changed.**
+
+- "You need to ..." is found, and "Pia, you need to ..." is for Pia. Rules such as "to join, you need to pay a deposit" stay out.
+- "Have a look at ..." counts when someone asks for it, takes it on or puts it in a list. "Have a look at the photos from last year" on its own is only a remark.
+- "Ana said she will ..." is found, with Ana as the owner. So are "Ana says she'll", "Bo told us he will" and "Ana said she would". "Ana said she will be late" stays out.
+- A short "Deadline is 18 December." right after a task now gives that task its date.
+- "Do you need to book a room?" is no longer taken for a task.
+
 ## December 25, 2026 · Ask again when an offer runs out
 
 **Where it came from.** Reading through how matching works, we noticed what happens when someone never answers an offer. After a week it runs out, but the task went on saying it was waiting for them, and its owner couldn't ask for anyone else. A new test showed it really was stuck.

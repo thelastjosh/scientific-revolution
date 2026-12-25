@@ -211,14 +211,12 @@ Next meeting on 16 January.`,
       { title: "Ask the landlord for a copy of the inventory", who: "Will", lines: [6] },
       { title: "Make an offer to the first choice", who: "Grace", lines: [9] },
       { title: "Let the others know once it is accepted", who: "Ngozi", lines: [9] },
-      // "Grace said she will" isn't read yet.
-      { title: "Chase them", who: "Grace" },
+      { title: "Chase them", who: "Grace", lines: [10] },
       { title: "Ask for a quote", who: "MARK", lines: [18] },
       { title: "Cancel the cleaner (from 1 Feb)", who: "MARK", lines: [19] },
       { title: "Offer letter", who: "GRACE", lines: [21] },
       { title: "Inventory", who: "WILL", lines: [23] },
     ],
-    missed: 1,
   },
   {
     name: "recorded call",
@@ -344,14 +342,12 @@ Freja
 
 Freja Holm | Operations | she/her`,
     tasks: [
-      // "You just need to" is as often advice as a task, so we leave it out for now.
-      { title: "Add the photos and press send", due: "18 December" },
+      { title: "Add the photos and press send", due: "18 December", lines: [7], sure: "low" },
       { title: "Send a reminder on Wednesday, the text is in the shared folder", due: "Wednesday", lines: [9] },
-      { title: "Have a look at the draft leaflet" },
+      { title: "Have a look at the draft leaflet", who: null, lines: [14] },
       { title: "Chase Oskar for his mileage", who: null, lines: [15] },
       { title: "Think about names for the new room", lines: [16] },
     ],
-    missed: 2,
   },
   {
     name: "no tasks",
@@ -909,6 +905,73 @@ find out who has the keys to the cupboard at the back of the hall`,
       { title: "Find out who has the keys to the cupboard at the back of the hall", lines: [4] },
     ],
   },
+  // The next three are about "you need to", "have a look at" and "Ana said she will", each beside its lookalikes.
+  {
+    name: "a letter that says what you need to do",
+    text: `Dear Pia,
+
+Welcome to the choir! We're glad to have you. You need to be 18 to sing at the evening concerts, and
+you need to have a locker key for the back room.
+
+You need to send me your address by 9 January. You'll also need to order a folder.
+The hall is cold, so you need to bring a jumper. Everything you need to know is in the handbook.
+
+If you need to cancel, ring the office. To join the tour, you need to pay a deposit.
+You don't need to learn the songs by heart.
+
+Pia, you need to choose a part before the first rehearsal.
+
+Warmly,
+Joss`,
+    tasks: [
+      { title: "Send me your address by 9 January", who: null, due: "9 January", lines: [6], sure: "medium" },
+      { title: "Order a folder", who: null, lines: [6], sure: "low" },
+      { title: "Bring a jumper", who: null, lines: [7], sure: "low" },
+      { title: "Choose a part before the first rehearsal", who: "Pia", lines: [12], sure: "medium" },
+    ],
+  },
+  {
+    name: "a chat with a few looks at things",
+    text: `[10:02] ines: morning! have a look at the photos from last year, they're lovely
+[10:03] otto: ha, great. ines can you have a look at the projector?
+[10:04] ines: sure, I'll have a quick look at it after lunch
+[10:06] otto: let's have a look at the agenda then
+[10:07] ines: Have a look at the seating plan and tell me what's missing
+[10:09] otto: we had a look at two halls yesterday
+[10:10] ines: please have another look at the smaller one
+[10:12] otto: Have a look at the quote by Thursday. You can have a look at the menu online`,
+    tasks: [
+      { title: "Have a look at the projector", who: "ines", lines: [2] },
+      { title: "Have a quick look at it after lunch", who: "ines", lines: [3], sure: "high" },
+      { title: "Have a look at the seating plan and tell me what's missing", who: null, lines: [5], sure: "low" },
+      { title: "Have another look at the smaller one", who: null, lines: [7], sure: "medium" },
+      { title: "Have a look at the quote by Thursday", who: null, due: "Thursday", lines: [8], sure: "low" },
+    ],
+  },
+  {
+    name: "minutes of who said what",
+    text: `Allotment meeting
+
+Present: Ana, Bo, Femi
+
+Ana said she will be late next week. Bo said he will order the seeds by Friday.
+Femi mentioned that they'll repair the shed door, and Ana said she would ask the council about the hedge.
+Ana says she'll print the map. Bo told us he is going to measure the beds.
+Femi said they won't mow the path. Bo said he will go home early on Sunday.
+Ana said that she will start in the new job on Monday. Bo said it will rain.
+Femi said she will need to have a look at the pump.
+The shop said the prices will go up. Nobody said they will water the beds.
+Ana and Bo said they will paint the gate.`,
+    tasks: [
+      { title: "Order the seeds by Friday", who: "Bo", due: "Friday", lines: [5], sure: "high" },
+      { title: "Repair the shed door", who: "Femi", lines: [6], sure: "medium" },
+      { title: "Ask the council about the hedge", who: "Ana", lines: [6], sure: "medium" },
+      { title: "Print the map", who: "Ana", lines: [7], sure: "high" },
+      { title: "Measure the beds", who: "Bo", lines: [7], sure: "high" },
+      { title: "Have a look at the pump", who: "Femi", lines: [10], sure: "high" },
+      { title: "Paint the gate", who: "Ana and Bo", lines: [12], sure: "high" },
+    ],
+  },
 ];
 
 for (const sample of SAMPLES) {
@@ -998,6 +1061,18 @@ test("leaves out what isn't a task", () => {
     "Why members love us\n✔️ Free coffee\n✔️ Open late",
     "Can we get started? Can we help? Can we hear each other?",
     "Let me know if I go quiet. Let the good times roll!",
+    "You need to be 18.",
+    "You need to be there at 9. You need to have a ticket. You need to know the rules.",
+    "The form that you need to send is on the desk. Do you need to book a room? You need to meet all three conditions.",
+    "To get there, you need to turn left. When you arrive, you need to sign the book.",
+    "All you need to do is relax. You need to send it again?",
+    "Ana said she will be late.",
+    "Ana said that she will be late. Ana said she would love to come. Ana said she won't send the slides.",
+    "Has Ana said she will send the slides?",
+    "Ana said she will go home. Ana said that she will move to Leeds.",
+    "Have a look at the photos from last year.",
+    "It was a good day. Have a look at the photos from last year, they're lovely!",
+    "Let's have a look at the photos from last year.",
     "Ana: I'll let you know.\nBo: Thanks!\nAna: Bye.",
     "Order the food ✅",
     "- Order the food for\n  the party ✅",
@@ -1010,6 +1085,22 @@ test("leaves out what isn't a task", () => {
     "   \n\t\n",
     "",
   ]) assert.deepEqual(extractTasks(text).tasks, [], text);
+});
+
+test("a name before \"you need to\" is who it's for, but not every first word is a name", () => {
+  assert.equal(only("Bo, you need to ring the caterer.").assignee, "Bo");
+  assert.equal(only("@bo you need to ring the caterer.").assignee, "bo");
+  for (const first of ["Unfortunately", "However", "Also", "Today"]) assert.equal(only(`${first}, you need to ring the caterer.`).assignee, null, first);
+  assert.equal(only("Ana said she will chase the printer.").assignee, "Ana", "someone who comes up only once");
+});
+
+test("a deadline in the sentence right after a task belongs to it", () => {
+  assert.equal(only("Bo to send the report. Deadline is 18 December.").due, "18 December");
+  assert.equal(only("Bo to send the report by Monday. The deadline is Friday.").due, "Monday");
+  assert.equal(only("Bo to send the report. The deadline is Friday for the other one.").due, null);
+  assert.equal(only("Bo to send the report. It was fun. Deadline is Friday.").due, null);
+  const two = extractTasks("Bo will send the report and Ana will print it. Deadline is Friday.").tasks;
+  assert.deepEqual(two.map((t) => t.due), [null, null], "whose deadline?");
 });
 
 test("a tick at the end only ticks off its own sentence", () => {
@@ -1113,6 +1204,8 @@ test("50,000 awkward characters stay quick, whatever they are", (t) => {
     "https://a\n", "date a, ", "1/1/1 1:11 ",
     "A\n\n", `${"Aa ".repeat(20)}\n`, `${"a ".repeat(30)}\n`, "todo - a\nb\n",
     "next steps - ", "- Agenda\n  - a\n", "✅ Tasks\n", "please could a ", "agreed Aa would ",
+    "you need to ", "you need to send me x, ", "Aa, you need to ", "have a look at ", "have a a look at a and ", "Aa said she will ", "Aa said she would send x and ", "Aa told us ",
+    "Aa to send x. Deadline is 1 May. ", "Deadline is ",
   ];
   const starts = ["", "- ", "Next steps:\n", "Next steps\n\n", "TODO: ", "Attendees: "];
   let slowest = { ms: 0, name: "" };
