@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Saying where our notes about you come from
+
+**Where it came from.** Reading through the first conversation as a newcomer would. If someone invited you, your profile shows what they told us about you. Those notes were headed "Invite / prior notes:", which is a label for us, not for you.
+
+**What we weighed.** Your profile already says "Notes about you" just above, so this line only needs to say where they came from. We thought about "What your inviter told us", but some invitations come from an AI agent or a shared link, and "From your invitation" is true for all of them.
+
+**What changed.** The notes now say "From your invitation:", both in the preview in the chat and in the profile panel that opens once you're in. If your invitation came without notes, there is no heading, as before.
+
 ## December 25, 2026 · More ways of writing a task
 
 **Where it came from.** When we taught Sourceful to find the tasks in your notes, we kept a list of what it still missed (`TODOS.md`). Three everyday ones were on it: "you need to ...", "have a look at ..." and "Ana said she will ...". People had to spot those themselves and add them by hand.
@@ -17,6 +25,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - "Ana said she will ..." is found, with Ana as the owner. So are "Ana says she'll", "Bo told us he will" and "Ana said she would". "Ana said she will be late" stays out.
 - A short "Deadline is 18 December." right after a task now gives that task its date.
 - "Do you need to book a room?" is no longer taken for a task.
+
 ## December 25, 2026 · "Local" and "free" don't make a match either
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The review of "Everyday words don't make a match" found more words that slip through, such as "local", "free", "hours" and "well". If you wrote that you're free for a few hours, and your organization needed a local plumber for a couple of hours, we could email you the plumbing.
