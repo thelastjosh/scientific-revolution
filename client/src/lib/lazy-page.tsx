@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { runningScript, shouldReloadForNewVersion } from "@/lib/new-version";
@@ -13,18 +13,7 @@ export function lazyPage(load: () => Promise<PageModule>) {
   let loading: Promise<PageModule> | null = null;
 
   const start = () => {
-    loading ??= load().catch(async (cause): Promise<PageModule> => {
-      let storage: Storage | null = null;
-      try {
-        storage = window.sessionStorage;
-      } catch {
-        // Storage is blocked: we show the message instead of reloading.
-      }
-      if (storage && (await shouldReloadForNewVersion(runningScript(), storage))) {
-        window.location.reload();
-        // Keep "Loading…" up until the new version takes over.
-        return new Promise<PageModule>(() => {});
-      }
+    loading ??= load().catch((cause): never => {
       throw new PageLoadError("This page could not be loaded", { cause });
     });
     return loading;
@@ -84,7 +73,21 @@ class LoadErrorBoundary extends Component<
   }
 }
 
+/** Checking here, and not when the fetch fails, means we never reload a page someone has moved on to. */
 function PageDidNotLoad() {
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    const leaving = new AbortController();
+    void reloadIfNewVersion(leaving.signal).then((reloading) => {
+      // While reloading, keep "Loading…" up until the new version takes over.
+      if (!reloading && !leaving.signal.aborted) setChecking(false);
+    });
+    return () => leaving.abort();
+  }, []);
+
+  if (checking) return <PageLoading />;
+
   return (
     <main className="min-h-screen flex items-center justify-center p-6 bg-background text-foreground font-mono">
       <div role="alert" className="w-full max-w-lg border border-border p-6 space-y-4">
@@ -102,4 +105,17 @@ function PageDidNotLoad() {
       </div>
     </main>
   );
+}
+
+async function reloadIfNewVersion(signal: AbortSignal): Promise<boolean> {
+  let storage: Storage;
+  try {
+    storage = window.sessionStorage;
+  } catch {
+    // Storage is blocked, so we couldn't remember that we reloaded.
+    return false;
+  }
+  if (!(await shouldReloadForNewVersion(runningScript(), storage, signal))) return false;
+  window.location.reload();
+  return true;
 }
