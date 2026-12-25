@@ -14,6 +14,7 @@ import {
   register as apiRegister,
   type PublicUser,
 } from "@/lib/auth-api";
+import { clearSavedInterviews } from "@/features/onboarding/saved-interview";
 
 type AuthContextValue = {
   user: PublicUser | null;
@@ -72,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await apiLogout();
+    clearSavedInterviews();
     setUser(null);
   }, []);
 
