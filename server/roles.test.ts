@@ -514,7 +514,7 @@ test("outside the admin pages, what someone does only because they're an admin i
     for (const [method, path, body] of steps(name)) {
       const r = await call(method, path, name, body);
       assert.equal(r.status, method === "POST" ? 201 : 200, `${name} ${path} ${r.body}`);
-      if (method === "GET") assert.ok(r.body.includes(words), "there were messages to read");
+      if (method === "GET") assert.ok(JSON.parse(r.body).events.length > 0, "there were messages to read");
     }
     assert.deepEqual(await recordOf(name), record, name);
     const [agent] = await db.select().from(organizationAgents).where(eq(organizationAgents.organizationId, orgId));
