@@ -110,6 +110,9 @@ async function newTask(org: Org | null, owner = "owner"): Promise<string> {
   return id;
 }
 
+/** The offer as it is kept, before the task and the clock have their say. */
+const storedOffer = async (id: string) => (await db.select().from(offers).where(eq(offers.id, id)))[0]!;
+
 const getTask = async (id: string) => (await db.select().from(networkTasks).where(eq(networkTasks.id, id)))[0]!;
 
 async function state(taskId: string): Promise<TaskAgentState> {
@@ -482,8 +485,13 @@ test("an offer that stopped stays stopped when the task is reopened or comes bac
       await save({ title: "Another title", status: "open", organizationId: org.id });
       const { offer: untouched } = await state(taskId);
       assert.notEqual(untouched!.status, "stopped", "an ordinary change leaves the offer alone");
-      // Nobody looks at the offer in between.
-      for (const change of changes(org)) await save(change);
+      const [end, undo] = changes(org);
+      await save(end!);
+      // Straight from the table: the end is saved with the change, not when someone next looks.
+      const kept = await storedOffer(offerId);
+      assert.equal(kept.status, "stopped", way);
+      assert.ok(kept.resolvedAt, way);
+      await save(undo!);
       const { offer: stopped, blocked } = await state(taskId);
       assert.deepEqual([stopped, blocked], [{ ...untouched, status: "stopped" }, null], way);
       for (const kind of ["accept", "decline", "progress", "result"]) {
@@ -541,6 +549,40 @@ test("an agent that answered us has the message, even if it then seems to fail",
   assert.equal(offered.status, 201, JSON.stringify(offered.json));
   assert.equal(offered.json.offer.status, "working");
   assert.deepEqual(offered.json.offer.log.map((e: { text: string }) => e.text), ["Gladly"]);
+});
+
+test("an offer that ends while its result is being sent back stays ended, even if the agent didn't hear", async () => {
+  const elsewhere = await newOrg("http://127.0.0.1:9");
+  const save = (taskId: string, body: object) => call("PUT", `/api/tasks/${taskId}`, cookies.owner, body);
+  const ways: [string, (taskId: string, offerId: string) => ReturnType<typeof call>][] = [
+    ["withdrawn", (taskId, offerId) => decide(taskId, { decision: "withdraw", offerId })],
+    ["stopped", (taskId) => save(taskId, { status: "completed" })],
+    ["stopped", (taskId) => save(taskId, { organizationId: elsewhere.id })],
+  ];
+  for (const [status, end] of ways) {
+    const { agent, taskId, offerId } = await hired("accept", "result");
+    agent.status = 500;
+    let ended = 0;
+    agent.first = async ({ dispatchKind }) => {
+      if (dispatchKind === "task_returned") ended = (await end(taskId, offerId)).status;
+    };
+    const back = await decide(taskId, { decision: "return", offerId, resultId: "result", note: "Again" });
+    assert.deepEqual([ended, back.status, back.json.offer?.status], [200, 200, status], JSON.stringify(back.json));
+    assert.equal((await storedOffer(offerId)).status, status);
+  }
+});
+
+test("a task that moves just as it is offered isn't sent to the organization it left", async () => {
+  const agent = await startRecorder();
+  const [org, elsewhere] = [await newOrg(agent.url), await newOrg(agent.url)];
+  const taskId = await newTask(org);
+  const offered = await whileHeld(
+    (tx) => tx.update(networkTasks).set({ organizationId: elsewhere.id }).where(eq(networkTasks.id, taskId)),
+    () => offer(taskId),
+  );
+  assert.equal(offered.status, 409);
+  assert.deepEqual(agent.got, []);
+  assert.equal((await state(taskId)).offer, null);
 });
 
 test("a task that moves while its result is sent back stays with the owner", async () => {

@@ -7,8 +7,9 @@ export type AgentOfferStatus =
   | "declined"
   | "withdrawn"
   | "undelivered"
-  // These two are worked out from the clock and the task when someone looks.
+  // Its time to answer ran out. Worked out from the clock when someone looks.
   | "expired"
+  // The task was finished or moved to another organization. Saved along with that change.
   | "stopped";
 
 export type AgentOfferEntry = {
