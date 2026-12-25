@@ -5,6 +5,7 @@ export type DashboardOrganization = {
   id: string;
   name: string;
   description: string | null;
+  canInvite: boolean;
 };
 
 export type DashboardProfile = {

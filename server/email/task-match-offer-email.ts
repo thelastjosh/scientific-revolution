@@ -1,6 +1,7 @@
 import type { MatchmakingProposal, NetworkTask, User } from "@shared/schema";
 import { emailEvents } from "@shared/schema";
 import { sendAppEmail } from "./send-app-email";
+import { escapeHtml, escapeLines } from "./html";
 import { getEmailProvider } from "./email-provider";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getDb } from "../db";
@@ -29,14 +30,6 @@ export function shouldSkipMatchOfferEmail(): boolean {
     return true;
   }
   return false;
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 async function logEmailEvent(input: {
@@ -117,7 +110,7 @@ export async function sendTaskMatchOfferEmail(input: {
     <p>Hi ${escapeHtml(candidate.firstName)},</p>
     <p>We think you may be a good fit for this volunteer task:</p>
     <p><b>${escapeHtml(task.title)}</b></p>
-    <p>${escapeHtml(task.description).replace(/\n/g, "<br/>")}</p>
+    <p>${escapeLines(task.description)}</p>
     ${orgLine}
     ${reasonsHtml ? `<p>Why you:</p>${reasonsHtml}` : ""}
     <p>

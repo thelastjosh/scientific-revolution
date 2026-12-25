@@ -9,6 +9,7 @@ import { desc, eq } from "drizzle-orm";
 import { FELLOWSHIP_INVITE, type FellowshipPerson } from "@shared/fellowship-pilot";
 import { inviteRedemptions, onboardingInvites, organizations, users } from "@shared/schema";
 import { getDb, mayWrite } from "../db";
+import { logFailure } from "../errors";
 
 let ensured: Promise<boolean> | null = null;
 
@@ -16,7 +17,7 @@ let ensured: Promise<boolean> | null = null;
 export function ensureFellowshipInvite(): Promise<boolean> {
   if (!ensured) {
     ensured = doEnsure().catch((e) => {
-      console.error("[fellowship] could not ensure invite", e);
+      logFailure("fellowship/ensure-invite", e);
       ensured = null;
       return false;
     });

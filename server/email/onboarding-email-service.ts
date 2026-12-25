@@ -1,6 +1,7 @@
 import { emailEvents } from "@shared/schema";
 import { inviteReplyTo } from "./interview-store";
 import { getDb, mayWrite } from "../db";
+import { escapeHtml, escapeLines } from "./html";
 import { sendAppEmail } from "./send-app-email";
 
 function appBaseUrl(): string {
@@ -52,9 +53,9 @@ export async function sendInviteEmail(input: {
   const replyTo = await inviteReplyTo(input.recipientEmail, input.inviteToken);
   const subject = `${input.inviterName} invited you to Sourceful`;
   const html = `
-    <p>${input.inviterName} invited you to join Sourceful.</p>
-    ${input.organizationName ? `<p>Organization context: <b>${input.organizationName}</b></p>` : ""}
-    ${input.contextSummary ? `<p>${input.contextSummary}</p>` : ""}
+    <p>${escapeHtml(input.inviterName)} invited you to join Sourceful.</p>
+    ${input.organizationName ? `<p>Organization context: <b>${escapeHtml(input.organizationName)}</b></p>` : ""}
+    ${input.contextSummary ? `<p>${escapeLines(input.contextSummary)}</p>` : ""}
     ${replyTo ? "<p>You can also reply to this email to start the interview. What would you like to work on?</p>" : ""}
     <p><a href="${inviteUrl}">Accept invite</a></p>
   `;
@@ -112,7 +113,7 @@ export async function sendOnboardingFollowUpEmail(input: {
   recipientFirstName: string;
 }) {
   const subject = "Your Sourceful onboarding is set";
-  const html = `<p>Hi ${input.recipientFirstName}, your workspace is ready.</p>`;
+  const html = `<p>Hi ${escapeHtml(input.recipientFirstName)}, your workspace is ready.</p>`;
   const sendResult = await sendAppEmail({
     to: input.recipientEmail,
     subject,

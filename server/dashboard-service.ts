@@ -10,7 +10,7 @@ import {
 import type { User } from "@shared/schema";
 import { getDb } from "./db";
 import { isAdminUser } from "./admin-access";
-import { visibleTaskHistory } from "./task-organization";
+import { invitableOrganizationIds, visibleTaskHistory } from "./task-organization";
 
 export type DashboardProfile = {
   id: string;
@@ -36,6 +36,7 @@ export type OrganizationDto = {
   id: string;
   name: string;
   description: string | null;
+  canInvite: boolean;
 };
 
 function rowToTask(row: typeof networkTasks.$inferSelect): Task {
@@ -169,13 +170,14 @@ export async function getDashboardBundle(user: User) {
     }
   })();
 
-  const [taskRows, orgRows, peopleRows, workspaceRows] = await Promise.all([
+  const [taskRows, orgRows, invitable, peopleRows, workspaceRows] = await Promise.all([
     db
       .select()
       .from(networkTasks)
       .where(eq(networkTasks.ownerUserId, user.id))
       .orderBy(asc(networkTasks.createdAt)),
     db.select().from(organizations).orderBy(asc(organizations.name)),
+    invitableOrganizationIds(user),
     peopleRowsPromise,
     db
       .select()
@@ -212,6 +214,7 @@ export async function getDashboardBundle(user: User) {
         id: o.id,
         name: o.name,
         description: o.description ?? null,
+        canInvite: invitable.includes(o.id),
       }),
     ),
     people: peopleRows.map((p) => userToPerson(p, isAdmin)),

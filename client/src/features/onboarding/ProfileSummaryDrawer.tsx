@@ -6,7 +6,6 @@ type ProfileSummaryDrawerProps = {
   profile: {
     name: string;
     email: string;
-    inviteToken: string | null;
     inviteDescription: string | null;
     inviteResearchSummary: string | null;
     headline?: string | null;
@@ -52,17 +51,20 @@ export function ProfileSummaryDrawer({
           <p>
             <span className="text-muted-foreground">Email:</span> {profile.email}
           </p>
-          <p>
-            <span className="text-muted-foreground">Invite token:</span>{" "}
-            {profile.inviteToken ?? "None"}
-          </p>
-          <p>
-            <span className="text-muted-foreground">Context:</span>{" "}
-            {profile.inviteDescription ?? "None"}
-          </p>
-          <p className="text-xs text-muted-foreground whitespace-pre-line">
-            {profile.inviteResearchSummary ?? "No research summary captured yet."}
-          </p>
+          {profile.inviteDescription ? (
+            <p>
+              <span className="text-muted-foreground">About your invitation:</span>{" "}
+              {profile.inviteDescription}
+            </p>
+          ) : null}
+          {profile.inviteResearchSummary ? (
+            <div className="space-y-1">
+              <p className="text-muted-foreground">Notes about you:</p>
+              <p className="text-xs text-muted-foreground whitespace-pre-line">
+                {profile.inviteResearchSummary}
+              </p>
+            </div>
+          ) : null}
         </div>
       </SheetContent>
     </Sheet>
