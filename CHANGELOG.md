@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Who can read a fellowship application, checked every time
+
+**Where it came from.** Josh Tan is having Sourceful built with more automatic checks. People trust us with their story when they apply to the Public AI Policy Fellowship, so who can read it should be proven on every change.
+
+**What we weighed.** We could have checked only the review page's own address. We also try the site's other read addresses with an applicant's details and the fellowship link, so most accidental leaks from a new one would be noticed. The spreadsheet download is made in the reviewer's browser from the same list, so it is covered too.
+
+**What changed.** Nothing on the site. New tests apply as a made-up person and check that reviewers and admins can read what they shared, that visitors, members and other applicants can't, that signing up with a reviewer's address gets nothing, and that our request logs stay quiet about applicants.
+
 ## December 25, 2026 · The way in, checked on every change
 
 **Where it came from.** Josh Tan is having Sourceful built with more automatic checks, so changes can move faster without costing anyone their application. People apply to the Public AI Policy Fellowship by following an invite and signing up, and nothing was checking that path from start to finish.
