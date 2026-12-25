@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { communicationEvents, networkTasks } from "@shared/schema";
+import { communicationEvents, networkTasks, type CommunicationEvent } from "@shared/schema";
 import { getDb } from "./db";
 
 export async function appendCommunicationEvent(input: {
@@ -51,12 +51,11 @@ export async function appendCommunicationEvent(input: {
   }
 }
 
-/** People quote what they answer, so a message can hold addresses too, including a task's own (`reply-…`). */
-function withoutAddresses(text: string): string {
-  return text
-    // A task's address is long, and mail programs wrap it. It always starts with the same few letters.
-    .replace(/reply-eyJ(?:[\w.\-=>\s]{0,600}?(?:@|%40)[\w.-]*|[\w.-]*)/gi, "[address]")
-    .replace(/[\w.!#$&'*+/=?^`{|}~%-]{1,64}(?:@|%40)[\w-]+(?:\.[\w-]+)*/g, "[address]");
+/** What happened, in our own words. */
+function summaryOf(e: CommunicationEvent): string {
+  if (e.threadKey.startsWith("match-offer:")) return "Match offer";
+  if (e.traceId.startsWith("handoff-")) return "Handoff";
+  return e.direction === "inbound" ? "Message received" : "Message sent";
 }
 
 export async function listCommunicationEventsForOrg(organizationId: string, limit = 100) {
@@ -68,20 +67,17 @@ export async function listCommunicationEventsForOrg(organizationId: string, limi
     .where(eq(communicationEvents.organizationId, organizationId))
     .orderBy(desc(communicationEvents.occurredAt))
     .limit(limit);
-  // The log says what happened. How to reach someone stays between us and them, whoever saved the row.
-  return events.map((e) => {
-    const key = (text: string) =>
-      withoutAddresses(e.actorExternalHandle ? text.replaceAll(e.actorExternalHandle, "[address]") : text);
-    return {
-      ...e,
-      traceId: key(e.traceId),
-      dedupeKey: key(e.dedupeKey),
-      threadKey: key(e.threadKey),
-      actorExternalHandle: null,
-      body: withoutAddresses(e.body),
-      payload: {},
-    };
-  });
+  // The log says what happened, when, how and for which task. What was written, and to whom, stays with
+  // the people it was for. The saved keys can name them too, so the row's own id stands in for those.
+  return events.map((e) => ({
+    ...e,
+    traceId: e.id,
+    dedupeKey: e.id,
+    threadKey: e.taskId ? `task:${e.taskId}` : e.id,
+    actorExternalHandle: null,
+    body: summaryOf(e),
+    payload: {},
+  }));
 }
 
 export async function syncTaskExternalRefs(input: {

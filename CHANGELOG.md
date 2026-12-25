@@ -2,16 +2,16 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
-## December 25, 2026 · The message log tells the story, not the address
+## December 25, 2026 · The message log says what happened
 
 **Where it came from.** Reviewing "A task's owner gets what the page needs", which gave match offers a short entry in an organization's message log. We asked what the other entries need to say, and gave them the same treatment.
 
-**What we weighed.** We could have listed, for each kind of message, which details to leave out. We chose one rule for every entry instead, so a new kind of message follows it from the start. We also thought about leaving out what people write, but the words are what makes the log worth reading, so they stay.
+**What we weighed.** Our first version kept the words people write and tidied them up. But no page shows them, and a message is for the person it was sent to. So the log now has one short summary for every entry, in our own words. If a page needs more one day, we can add it on purpose.
 
 **What changed.**
 
-- An organization's message log says what happened, when, through which channel and for which task.
-- How to reach someone stays between us and them. Where a message mentions an email address, the log shows "[address]".
+- An organization's message log says what happened ("Match offer", "Handoff", "Message received" or "Message sent"), when, through which channel and for which task.
+- What was written, and how to reach someone, stays with the people it was for.
 - This goes for earlier messages too. Nothing on any page looks different.
 
 ## December 25, 2026 · A task's owner gets what the page needs

@@ -406,9 +406,9 @@ test("a dispatch goes to that organization's own agent, signed", async () => {
   assert.equal(ourAgent.got.length, 2);
 });
 
-test("an organization's message log says what happened, and leaves out how to reach people", async () => {
+test("an organization's message log says what happened, and leaves the words to the people they were for", async () => {
   const org = await newOrg();
-  const [volunteer, colleague, chatId] = [address("volunteer"), address("colleague"), `${Date.now()}`];
+  const [volunteer, chatId] = [address("volunteer"), `${Date.now()}`];
   const token = encodeTaskEmailRouteToken({
     taskId: org.taskId, ownerUserId: userIds.coordinator!, exp: Date.now() + minute,
   });
@@ -423,44 +423,64 @@ test("an organization's message log says what happened, and leaves out how to re
     },
     {
       ...row, traceId: `handoff-${unique()}`, dedupeKey: `telegram:handoff:${unique()}`, channel: "telegram",
-      threadKey: `telegram:${chatId}:7`, actorExternalHandle: chatId, body: "Handoff: Task by chat",
+      threadKey: `telegram:${chatId}:7`, actorExternalHandle: `+${chatId}`, body: "Handoff: Task",
       payload: { provider: "telegram", externalId: "7" },
     },
     {
-      ...row, direction: "inbound", traceId: unique(), dedupeKey: `email:${colleague}:${unique()}`, channel: "email",
-      threadKey: `email:${colleague}`, actorExternalHandle: colleague, body: "From the agent",
-      payload: { from: colleague },
+      ...row, taskId: null, traceId: volunteer, dedupeKey: `email:${volunteer}:${unique()}`, channel: "email",
+      threadKey: `email:${volunteer}`, actorExternalHandle: volunteer, body: `For ${volunteer}`,
+      payload: { to: volunteer },
     },
   ]);
-  // People quote what they answer, and mail programs wrap long lines or turn addresses into links.
-  const wrapped = `${replyTo.slice(0, 70)}\n> ${replyTo.slice(70)}`;
-  assert.equal((await applyInboundTaskEmailReply({
-    provider: "resend", externalEmailId: unique(), from: `Vol Unteer <${volunteer}>`, subject: `Re: ${replyTo}`,
+
+  const wrap = (by: string) => token.replace(/.{30}/g, `$&${by}`);
+  const written = {
+    bodyHtml: [
+      "maya&#64;example.org", "maya&#x40;example.org", "maya&commat;example.org", "maya<wbr>@example.org",
+      "<b>maya</b>@example.org", "maya@<span>example.org</span>", `reply&#45;${token}@example.org`,
+      `<b>reply</b>-${token}@example.org`,
+    ],
     bodyText: [
-      "I can start on Monday @ 9.", `Ask ${colleague}, too.`, `> To: ${replyTo}`, `> To: ${wrapped}`,
-      `> <mailto:${encodeURIComponent(replyTo)}>`, "See you then!",
-    ].join("\n"),
-    bodyHtml: null, messageIdForThread: `<${unique()}@example.org>`, recipientAddresses: [replyTo],
-  })).routed, true);
+      "maya@example.org", "maya\n@example.org", "maya\u200b@example.org", "maya%2540example.org",
+      "maya\uff20example.org", '"maya x"@example.org', "maya.josé@example.org", "maya@exämple.org",
+      `reply%2D${token}%40example.org`, token, `reply-${wrap("\n| ")}@example.org`, `reply-${wrap("\u200b")}@example.org`,
+    ],
+  };
+  const replies = [
+    ...written.bodyHtml.map((bodyHtml) => ({ bodyHtml, bodyText: null })),
+    ...written.bodyText.map((bodyText) => ({ bodyHtml: null, bodyText })),
+  ];
+  for (const reply of replies) {
+    assert.equal((await applyInboundTaskEmailReply({
+      ...reply, provider: "resend", externalEmailId: unique(), from: `Maya <${volunteer}>`, subject: `Re: ${replyTo}`,
+      messageIdForThread: `<${unique()}@example.org>`, recipientAddresses: [replyTo],
+    })).routed, true);
+  }
 
   const r = await call("GET", `/api/org/${org.id}/network-events`, coordinator);
   assert.equal(r.status, 200);
-  const [payloadPart, signature] = token.split(".") as [string, string];
-  for (const hidden of [volunteer, colleague, chatId, payloadPart.slice(0, 40), payloadPart.slice(-20), signature]) {
-    assert.ok(!r.body.includes(hidden));
-  }
   const { events } = JSON.parse(r.body);
-  assert.equal(events.length, 4);
-  for (const e of events) {
-    assert.equal(e.taskId, org.taskId);
-    assert.equal(e.actorExternalHandle, null);
-    assert.deepEqual(e.payload, {});
+  assert.equal(events.length, replies.length + 3);
+  const task = { taskId: org.taskId, threadKey: `task:${org.taskId}`, actorExternalHandle: null, payload: {} };
+  const expected = new Map<string, object>([
+    ["Handoff email", { ...task, direction: "outbound" }],
+    ["Handoff telegram", { ...task, direction: "outbound" }],
+    ["Message received email", { ...task, direction: "inbound" }],
+    ["Message sent email", { ...task, direction: "outbound", taskId: null }],
+  ]);
+  const seen = new Set<string>();
+  for (const { id, occurredAt, body, channel, ...rest } of events) {
+    const kind = `${body} ${channel}`;
+    seen.add(kind);
+    assert.ok(Date.parse(occurredAt));
+    // Nothing else is in there, so a new field has to be added here on purpose.
+    const threadKey = rest.taskId ? task.threadKey : id;
+    assert.deepEqual(rest, { ...expected.get(kind), threadKey, traceId: id, dedupeKey: id });
   }
-  const bodies = events.map((e: { body: string }) => e.body);
-  for (const body of ["Handoff: Task", "Handoff: Task by chat", "From the agent"]) assert.ok(bodies.includes(body));
-  const reply = bodies.find((b: string) => b.startsWith("I can start"));
-  assert.ok(reply.startsWith("I can start on Monday @ 9.\nAsk [address], too.\n"));
-  assert.ok(reply.endsWith("See you then!"));
+  assert.deepEqual([...seen].sort(), [...expected.keys()].sort());
+  for (const hidden of [volunteer, chatId, "maya", "example", ...token.split(".")]) {
+    assert.ok(!r.body.toLowerCase().includes(hidden.toLowerCase()));
+  }
 });
 
 test("the reference agent takes our dispatch, and refuses a wrong secret", async () => {
