@@ -1,0 +1,10 @@
+{
+  "decision": "propose",
+  "proposedUserId": "user-bookkeeper",
+  "why": "Payroll and invoices are Greta's work. The rest of the document is background.",
+  "knownMisses": {
+    "rules-v0.1": {
+      "decision": "wait"
+    }
+  }
+}
