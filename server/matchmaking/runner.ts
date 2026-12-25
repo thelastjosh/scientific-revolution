@@ -1,5 +1,5 @@
 import { randomBytes } from "crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import type {
   MatchmakingInput,
   MatchmakingOutput,
@@ -60,13 +60,23 @@ function runToSummary(row: typeof matchmakingRuns.$inferSelect): MatchmakingRunS
   };
 }
 
+/**
+ * Where an offer stands now. One that ran out unanswered is still saved as pending,
+ * so use this rather than the saved status.
+ */
+export function offerStatus(
+  offer: Pick<MatchmakingProposal, "status" | "expiresAt">,
+): MatchmakingProposal["status"] {
+  return offer.status === "pending" && offer.expiresAt.getTime() < Date.now() ? "expired" : offer.status;
+}
+
 function proposalToSummary(row: typeof matchmakingProposals.$inferSelect): MatchmakingProposalSummary {
   return {
     id: row.id,
     taskId: row.taskId,
     runId: row.runId,
     candidateUserId: row.candidateUserId,
-    status: row.status,
+    status: offerStatus(row),
     expiresAt: row.expiresAt.toISOString(),
     respondedAt: row.respondedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -114,6 +124,7 @@ async function loadExcludedUserIds(taskId: string): Promise<string[]> {
   return rows.map((r) => r.candidateUserId);
 }
 
+/** The offer someone can still answer, if there is one. */
 async function getPendingProposal(taskId: string) {
   const db = getDb();
   if (!db) return null;
@@ -122,7 +133,11 @@ async function getPendingProposal(taskId: string) {
     .select()
     .from(matchmakingProposals)
     .where(
-      and(eq(matchmakingProposals.taskId, taskId), eq(matchmakingProposals.status, "pending")),
+      and(
+        eq(matchmakingProposals.taskId, taskId),
+        eq(matchmakingProposals.status, "pending"),
+        gte(matchmakingProposals.expiresAt, new Date()),
+      ),
     )
     .orderBy(desc(matchmakingProposals.createdAt))
     .limit(1);
@@ -363,8 +378,16 @@ async function holdOpenOffer(tx: Tx, token: string) {
     .where(eq(matchmakingProposals.token, token))
     .for("update");
   if (!task || !proposal) return { ok: false, status: 404, message: "Offer not found" } satisfies Refusal;
-  if (proposal.status !== "pending") {
-    return { ok: false, status: 400, message: `Offer already ${proposal.status}` } satisfies Refusal;
+  const status = offerStatus(proposal);
+  if (status === "expired") {
+    return {
+      ok: false,
+      status: 410,
+      message: "This offer ran out before your answer came in, so nothing has changed. Thank you for thinking about it.",
+    } satisfies Refusal;
+  }
+  if (status !== "pending") {
+    return { ok: false, status: 400, message: `Offer already ${status}` } satisfies Refusal;
   }
   return { ok: true as const, task, proposal };
 }
@@ -391,13 +414,6 @@ export async function acceptMatchProposal(input: {
     const held = await holdOpenOffer(tx, input.token);
     if (!held.ok) return held;
     const { task, proposal } = held;
-    if (proposal.expiresAt.getTime() < Date.now()) {
-      await tx
-        .update(matchmakingProposals)
-        .set({ status: "expired", respondedAt: new Date() })
-        .where(eq(matchmakingProposals.id, proposal.id));
-      return { ok: false, status: 410, message: "Offer has expired" } satisfies Refusal;
-    }
     if (task.status !== "draft" || task.assigneeUserId) {
       return {
         ok: false,
