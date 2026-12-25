@@ -14,6 +14,28 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - A colleague with a blank profile no longer gets in the way of someone elsewhere who fits well.
 - Two new examples check this: one where being at the same organization rightly helps, and one where a blank profile shouldn't get in the way. Sourceful now gets 14 of 18 right, and the other four are still listed as known misses.
 
+## December 25, 2026 · See where you are with the keyboard
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving between working sessions. While checking a new page with only the keyboard, we lost our place: the line that marks the selected button was thin, black and right against the edge, so on a black button it disappeared.
+
+**What we weighed.** A bright colour would have stood out too, but Sourceful is black and white on purpose. A gap between the button and its outline does the job without adding a colour.
+
+**What changed.** When you move to one of our shared buttons with the Tab key, such as Sign in, it gets a thicker outline with a clear gap around it. It also shows for people who use a high-contrast mode on their computer. Nothing changes if you use a mouse or a finger.
+
+## December 25, 2026 · Your interview is still there when you come back
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions, starting with the first conversation people have here. If the page reloaded partway through, everything you had told us was gone, and you had to begin again.
+
+**What we weighed.** We could have saved unfinished interviews on our side, so you could pick them up on any device. But that means holding on to words from people who haven't decided to join yet. We chose to keep them in your own browser tab instead. That needs no account, and closing the tab forgets it. If you'd like to carry on somewhere else, creating an account is still the way.
+
+**What changed.**
+
+- Reload the page, or wander off and come back in the same tab, and your conversation is waiting. So are your CV summary, a link you added, and anything you had typed but not sent.
+- If the page reloaded before we could answer, your message goes back in the box, ready to send again.
+- Messages you've already read appear at once, instead of typing themselves out again.
+- The copy is dropped after a day, when you log out, when you start over, and when you move on to your workspace. It never shows for a different account or under a different invite.
+- Logging out, or starting over, now clears the conversation on screen too.
+
 ## December 25, 2026 · More ways to check who we suggest
 
 **Where it came from.** When you share a task on Sourceful, we suggest someone who might like to take it on. Josh Tan asked for the project to keep improving through the holidays, and this was a thin spot: only three examples checked whether those suggestions made sense.

@@ -9,6 +9,12 @@ import { InlineProfilePreview } from "./InlineProfilePreview";
 import { ProfilePreviewFollowUp } from "./ProfilePreviewFollowUp";
 import { shouldShowOnboardingBlock } from "./onboarding-intent";
 import { shouldShowInChatProfilePreview } from "@shared/onboarding-interview-end";
+import {
+  clearSavedInterviews,
+  continuesInterview,
+  loadInterview,
+  saveInterview,
+} from "./saved-interview";
 import { WhatIsSrOriginsBlock } from "./WhatIsSrOriginsBlock";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -89,9 +95,18 @@ export function HomeChatPanel({
   onResetHome,
 }: HomeChatPanelProps) {
   const [, navigate] = useLocation();
-  const { user, login, register, logout } = useAuth();
+  const { user, loading: authLoading, known: authKnown, login, register, logout } = useAuth();
+  const userId = user?.id ?? null;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [ready, setReady] = useState(false);
+  const inviteKey = inviteToken ?? "";
+  /** What the server sent for an invite; null until it answers. */
+  const [bootstrapped, setBootstrapped] = useState<{
+    inviteKey: string;
+    interview: { role: "assistant" | "user"; content: string }[];
+  } | null>(null);
+  /** The invite the conversation on screen belongs to, so one is never saved under another. */
+  const [readyFor, setReadyFor] = useState<string | null>(null);
+  const ready = readyFor === inviteKey;
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -139,6 +154,10 @@ export function HomeChatPanel({
   const genericFileRef = useRef<HTMLInputElement>(null);
   const inChatProfilePreviewShownRef = useRef(false);
   const scrollRaf = useRef<number>(0);
+  /** Messages that were already here when the page loaded: shown at once, not typed out. */
+  const restoredIdsRef = useRef<Set<string>>(new Set());
+  /** Goes up when a conversation ends, so a late answer can't land in the next one. */
+  const conversationRef = useRef(0);
 
   const scheduleScrollToBottom = useCallback(() => {
     if (scrollRaf.current) return;
@@ -150,12 +169,19 @@ export function HomeChatPanel({
 
   const resetChatToHome = useCallback(() => {
     navigate("/");
+    clearSavedInterviews();
+    conversationRef.current += 1;
     setMessages([]);
     setDraft("");
     setChatError(null);
     setChatLoading(false);
     setLinkDerivedProfile(null);
     setLinkProfileLoading(false);
+    setCvSummary(null);
+    setCvManifestPreview(null);
+    setCvFileName(null);
+    setCvUploadState("idle");
+    setCvUploadError(null);
     inChatProfilePreviewShownRef.current = false;
     setPreviewSession((n) => n + 1);
     onResetHome?.();
@@ -167,10 +193,14 @@ export function HomeChatPanel({
 
   useEffect(() => {
     let cancelled = false;
-    setReady(false);
+    conversationRef.current += 1;
+    setBootstrapped(null);
+    setReadyFor(null);
     setBootstrapError(null);
-    inChatProfilePreviewShownRef.current = false;
-    setMessages([]);
+    setChatError(null);
+    setChatLoading(false);
+    setLinkProfileLoading(false);
+    let interview: { role: "assistant" | "user"; content: string }[] = [];
     (async () => {
       try {
         const bootstrap = await fetchOnboardingBootstrap(inviteToken);
@@ -178,10 +208,7 @@ export function HomeChatPanel({
         setInviteFirstName(bootstrap.inviteFirstName);
         setInviteProfile(bootstrap.inviteProfile);
         if (bootstrap.interview?.length) {
-          setMessages([
-            ...bootstrap.interview.map(m => ({ id: id(), role: m.role, text: m.content })),
-            { id: id(), role: "assistant", text: "", authCardMode: "register" },
-          ]);
+          interview = bootstrap.interview;
         } else if (window.location.hash.startsWith("#resume=")) {
           setBootstrapError("That interview link is unavailable. You can start a new conversation here.");
         }
@@ -203,13 +230,69 @@ export function HomeChatPanel({
         setInviteProfile(null);
         setInviteValidity("not_found");
       } finally {
-        if (!cancelled) setReady(true);
+        if (!cancelled) setBootstrapped({ inviteKey, interview });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [inviteToken]);
+  }, [inviteToken, inviteKey]);
+
+  // Pick up where this person left off, once we know who they are.
+  useEffect(() => {
+    if (authLoading || ready || bootstrapped?.inviteKey !== inviteKey) return;
+    const emailed = bootstrapped.interview;
+    let saved = loadInterview(inviteToken, authKnown ? userId : undefined);
+    if (saved && !continuesInterview(saved, emailed)) saved = null;
+    const restored: ChatMessage[] = saved
+      ? saved.messages.filter((m) => !(userId && m.authCardMode))
+      : emailed.map((m) => ({ id: id(), role: m.role, text: m.content }));
+    if (!saved && emailed.length > 0) {
+      restored.push({ id: id(), role: "assistant", text: "", authCardMode: "register" });
+    }
+    restoredIdsRef.current = new Set(restored.map((m) => m.id));
+    inChatProfilePreviewShownRef.current = restored.some((m) => m.inlineProfilePreview);
+    setMessages(restored);
+    setDraft(saved?.draft ?? "");
+    if (saved && isHomeOpeningMessageVariant(saved.openingLine)) {
+      setEntryOpeningLine(saved.openingLine);
+    }
+    setLinkDerivedProfile(saved?.linkProfile ?? null);
+    setCvSummary(saved?.cv?.summary ?? null);
+    setCvManifestPreview(saved?.cv?.preview ?? null);
+    setCvFileName(saved?.cv?.fileName ?? null);
+    setCvUploadState(saved?.cv ? "parsed" : "idle");
+    setCvUploadError(null);
+    setReadyFor(inviteKey);
+  }, [authLoading, ready, bootstrapped, inviteKey, inviteToken, userId, authKnown]);
+
+  useEffect(() => {
+    // Until we know who is here, leave the saved copy exactly as it is.
+    if (!ready || !authKnown) return;
+    saveInterview(inviteToken, {
+      userId,
+      openingLine: entryOpeningLine,
+      messages,
+      draft,
+      linkProfile: linkDerivedProfile,
+      cv:
+        cvSummary === null
+          ? null
+          : { fileName: cvFileName, summary: cvSummary, preview: cvManifestPreview },
+    });
+  }, [
+    ready,
+    authKnown,
+    inviteToken,
+    userId,
+    entryOpeningLine,
+    messages,
+    draft,
+    linkDerivedProfile,
+    cvSummary,
+    cvFileName,
+    cvManifestPreview,
+  ]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -311,6 +394,7 @@ export function HomeChatPanel({
 
     const userMsg: ChatMessage = { id: id(), role: "user", text };
     const userIndex = messages.length;
+    const conversation = conversationRef.current;
     setChatError(null);
     setDraft("");
     onUserMessage?.(userIndex, text);
@@ -319,6 +403,7 @@ export function HomeChatPanel({
       setMessages((prev) => [...prev, userMsg]);
       setChatLoading(true);
       await new Promise((r) => setTimeout(r, 520));
+      if (conversation !== conversationRef.current) return;
       appendOnboardingIntroBlock();
       setChatLoading(false);
       return;
@@ -328,6 +413,7 @@ export function HomeChatPanel({
       setMessages((prev) => [...prev, userMsg]);
       setChatLoading(true);
       await new Promise((r) => setTimeout(r, 520));
+      if (conversation !== conversationRef.current) return;
       appendWhatIsSrOriginsBlock();
       setChatLoading(false);
       return;
@@ -346,6 +432,7 @@ export function HomeChatPanel({
           content: m.text,
         })),
       });
+      if (conversation !== conversationRef.current) return;
       setMessages((prev) => {
         const withAssistant: ChatMessage[] = [
           ...prev,
@@ -379,20 +466,23 @@ export function HomeChatPanel({
         appendOnboardingIntroBlock();
       }
     } catch (e) {
+      if (conversation !== conversationRef.current) return;
       setChatError((e as Error).message);
       setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
       setDraft(text);
     } finally {
-      setChatLoading(false);
+      if (conversation === conversationRef.current) setChatLoading(false);
     }
   };
 
   const handleAddLink = async (url: string) => {
     if (!ready || linkProfileLoading) return;
+    const conversation = conversationRef.current;
     setLinkProfileLoading(true);
     setChatError(null);
     try {
       const profile = await postProfileFromLink(url);
+      if (conversation !== conversationRef.current) return;
       setLinkDerivedProfile(profile);
       if (user) {
         await saveProfileDraft({
@@ -400,6 +490,7 @@ export function HomeChatPanel({
           profileMarkdown: `## Link-Derived Profile\nSource: ${profile.sourceUrl}\n\n${profile.summary}`,
           relationshipMarkdown: `## Link Source\n- ${profile.displayName}`,
         });
+        if (conversation !== conversationRef.current) return;
       }
       setMessages((prev) => [
         ...prev,
@@ -412,6 +503,7 @@ export function HomeChatPanel({
         },
       ]);
     } catch (e) {
+      if (conversation !== conversationRef.current) return;
       const msg = (e as Error).message;
       setChatError(msg);
       toast({
@@ -420,7 +512,7 @@ export function HomeChatPanel({
         variant: "destructive",
       });
     } finally {
-      setLinkProfileLoading(false);
+      if (conversation === conversationRef.current) setLinkProfileLoading(false);
     }
   };
 
@@ -429,6 +521,7 @@ export function HomeChatPanel({
   };
 
   const uploadCvFromFile = async (file: File) => {
+    const conversation = conversationRef.current;
     setCvFileName(file.name);
     setCvUploadState("uploading");
     setCvUploadError(null);
@@ -443,6 +536,7 @@ export function HomeChatPanel({
         mimeType: file.type || "application/octet-stream",
         contentBase64,
       });
+      if (conversation !== conversationRef.current) return;
       setCvSummary(out.summary);
       setCvManifestPreview(out.manifestAppendBlock);
       setCvUploadState("parsed");
@@ -456,6 +550,7 @@ export function HomeChatPanel({
         },
       ]);
     } catch (e) {
+      if (conversation !== conversationRef.current) return;
       const message = (e as Error).message;
       setCvUploadState("error");
       setCvUploadError(message);
@@ -521,6 +616,7 @@ export function HomeChatPanel({
           onboardingStep: "workspace_ready",
         });
       }
+      clearSavedInterviews();
       navigate("/dashboard");
     } catch (e) {
       toast({
@@ -559,7 +655,7 @@ export function HomeChatPanel({
               type="button"
               onClick={async () => {
                 await logout();
-                navigate("/");
+                resetChatToHome();
               }}
               className={navButtonClass}
             >
@@ -636,6 +732,7 @@ export function HomeChatPanel({
                 <div key={m.id} className="text-left">
                   <WhatIsSrOriginsBlock
                     messageKey={m.id}
+                    instant={restoredIdsRef.current.has(m.id)}
                     onTypewriterProgress={scheduleScrollToBottom}
                   />
                 </div>
@@ -735,6 +832,7 @@ export function HomeChatPanel({
                     <TypewriterText
                       text={m.text}
                       messageKey={m.id}
+                      instant={restoredIdsRef.current.has(m.id)}
                       msPerChar={3}
                       onProgress={scheduleScrollToBottom}
                     />
@@ -773,6 +871,7 @@ export function HomeChatPanel({
                   <TypewriterText
                     text={m.text}
                     messageKey={m.id}
+                    instant={restoredIdsRef.current.has(m.id)}
                     msPerChar={3}
                     onProgress={scheduleScrollToBottom}
                   />

@@ -1,0 +1,161 @@
+/**
+ * Keeps an interview through a page reload, in this browser tab only.
+ *
+ * It lives in sessionStorage, so nothing extra reaches the server and closing
+ * the tab forgets it. A copy belongs to one invite and, once someone has
+ * signed in, to one account.
+ */
+import { z } from "zod";
+import { linkDerivedProfileSchema } from "@shared/link-profile";
+
+const PREFIX = "sr_interview:";
+const KEEP_FOR_MS = 24 * 60 * 60 * 1000;
+
+const messageSchema = z.object({
+  id: z.string(),
+  role: z.enum(["assistant", "user"]),
+  text: z.string(),
+  richOnboarding: z.boolean().optional(),
+  whatIsSrOriginsBlock: z.boolean().optional(),
+  authCardMode: z.enum(["login", "register"]).optional(),
+  postAuthActions: z.boolean().optional(),
+  inlineProfilePreview: z.boolean().optional(),
+  linkProfileResult: z.boolean().optional(),
+  authRegisterNamePrefill: z
+    .object({ firstName: z.string(), lastName: z.string() })
+    .optional(),
+});
+
+const interviewSchema = z.object({
+  /** Null while nobody is signed in. */
+  userId: z.string().nullable(),
+  /** The hero line this person saw, so the interviewer's context stays the same. */
+  openingLine: z.string(),
+  messages: z.array(messageSchema),
+  draft: z.string(),
+  linkProfile: linkDerivedProfileSchema.nullable(),
+  cv: z
+    .object({ fileName: z.string().nullable(), summary: z.string(), preview: z.string().nullable() })
+    .nullable(),
+});
+
+const recordSchema = interviewSchema.extend({ savedAt: z.number() });
+
+export type SavedInterview = z.infer<typeof interviewSchema>;
+
+type Turn = { role: "assistant" | "user"; content: string };
+
+/** Null when the browser blocks storage. The chat works without it. */
+function tabStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function saveInterview(
+  inviteToken: string | null,
+  interview: SavedInterview,
+  storage = tabStorage(),
+  now = Date.now(),
+): void {
+  const key = PREFIX + (inviteToken ?? "");
+  try {
+    if (interview.messages.length === 0 && !interview.draft.trim()) {
+      storage?.removeItem(key);
+      return;
+    }
+    storage?.setItem(key, JSON.stringify({ ...interview, savedAt: now }));
+  } catch {
+    /* storage is full or blocked */
+  }
+}
+
+/** `userId` is null when nobody is signed in, and undefined when we couldn't find out. */
+export function loadInterview(
+  inviteToken: string | null,
+  userId: string | null | undefined,
+  storage = tabStorage(),
+  now = Date.now(),
+): SavedInterview | null {
+  const key = PREFIX + (inviteToken ?? "");
+  try {
+    const raw = storage?.getItem(key);
+    if (!raw) return null;
+    const parsed = recordSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success || now - parsed.data.savedAt > KEEP_FOR_MS) {
+      storage?.removeItem(key);
+      return null;
+    }
+    // Started before signing in: still theirs. Started in an account: only that account's.
+    if (parsed.data.userId !== null && parsed.data.userId !== userId) {
+      if (userId !== undefined) storage?.removeItem(key);
+      return null;
+    }
+    const { savedAt: _savedAt, ...interview } = parsed.data;
+    return putUnansweredBack(interview);
+  } catch {
+    return null;
+  }
+}
+
+/** Interviews from before signing in belong to the account from here on. */
+export function claimSavedInterviews(userId: string, storage = tabStorage()): void {
+  for (const key of savedKeys(storage)) {
+    try {
+      const parsed = recordSchema.safeParse(JSON.parse(storage?.getItem(key) ?? ""));
+      if (parsed.success && parsed.data.userId !== null) continue;
+      if (parsed.success) {
+        storage?.setItem(key, JSON.stringify({ ...parsed.data, userId }));
+        continue;
+      }
+    } catch {
+      /* unreadable, or no room to write: forget it below */
+    }
+    try {
+      storage?.removeItem(key);
+    } catch {
+      /* storage is blocked */
+    }
+  }
+}
+
+/** Forgets every interview in this tab: on logout, or when someone starts over. */
+export function clearSavedInterviews(storage = tabStorage()): void {
+  try {
+    for (const key of savedKeys(storage)) storage?.removeItem(key);
+  } catch {
+    /* storage is blocked */
+  }
+}
+
+function savedKeys(storage: Storage | null): string[] {
+  try {
+    if (!storage) return [];
+    return Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(
+      (key): key is string => key !== null && key.startsWith(PREFIX),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** A message the reload cut off before its answer goes back in the box, ready to send again. */
+function putUnansweredBack(interview: SavedInterview): SavedInterview {
+  const last = interview.messages[interview.messages.length - 1];
+  if (last?.role !== "user") return interview;
+  return {
+    ...interview,
+    messages: interview.messages.slice(0, -1),
+    draft: [last.text, interview.draft].filter((t) => t.trim()).join("\n"),
+  };
+}
+
+/** True when the saved chat picks up from this emailed interview, so it is the fuller copy. */
+export function continuesInterview(saved: SavedInterview, emailed: Turn[]): boolean {
+  return emailed.every((turn, i) => {
+    const m = saved.messages[i];
+    return m?.role === turn.role && m.text === turn.content;
+  });
+}
