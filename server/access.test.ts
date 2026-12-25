@@ -16,6 +16,7 @@ const phone = "+1 555 0100";
 const story = `Private story ${run}`;
 const orgId = `org-${run}`;
 const taskId = `T-${run}`;
+const invites = { shared: `shared-${run}`, own: `own-${run}`, others: `others-${run}` };
 
 Object.assign(process.env, {
   HUMAN_CHECK: "off",
@@ -26,7 +27,7 @@ Object.assign(process.env, {
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
-const { networkTasks, organizationMembers, organizations, users } = await import("@shared/schema");
+const { networkTasks, onboardingInvites, organizationMembers, organizations, users } = await import("@shared/schema");
 
 const db = getDb()!;
 let server: Server;
@@ -93,6 +94,11 @@ before(async () => {
       { kind: "email_reply_received", from: address("other"), subject: "Re: Task" },
     ],
   });
+  await db.insert(onboardingInvites).values([
+    { token: invites.shared },
+    { token: invites.own, creatorUserId: ids.member! },
+    { token: invites.others, creatorUserId: ids.other! },
+  ]);
   const app = await createApp();
   server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
@@ -103,6 +109,7 @@ after(async () => {
   console.log = realLog;
   server?.close();
   server?.closeAllConnections();
+  await db.delete(onboardingInvites).where(inArray(onboardingInvites.token, Object.values(invites)));
   await db.delete(organizations).where(eq(organizations.id, orgId));
   await db.delete(users).where(inArray(users.id, Object.values(ids)));
   await (db.$client as unknown as { end(): Promise<void> }).end();
@@ -215,4 +222,24 @@ test("request logs hold no personal details", async () => {
   const text = logged.join("\n");
   assert.ok(text.includes("GET /api/admin/summary 200"));
   for (const secret of [address("other"), story, phone]) assert.ok(!text.includes(secret));
+});
+
+test("shared invites are for admins to revoke, and your own are yours", async () => {
+  const validity = async (token: string) =>
+    JSON.parse((await call("GET", `/api/invites/${token}/validate`)).body).validity;
+  const revoke = (token: string, cookie = "") => call("POST", `/api/invites/${token}/revoke`, cookie);
+  const member = await signIn("member");
+  const admin = await signIn("admin");
+
+  assert.equal((await revoke(invites.shared)).status, 401);
+  assert.equal((await revoke(invites.shared, member)).status, 404);
+  assert.equal((await revoke(invites.others, member)).status, 404);
+  assert.equal((await revoke(invites.others, admin)).status, 404);
+  assert.equal(await validity(invites.shared), "valid");
+  assert.equal(await validity(invites.others), "valid");
+
+  assert.equal((await revoke(invites.own, member)).status, 200);
+  assert.equal(await validity(invites.own), "revoked");
+  assert.equal((await revoke(invites.shared, admin)).status, 200);
+  assert.equal(await validity(invites.shared), "revoked");
 });
