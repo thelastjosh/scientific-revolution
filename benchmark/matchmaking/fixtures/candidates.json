@@ -7,7 +7,7 @@
     "bio": "Data engineer with PostgreSQL, ETL pipelines, and grants reporting experience.",
     "skillMarkdown": "Python, SQL, data hygiene, financial systems",
     "organizationIds": [
-      "harbor-relief"
+      "brindlefax-relief"
     ]
   },
   {
@@ -18,7 +18,7 @@
     "bio": "Frontend developer focused on React dashboards and accessibility.",
     "skillMarkdown": "React, TypeScript, UI design",
     "organizationIds": [
-      "open-commons"
+      "ombrelwick-commons"
     ]
   },
   {
@@ -38,7 +38,7 @@
     "bio": "Infrastructure and DevOps — Kubernetes, CI/CD, reliability.",
     "skillMarkdown": "kubernetes, terraform, monitoring, integration between systems",
     "organizationIds": [
-      "harbor-relief"
+      "brindlefax-relief"
     ]
   },
   {
@@ -49,7 +49,7 @@
     "bio": "Translator between English and Spanish. Traductora de folletos y guías de salud al español.",
     "skillMarkdown": "Spanish translation, plain language, proofreading",
     "organizationIds": [
-      "riverbend-library"
+      "quorvane-library"
     ]
   },
   {
@@ -60,7 +60,7 @@
     "bio": "Wetland ecologist who runs bird surveys and trains volunteer field teams.",
     "skillMarkdown": "R, statistics, field surveys, species identification",
     "organizationIds": [
-      "fenland-trust"
+      "zellowmere-wetlands"
     ]
   },
   {
@@ -71,7 +71,7 @@
     "bio": "Ecologist with ten years of wetland bird surveys and volunteer training.",
     "skillMarkdown": "field surveys, species identification, mapping",
     "organizationIds": [
-      "fenland-trust"
+      "zellowmere-wetlands"
     ]
   },
   {
@@ -100,7 +100,7 @@
     "bio": null,
     "skillMarkdown": null,
     "organizationIds": [
-      "fenland-trust"
+      "zellowmere-wetlands"
     ]
   },
   {
@@ -111,7 +111,7 @@
     "bio": "Bookkeeper for small charities.",
     "skillMarkdown": "payroll, invoices, annual accounts",
     "organizationIds": [
-      "harbor-relief"
+      "brindlefax-relief"
     ]
   }
 ]

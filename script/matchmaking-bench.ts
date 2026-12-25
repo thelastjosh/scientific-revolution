@@ -9,13 +9,16 @@ const ROOT = join(__dirname, "..");
 const FIXTURES = join(ROOT, "benchmark/matchmaking/fixtures");
 const OUT_DIR = join(ROOT, "benchmark/matchmaking/out");
 
-type ExpectedLabel = {
+type Answer = {
   decision: "wait" | "propose";
   proposedUserId?: string;
+};
+
+type ExpectedLabel = Answer & {
   /** Why a thoughtful person would give this answer. */
   why?: string;
-  /** Matchmakers we already know get this one wrong. Reported, but not a failure. */
-  knownMisses?: string[];
+  /** By matchmaker id, the exact wrong answer it gives today. Only that answer is excused. */
+  knownMisses?: Record<string, Answer>;
 };
 
 /** A task, plus the people who have already said no to it. */
@@ -66,14 +69,28 @@ function checkFixtures(tasks: TaskFixture[], candidates: MatchmakingCandidate[])
       problems.push(`${task.id}: no readable label in expected/${task.id}.json`);
       continue;
     }
-    if (label.decision === "propose" && !label.proposedUserId) {
-      problems.push(`${task.id}: the label proposes nobody`);
+    const checkAnswer = (name: string, answer: Answer) => {
+      if (answer.decision !== "wait" && answer.decision !== "propose") {
+        problems.push(`${task.id}: ${name} has to say wait or propose`);
+      } else if (answer.decision === "propose" && !answer.proposedUserId) {
+        problems.push(`${task.id}: ${name} proposes nobody`);
+      } else if (answer.decision === "wait" && answer.proposedUserId) {
+        problems.push(`${task.id}: ${name} says wait but names someone`);
+      }
+      if (answer.proposedUserId && !people.has(answer.proposedUserId)) {
+        problems.push(`${task.id}: nobody has the id ${answer.proposedUserId}`);
+      }
+    };
+    checkAnswer("the label", label);
+    for (const id of task.declinedUserIds ?? []) {
+      if (!people.has(id)) problems.push(`${task.id}: nobody has the id ${id}`);
     }
-    for (const id of [label.proposedUserId, ...(task.declinedUserIds ?? [])]) {
-      if (id && !people.has(id)) problems.push(`${task.id}: nobody has the id ${id}`);
-    }
-    for (const id of label.knownMisses ?? []) {
+    for (const [id, miss] of Object.entries(label.knownMisses ?? {})) {
       if (!modules.has(id)) problems.push(`${task.id}: no matchmaker is called ${id}`);
+      checkAnswer(`the known miss for ${id}`, miss);
+      if (sameAnswer(miss, label)) {
+        problems.push(`${task.id}: the known miss for ${id} is the right answer`);
+      }
     }
   }
   for (const file of readdirSync(join(FIXTURES, "expected"))) {
@@ -92,12 +109,9 @@ function parseArgs(): { moduleFilter?: string } {
   return { moduleFilter: process.argv[idx + 1] };
 }
 
-function labelMatches(output: BenchResult, label: ExpectedLabel): boolean {
-  if (output.decision !== label.decision) return false;
-  if (label.decision === "propose" && label.proposedUserId) {
-    return output.proposedUserId === label.proposedUserId;
-  }
-  return true;
+function sameAnswer(a: { decision: string; proposedUserId?: string }, b: Answer): boolean {
+  if (a.decision !== b.decision) return false;
+  return b.decision === "wait" || a.proposedUserId === b.proposedUserId;
 }
 
 function main() {
@@ -146,13 +160,13 @@ function main() {
         reasons: output.reasons,
       };
       if (label) {
-        row.labelMatch = labelMatches(row, label);
+        row.labelMatch = sameAnswer(row, label);
         stats.labeled++;
-        const expectedMiss = label.knownMisses?.includes(mod.id) ?? false;
+        const miss = label.knownMisses?.[mod.id];
         if (row.labelMatch) {
           stats.correct++;
-          if (expectedMiss) nowRight.push(`${task.id} (${mod.id})`);
-        } else if (expectedMiss) {
+          if (miss) nowRight.push(`${task.id} (${mod.id})`);
+        } else if (miss && sameAnswer(row, miss)) {
           row.knownMiss = true;
           stats.knownMisses++;
         }

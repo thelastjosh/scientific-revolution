@@ -2,7 +2,7 @@
   "id": "task-same-org-wrong-skills",
   "title": "Repair the boardwalk",
   "description": "Carpentry to replace rotten planks and handrails.",
-  "organizationId": "fenland-trust",
+  "organizationId": "zellowmere-wetlands",
   "ownerUserId": "owner-1",
   "declinedUserIds": [
     "user-ecologist",
