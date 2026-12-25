@@ -912,6 +912,13 @@ function ManifestEditorBlock({
   );
 }
 
+/** What an owner reads when their newest offer is over. */
+const LAST_OFFER_TEXT = {
+  expired: "The last offer ran out before we got an answer. You can ask for a match again.",
+  declined: "The last offer was turned down. You can ask for a match again.",
+  accepted: "Someone said yes to the last offer.",
+};
+
 function TaskEditor({
   task,
   organizations,
@@ -1020,6 +1027,9 @@ function TaskEditor({
       </p>
       {task.status === "draft" && matchmaking ? (
         <div className="border border-border bg-secondary/20 px-3 py-2 text-[10px] space-y-1">
+          {matchmaking.lastOffer ? (
+            <p className="text-foreground">{LAST_OFFER_TEXT[matchmaking.lastOffer]}</p>
+          ) : null}
           {matchmaking.pendingProposal ? (
             <p className="text-foreground">Match offer pending — waiting for candidate response.</p>
           ) : matchmaking.waitingForMatch ? (
@@ -1029,9 +1039,9 @@ function TaskEditor({
                 ? `: ${matchmaking.latestRun.reasons[0]}`
                 : ""}
             </p>
-          ) : matchmaking.latestRun ? (
+          ) : matchmaking.lastOffer ? null : matchmaking.latestRun ? (
             <p className="text-muted-foreground">
-              Last run: {matchmaking.latestRun.decision} (module {matchmaking.latestRun.moduleId})
+              We looked for a match, but no offer went out. You can ask again.
             </p>
           ) : (
             <p className="text-muted-foreground">Not yet submitted for matching.</p>

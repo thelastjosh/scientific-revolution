@@ -202,7 +202,7 @@ after(async () => {
 test("submitting a task offers it to the best match, once", async () => {
   const taskId = await newTask();
   assert.deepEqual((await matching(taskId)).json.matchmaking, {
-    latestRun: null, pendingProposal: null, waitingForMatch: false,
+    latestRun: null, pendingProposal: null, waitingForMatch: false, lastOffer: null,
   });
 
   const r = await submit(taskId);
@@ -210,6 +210,7 @@ test("submitting a task offers it to the best match, once", async () => {
   assert.equal(r.json.decision, "propose");
   assert.equal(r.json.matchmaking.pendingProposal.candidateUserId, ids.first);
   assert.equal(r.json.matchmaking.latestRun.id, r.json.runId);
+  assert.equal(r.json.matchmaking.lastOffer, null, "it isn't over yet");
   assert.deepEqual((await matching(taskId)).json.matchmaking, r.json.matchmaking);
   const days = (Date.parse(r.json.matchmaking.pendingProposal.expiresAt) - Date.now()) / 86_400_000;
   assert.ok(days > 6.9 && days <= 7, "an offer is open for a week");
@@ -348,6 +349,31 @@ test("once an offer runs out unanswered, the owner can ask again", async () => {
   assert.equal((await submit(taskId)).status, 409, "the new offer has time left");
   assert.equal((await accept(again.token)).status, 200);
   assert.equal((await saved(taskId)).assignee, ids.first);
+});
+
+test("the owner hears that an offer ran out or was turned down", async () => {
+  const { taskId, token } = await offeredTask();
+  await runOut(token);
+  assert.equal((await matching(taskId)).json.matchmaking.lastOffer, "expired");
+
+  // Asking again starts a new offer, so the old one is no longer news.
+  assert.equal((await submit(taskId)).json.matchmaking.lastOffer, null);
+  const again = await newestOffer(taskId);
+
+  // A no sends the task on to the next person, and that offer is open.
+  assert.equal((await decline(again.token)).status, 200);
+  const passedOn = (await matching(taskId)).json.matchmaking;
+  assert.equal(passedOn.pendingProposal.candidateUserId, ids.second);
+  assert.equal(passedOn.lastOffer, null);
+
+  // When they say no too, nobody is left to ask, and nothing here says who was.
+  assert.equal((await decline((await newestOffer(taskId)).token)).status, 200);
+  const r = await matching(taskId);
+  assert.equal(r.json.matchmaking.lastOffer, "declined");
+  assert.equal(r.json.matchmaking.waitingForMatch, true);
+  for (const name of ["first", "second"]) {
+    assert.ok(!r.text.includes(ids[name]!) && !r.text.includes(address(name)), name);
+  }
 });
 
 test("a late yes or no gets a kind answer and changes nothing", async () => {
