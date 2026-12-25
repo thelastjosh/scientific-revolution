@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Analytics } from "@vercel/analytics/react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
+import Profile from "@/pages/profile";
 import Fellowship from "@/pages/fellowship";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
@@ -18,7 +19,6 @@ import { lazyPage, PageLoader } from "@/lib/lazy-page";
 // when someone opens it.
 const Dashboard = lazyPage(() => import("@/pages/dashboard"));
 const Dossier = lazyPage(() => import("@/pages/dossier"));
-const Profile = lazyPage(() => import("@/pages/profile"));
 const PublicProfile = lazyPage(() => import("@/pages/public-profile"));
 const Admin = lazyPage(() => import("@/pages/admin"));
 const MatchOffer = lazyPage(() => import("@/pages/match-offer"));
