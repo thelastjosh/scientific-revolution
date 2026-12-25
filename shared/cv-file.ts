@@ -20,6 +20,8 @@ export const CV_NO_TEXT =
 export const CV_UNREADABLE =
   "We couldn't open that file. It may be damaged or locked with a password. Try another copy, or save it as .txt.";
 
+export const CV_NOT_TEXT =
+  "That file is named like a text file, but there's something else inside. Open it in the app it came from and save it as a PDF or .docx.";
 export const CV_PDF_UNAVAILABLE =
   "We can't open PDFs just now, and that's on us. Try a .docx or .txt copy.";
 

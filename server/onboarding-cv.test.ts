@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { deflateRawSync } from "node:zlib";
 import {
   CV_EMPTY,
   CV_MAX_BYTES,
   CV_NO_TEXT,
+  CV_NOT_TEXT,
   CV_OLD_WORD,
   CV_TOO_BIG,
   CV_UNREADABLE,
@@ -82,6 +84,41 @@ test("a file with no text in it isn't treated as read", async () => {
 test("a file that won't open says so without technical words", async () => {
   await assert.rejects(read("cv.pdf", "not a pdf"), { message: CV_UNREADABLE });
   await assert.rejects(read("cv.docx", "PK not a zip"), { message: CV_UNREADABLE });
+});
+
+test("another kind of file named .txt or .md isn't treated as text", async () => {
+  const others: [string, string | Buffer][] = [
+    ["a PDF", pdf("BT /F1 12 Tf 20 100 Td (Ada Example) Tj ET")],
+    ["a rich text file", "{\\rtf1\\ansi Ada Example}"],
+    ["a picture", Buffer.from("89504e470d0a1a0a0000000d49484452", "hex")],
+    ["a .docx", Buffer.from("504b0304140006000800000021", "hex")],
+    ["compressed data", deflateRawSync(Buffer.from(Array.from({ length: 500 }, (_, i) => `${i * 7919}`).join(" ")))],
+    ["an older Word file", Buffer.from("d0cf11e0a1b11ae10000000000000000", "hex")],
+  ];
+  for (const [what, content] of others) {
+    for (const name of ["cv.txt", "cv.md"]) {
+      await assert.rejects(read(name, content, "text/plain"), { message: CV_NOT_TEXT }, `${what} as ${name}`);
+    }
+  }
+});
+
+test("text files are read however they were saved", async () => {
+  const words = "Zoë Example, café owner";
+  const utf16 = Buffer.from(`\ufeff${words}`, "utf16le");
+  const saved: [string, Buffer][] = [
+    ["UTF-8", Buffer.from(words)],
+    ["UTF-8 with a mark at the start", Buffer.from(`\ufeff${words}`)],
+    ["Windows Unicode", utf16],
+    ["Windows Unicode, big endian", Buffer.from(utf16).swap16()],
+    ["older Windows", Buffer.from(words, "latin1")],
+  ];
+  for (const [how, content] of saved) {
+    assert.equal((await read("cv.txt", content)).summary, words, how);
+  }
+  assert.equal((await read("cv.txt", "Ada\tExample\r\nBotanist\f")).summary, "Ada Example Botanist");
+  const pasted = `${"Ada Example, botanist. ".repeat(10)}\u0002`;
+  assert.match((await read("cv.txt", pasted)).summary, /^Ada Example, botanist\./);
+  assert.equal((await read("cv.txt", "植物学者 🌱")).summary, "植物学者 🌱");
 });
 
 test("the server turns away the same kinds of file", async () => {
