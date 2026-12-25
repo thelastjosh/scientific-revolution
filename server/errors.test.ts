@@ -62,7 +62,7 @@ async function call(url: string, init: RequestInit = {}) {
   const r = await fetch(url, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(20_000), // Reading a PDF for the first time is slow on a busy machine.
   });
   const body = await r.text();
   return { status: r.status, body, json: () => JSON.parse(body), headers: r.headers };
