@@ -110,7 +110,14 @@ export async function sendWorkspaceChat(input: {
   return { userMessage: data.userMessage, assistantMessage: data.assistantMessage };
 }
 
+/** The same limit POST /api/tasks/extract has. */
+const MAX_DOCUMENT = 50_000;
+
 export async function extractTaskDraft(rawSourceDoc: string): Promise<TaskDraft> {
+  if (rawSourceDoc.length > MAX_DOCUMENT) {
+    const [length, most] = [rawSourceDoc.length, MAX_DOCUMENT].map((n) => n.toLocaleString("en-US"));
+    throw new Error(`This document is ${length} characters long, and we can read ${most} at a time. Paste it in smaller parts.`);
+  }
   const r = await fetch("/api/tasks/extract", {
     method: "POST",
     credentials: "include",
@@ -118,11 +125,12 @@ export async function extractTaskDraft(rawSourceDoc: string): Promise<TaskDraft>
     body: JSON.stringify({ rawSourceDoc }),
   });
   const data = (await r.json().catch(() => ({}))) as {
-    message?: string;
+    message?: unknown;
     draft?: TaskDraft;
   };
   if (!r.ok || !data.draft) {
-    throw new Error(data.message ?? `Task extraction failed (${r.status})`);
+    // The message can also be a list of fields, which isn't something to show anyone.
+    throw new Error(typeof data.message === "string" ? data.message : `We couldn't read this document (${r.status}).`);
   }
   return data.draft;
 }

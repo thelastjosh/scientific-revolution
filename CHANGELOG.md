@@ -8,14 +8,16 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What we weighed.** We could have created everything we found and let you tidy up afterwards. We'd rather ask first, because it's your work and we are sometimes wrong. The ones we're sure or fairly sure about start ticked. The ones we aren't sure about are there too, unticked, so a doubtful one never slips in and never quietly disappears.
 
-We also thought about what happens when the connection drops halfway. Asking you to press the button again could have made the same task twice, so we look for it first.
+We also thought about what happens when the connection drops halfway. Asking you to press the button again could have made the same task twice, so we look for it first. Reading the first version again showed that this memory was too short: finding tasks a second time threw it away, along with your edits. Now a task that may already exist stays on the list until we know, and we ask before a new list replaces one you've worked on.
 
 **What changed.**
 
 - Every task we find is listed, with how sure we are, why, and the lines it came from in your own words.
 - Tick or untick any of them, and change the title or description before anything is created. Unticking is never final.
-- One button creates all the ticked ones and says how many, like "Create 3 tasks". The organization and notify email apply to all of them, and you can now choose no organization.
+- One button creates all the ticked ones and says how many, like "Create 3 tasks". The organization and notify email apply to all of them, and you can now choose no organization. We start with one you belong to, or with none.
 - If one doesn't go through, the rest still do. That one stays on the list with the reason, and pressing again only tries what's left.
+- If the answer got lost and the task turns out to be there already, we don't make it again. If you've picked another organization or email since, we say where it really is. If you've changed its words since, your version stays on the list.
+- Notes that are too long to read at once get a plain sentence saying so.
 - You can look at another pane and come back without losing your choices.
 - The list is built for the keyboard, and the news of what was found and created is there for screen readers to read out.
 

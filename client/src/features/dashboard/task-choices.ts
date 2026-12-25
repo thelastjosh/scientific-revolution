@@ -5,7 +5,7 @@
  * dashboard page holds the state, so it survives a look at another pane while tasks are being made.
  */
 import type { ExtractedTask, Task, TaskDraft } from "@shared/network-feed";
-import { TaskRefusedError, type createTask } from "@/lib/dashboard-api";
+import { TaskRefusedError, type DashboardOrganization, type createTask } from "@/lib/dashboard-api";
 
 /** The same limits POST /api/tasks has. */
 export const MAX_TITLE = 200;
@@ -13,6 +13,8 @@ export const MAX_DESCRIPTION = 10_000;
 
 export interface TaskChoice {
   id: string;
+  /** The document it came from. The text box may have changed since, or hold another one. */
+  doc: string;
   /** As it was found: the lines, the confidence and the reason don't change with editing. */
   found: ExtractedTask;
   title: string;
@@ -21,34 +23,36 @@ export interface TaskChoice {
   /** Why it couldn't be created, if we tried. */
   problem: string | null;
   /**
-   * Set when we sent it and never heard back, so it may exist already: the ids of the tasks we knew
-   * about before sending. Its text can't be edited until we know, because that is how we look for it.
+   * Set when we sent it and never heard back, so it may exist already: the words we sent, and the
+   * tasks we knew about before. That is how we look for it, whatever its text says by now. It stays
+   * on the list until we know.
    */
-  unsure: string[] | null;
+  unsure: { title: string; description: string; knownTaskIds: string[] } | null;
 }
 
 export interface TaskChoices {
   /** Counts documents, so choices from different ones never share an id. */
   round: number;
-  /** The document the line numbers refer to. The text box may have changed since. */
-  doc: string;
   items: TaskChoice[];
+  /** Tasks made from this list and the ones before it, so none is taken for one that may exist. */
   createdIds: string[];
   creating: boolean;
   /** The latest news, shown on the page and read out by screen readers. */
   news: string;
 }
 
-export const NO_CHOICES: TaskChoices = { round: 0, doc: "", items: [], createdIds: [], creating: false, news: "" };
+export const NO_CHOICES: TaskChoices = { round: 0, items: [], createdIds: [], creating: false, news: "" };
 
 export type TaskChoicesAction =
   | { type: "found"; draft: TaskDraft; doc: string }
   | { type: "keep"; id: string; kept: boolean }
   | { type: "edit"; id: string; title?: string; description?: string }
   | { type: "creating" }
-  | { type: "created"; id: string; taskId: string }
-  | { type: "failed"; id: string; problem: string; unsure: string[] | null }
-  | { type: "finished"; created: string[]; failed: number }
+  /** With `leftover`, the text here has changed since, so it stays on the list, unticked, saying why. */
+  | { type: "created"; id: string; taskId: string; leftover?: string }
+  | { type: "failed"; id: string; problem: string; unsure: TaskChoice["unsure"] }
+  /** `already`: the ones that turned out to exist, but not as they are chosen now, by where they are. */
+  | { type: "finished"; created: string[]; already: Map<string, string[]>; failed: number }
   | { type: "say"; news: string }
   | { type: "clear" };
 
@@ -61,6 +65,24 @@ export const CONFIDENCE_WORDS: Record<ExtractedTask["confidence"], string> = {
 export const countTasks = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
 export const keptOnes = (choices: TaskChoices) => choices.items.filter((item) => item.kept);
 
+const startsKept = (found: ExtractedTask) => found.confidence !== "low";
+const sameWords = (a: ExtractedTask, b: ExtractedTask) => a.title === b.title && a.description === b.description;
+
+/** Would finding tasks again throw away something the person did, or something we couldn't create? */
+export const hasWorkToLose = (choices: TaskChoices) =>
+  choices.items.some(
+    ({ unsure, problem, title, description, kept, found }) =>
+      !unsure &&
+      (problem !== null || title !== found.title || description !== found.description || kept !== startsKept(found)),
+  );
+
+/**
+ * The organization to start with: one the person belongs to, or none. The server refuses tasks for
+ * the others. For members `canInvite` means they belong; for admins it is true everywhere, so they pick.
+ */
+export const startingOrganization = (organizations: DashboardOrganization[], isAdmin: boolean): string =>
+  (isAdmin ? undefined : organizations.find((organization) => organization.canInvite)?.id) ?? "";
+
 export function taskChoices(state: TaskChoices, action: TaskChoicesAction): TaskChoices {
   const change = (id: string, patch: Partial<TaskChoice>) =>
     state.items.map((item) => (item.id === id ? { ...item, ...patch } : item));
@@ -68,24 +90,43 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
   switch (action.type) {
     case "found": {
       const round = state.round + 1;
-      const items = action.draft.extractedTasks.map((found, i): TaskChoice => ({
-        id: `${round}-${i}`,
-        found,
-        title: found.title,
-        description: found.description,
-        kept: found.confidence !== "low",
-        problem: null,
-        unsure: null,
-      }));
-      return { ...NO_CHOICES, round, doc: action.doc, items, news: foundNews(action.draft, items) };
+      // These may exist already. Dropping them would drop what we know about that, and make them twice.
+      const waiting = state.items.filter((item) => item.unsure);
+      const unmatched = [...waiting];
+      const fresh: TaskChoice[] = [];
+      action.draft.extractedTasks.forEach((found, i) => {
+        const same = unmatched.findIndex((item) => item.doc === action.doc && sameWords(item.found, found));
+        if (same >= 0) {
+          unmatched.splice(same, 1); // The same task, still on the list.
+          return;
+        }
+        const lookalike = waiting.some((item) => sameWords(item.found, found));
+        fresh.push({
+          id: `${round}-${i}`,
+          doc: action.doc,
+          found,
+          title: found.title,
+          description: found.description,
+          kept: startsKept(found) && !lookalike,
+          problem: lookalike ? LOOKALIKE : null,
+          unsure: null,
+        });
+      });
+      return {
+        ...state,
+        round,
+        items: [...waiting, ...fresh],
+        news: foundNews(action.draft, fresh, waiting.length),
+      };
     }
     case "keep":
       return { ...state, items: change(action.id, { kept: action.kept }) };
     case "edit": {
       const item = state.items.find((one) => one.id === action.id);
-      if (!item || item.unsure) return state;
+      if (!item) return state;
       const { title = item.title, description = item.description } = action;
-      return { ...state, items: change(action.id, { title, description, problem: null }) };
+      // What was wrong may be fixed now. That it may already exist stays true.
+      return { ...state, items: change(action.id, { title, description, problem: item.unsure ? item.problem : null }) };
     }
     case "creating":
       // Said out loud too: it also makes the same result twice in a row count as fresh news.
@@ -93,13 +134,15 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
     case "created":
       return {
         ...state,
-        items: state.items.filter((item) => item.id !== action.id),
+        items: action.leftover
+          ? change(action.id, { kept: false, problem: action.leftover, unsure: null })
+          : state.items.filter((item) => item.id !== action.id),
         createdIds: [...state.createdIds, action.taskId],
       };
     case "failed":
       return { ...state, items: change(action.id, { problem: action.problem, unsure: action.unsure }) };
     case "finished":
-      return { ...state, creating: false, news: finishedNews(action.created, action.failed) };
+      return { ...state, creating: false, news: finishedNews(action) };
     case "say":
       return { ...state, news: action.news };
     case "clear":
@@ -107,22 +150,27 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
   }
 }
 
-function foundNews(draft: TaskDraft, items: TaskChoice[]): string {
-  if (items.length === 0) return draft.notice ?? draft.description;
-  const opening = draft.notice ?? `We found ${countTasks(items.length)}.`;
-  const kept = items.filter((item) => item.kept).length;
-  if (kept === items.length) return `${opening} Untick anything you'd rather leave out.`;
-  if (kept === 0) return `${opening} We're not sure about ${items.length === 1 ? "it" : "them"}, so tick what you'd like to keep.`;
-  return `${opening} We ticked ${kept} and left out ${items.length - kept} we're not sure about. Change anything you like.`;
+function foundNews(draft: TaskDraft, fresh: TaskChoice[], waiting: number): string {
+  const parts = [draft.notice ?? `We found ${countTasks(draft.extractedTasks.length)}.`];
+  if (waiting > 0) {
+    parts.push(`${countTasks(waiting)} from before ${waiting === 1 ? "is" : "are"} still on the list, because ${waiting === 1 ? "it" : "they"} may already exist.`);
+  }
+  const kept = fresh.filter((item) => item.kept).length;
+  if (fresh.length === 0) return parts.join(" ");
+  if (kept === fresh.length) parts.push("Untick anything you'd rather leave out.");
+  else if (kept === 0) parts.push(`We're not sure about ${fresh.length === 1 ? "it" : "them"}, so tick what you'd like to keep.`);
+  else parts.push(`We ticked ${kept} and left out ${fresh.length - kept} we're not sure about. Change anything you like.`);
+  return parts.join(" ");
 }
 
-function finishedNews(created: string[], failed: number): string {
+const someNames = (titles: string[]) =>
+  titles.slice(0, 3).map((title) => `“${title}”`).join(", ") + (titles.length > 3 ? ` and ${titles.length - 3} more` : "");
+
+function finishedNews({ created, already, failed }: Extract<TaskChoicesAction, { type: "finished" }>): string {
   const parts: string[] = [];
-  if (created.length > 0) {
-    const names = created.slice(0, 3).map((title) => `“${title}”`).join(", ");
-    const more = created.length > 3 ? ` and ${created.length - 3} more` : "";
-    parts.push(`Created ${countTasks(created.length)}: ${names}${more}.`);
-  }
+  if (created.length > 0) parts.push(`Created ${countTasks(created.length)}: ${someNames(created)}.`);
+  already.forEach((titles, place) => parts.push(`${someNames(titles)} had already been created, ${place}.`));
+  if (already.size > 0) parts.push("You can change that under “Your tasks”.");
   if (failed > 0) {
     parts.push(`${countTasks(failed)} didn't go through. ${failed === 1 ? "It's" : "They're"} still on the list, with the reason.`);
   }
@@ -143,7 +191,19 @@ const whatIsMissing = (title: string, description: string) =>
   !title ? "It needs a title." : !description ? "It needs a description, even a short one." : null;
 
 const NO_ANSWER = "We didn't get a clear answer, so this one may already exist. Press create again and we'll check first.";
+const NO_ANSWER_AGAIN = "It wasn't there when we checked, so we sent it again, and still didn't get a clear answer. Try again in a while, or change it first.";
 const CANT_CHECK = "We couldn't check whether this one already exists, so we left it alone. Try again in a moment.";
+const LOOKALIKE = "This looks the same as one that may already exist, so we left it out for now. Tick it if it's a separate task.";
+const leftoverOf = (title: string) =>
+  `This was already created as “${title}”, before you changed it. Your version is still here: tick it to create it as a separate task.`;
+
+/** Where a task that turned out to exist ended up, which may not be where the next ones are going. */
+function whereItIs(task: Task, organizations: Pick<DashboardOrganization, "id" | "name">[]): string {
+  const organization = organizations.find((one) => one.id === task.organizationId)?.name ?? "another organization";
+  const email = emailOf(task);
+  return `${task.organizationId ? `in ${organization}` : "without an organization"} and ${email ? `with ${email} as notify email` : "without a notify email"}`;
+}
+const emailOf = (task: Task) => task.deliveryChannels.find((channel) => channel.kind === "email")?.address ?? "";
 
 /**
  * Creates every kept task, one after another so they stay in order. One that fails doesn't stop the
@@ -154,6 +214,7 @@ export async function createKept(
   options: {
     organizationId: string | null;
     notifyEmail: string;
+    organizations: Pick<DashboardOrganization, "id" | "name">[];
     knownTaskIds: string[];
     create: typeof createTask;
     loadTasks: () => Promise<Task[]>;
@@ -167,14 +228,16 @@ export async function createKept(
   dispatch({ type: "creating" });
 
   const made: Task[] = [];
+  const created: string[] = [];
+  const already = new Map<string, string[]>();
   let failed = 0;
   const createdIds = () => [...choices.createdIds, ...made.map((task) => task.id)];
-  const done = (item: TaskChoice, task: Task) => {
+  const done = (item: TaskChoice, task: Task, leftover?: string) => {
     made.push(task);
     onCreated(task);
-    dispatch({ type: "created", id: item.id, taskId: task.id });
+    dispatch({ type: "created", id: item.id, taskId: task.id, leftover });
   };
-  const stuck = (item: TaskChoice, problem: string, unsure: string[] | null) => {
+  const stuck = (item: TaskChoice, problem: string, unsure: TaskChoice["unsure"]) => {
     failed += 1;
     dispatch({ type: "failed", id: item.id, problem, unsure });
   };
@@ -188,16 +251,23 @@ export async function createKept(
         stuck(item, CANT_CHECK, item.unsure);
         continue;
       }
-      const spokenFor = new Set([...item.unsure, ...createdIds()]);
-      const already = current.find(
+      const sent = item.unsure;
+      const spokenFor = new Set([...sent.knownTaskIds, ...createdIds()]);
+      const existing = current.find(
         (task) =>
           !spokenFor.has(task.id) &&
-          task.title === title &&
-          task.description === description &&
-          task.rawSourceDoc === choices.doc,
+          task.title === sent.title &&
+          task.description === sent.description &&
+          task.rawSourceDoc === item.doc,
       );
-      if (already) {
-        done(item, already);
+      if (existing) {
+        const reworded = title !== sent.title || description !== sent.description;
+        const asChosen = (existing.organizationId ?? null) === options.organizationId && emailOf(existing) === options.notifyEmail;
+        if (reworded || !asChosen) {
+          const place = whereItIs(existing, options.organizations);
+          already.set(place, [...(already.get(place) ?? []), existing.title]);
+        } else created.push(existing.title);
+        done(item, existing, reworded ? leftoverOf(sent.title) : undefined);
         continue;
       }
     }
@@ -210,16 +280,17 @@ export async function createKept(
       const task = await create({
         title,
         description,
-        rawSourceDoc: choices.doc,
+        rawSourceDoc: item.doc,
         organizationId: options.organizationId,
         deliveryChannels: options.notifyEmail ? [{ kind: "email", address: options.notifyEmail }] : undefined,
       });
+      created.push(task.title);
       done(item, task);
     } catch (e) {
       if (e instanceof TaskRefusedError) stuck(item, e.message, null);
-      else stuck(item, NO_ANSWER, [...options.knownTaskIds, ...createdIds()]);
+      else stuck(item, item.unsure ? NO_ANSWER_AGAIN : NO_ANSWER, { title, description, knownTaskIds: options.knownTaskIds });
     }
   }
-  dispatch({ type: "finished", created: made.map((task) => task.title), failed });
+  dispatch({ type: "finished", created, already, failed });
   return made;
 }

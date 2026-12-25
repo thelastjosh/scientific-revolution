@@ -25,7 +25,7 @@ import {
 } from "@/lib/onboarding-api";
 import { ConnectorsPane } from "./ConnectorsPane";
 import { TaskChoicesList } from "./TaskChoicesList";
-import { NO_CHOICES, taskChoices } from "./task-choices";
+import { NO_CHOICES, hasWorkToLose, startingOrganization, taskChoices } from "./task-choices";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
 
 /** Shared motion for dashboard controls: lift on hover, press on click. */
@@ -51,6 +51,8 @@ export default function DashboardPage() {
   const [newTaskNotifyEmail, setNewTaskNotifyEmail] = useState("");
   const [newTaskOrgId, setNewTaskOrgId] = useState<string | null>(null);
   const [choices, dispatchChoices] = useReducer(taskChoices, NO_CHOICES);
+  const [askingToReplace, setAskingToReplace] = useState(false);
+  const findTasksRef = useRef<HTMLButtonElement>(null);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteOrgId, setInviteOrgId] = useState("");
@@ -66,12 +68,6 @@ export default function DashboardPage() {
   const people = dashboardQuery.data?.people ?? [];
   const organizations = dashboardQuery.data?.organizations ?? [];
   const invitableOrganizations = organizations.filter((o) => o.canInvite);
-
-  useEffect(() => {
-    if (organizations.length > 0 && newTaskOrgId === null) {
-      setNewTaskOrgId(organizations[0]!.id);
-    }
-  }, [organizations, newTaskOrgId]);
 
   useEffect(() => {
     if (activePane === "invites" && invitableOrganizations.length > 0 && !inviteOrgId) {
@@ -147,7 +143,10 @@ export default function DashboardPage() {
 
   const extractMutation = useMutation({
     mutationFn: extractTaskDraft,
-    onMutate: () => dispatchChoices({ type: "say", news: "Reading your document…" }),
+    onMutate: () => {
+      setAskingToReplace(false);
+      dispatchChoices({ type: "say", news: "Reading your document…" });
+    },
     onSuccess: (found, doc) => dispatchChoices({ type: "found", draft: found, doc }),
     onError: (e: Error) => {
       dispatchChoices({ type: "say", news: "" });
@@ -166,6 +165,13 @@ export default function DashboardPage() {
         if (!prev) return prev;
         return { ...prev, tasks: [created, ...prev.tasks.filter((t) => t.id !== created.id)] };
       },
+    );
+
+  // Not a refetch: if that failed, it would swap the whole page for the error.
+  const refreshTasks = () =>
+    fetchDashboard().then(
+      (fresh) => queryClient.setQueryData(["dashboard"], fresh),
+      () => undefined,
     );
 
   const updateTaskMutation = useMutation({
@@ -466,25 +472,55 @@ export default function DashboardPage() {
                   placeholder="Paste transcript, email thread, or raw notes..."
                 />
                 <button
+                  ref={findTasksRef}
                   type="button"
-                  onClick={() => extractMutation.mutate(rawDoc)}
+                  onClick={() => (hasWorkToLose(choices) ? setAskingToReplace(true) : extractMutation.mutate(rawDoc))}
                   disabled={!rawDoc.trim() || extractMutation.isPending || choices.creating}
                   className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
                 >
                   {extractMutation.isPending ? "Reading…" : "Find the tasks"}
                 </button>
+                {askingToReplace && hasWorkToLose(choices) && !choices.creating ? (
+                  <div role="group" aria-labelledby="replace-tasks" className="border border-foreground/40 p-3 space-y-2">
+                    <p id="replace-tasks" className="text-xs">
+                      Finding tasks again starts a new list. You'd lose what you changed or couldn't create yet on this one. Go ahead?
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={() => {
+                          setAskingToReplace(false);
+                          findTasksRef.current?.focus();
+                        }}
+                        className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
+                      >
+                        Keep my list
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => extractMutation.mutate(rawDoc)}
+                        disabled={!rawDoc.trim()}
+                        className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
+                      >
+                        Start a new list
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
                 <TaskChoicesList
                   choices={choices}
                   dispatch={dispatchChoices}
                   busy={extractMutation.isPending}
                   organizations={organizations}
-                  organizationId={newTaskOrgId ?? ""}
+                  organizationId={newTaskOrgId ?? startingOrganization(organizations, isAdmin)}
                   onOrganizationChange={setNewTaskOrgId}
                   notifyEmail={newTaskNotifyEmail}
                   onNotifyEmailChange={setNewTaskNotifyEmail}
                   knownTaskIds={tasks.map((t) => t.id)}
                   onCreated={addCreatedTask}
                   onOnlyOneCreated={(created) => setSelectedTaskId(created.id)}
+                  onRefreshTasks={() => void refreshTasks()}
                   actionButtonClass={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
                 />
               </div>

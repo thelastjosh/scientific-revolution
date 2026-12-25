@@ -34,6 +34,8 @@ type TaskChoicesListProps = {
   knownTaskIds: string[];
   onCreated: (task: Task) => void;
   onOnlyOneCreated: (task: Task) => void;
+  /** Load the tasks again: one that may already exist was let go without finding out. */
+  onRefreshTasks: () => void;
   actionButtonClass: string;
 };
 
@@ -64,6 +66,7 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
     const made = await createKept(choices, {
       organizationId: organizationId || null,
       notifyEmail,
+      organizations: props.organizations,
       knownTaskIds: props.knownTaskIds,
       create: createTask,
       loadTasks: async () => (await fetchDashboard()).tasks,
@@ -71,6 +74,11 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
       onCreated: props.onCreated,
     });
     if (made.length === 1) props.onOnlyOneCreated(made[0]!);
+  };
+
+  const clear = () => {
+    if (choices.items.some((item) => item.unsure)) props.onRefreshTasks();
+    dispatch({ type: "clear" });
   };
 
   return (
@@ -83,7 +91,7 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
           <legend className={cn(SMALL_CAPS, "mb-2")}>Tasks we found</legend>
           <ul className="space-y-2">
             {choices.items.map((item) => (
-              <ChoiceItem key={item.id} item={item} doc={choices.doc} dispatch={dispatch} buttonClass={actionButtonClass} />
+              <ChoiceItem key={item.id} item={item} dispatch={dispatch} buttonClass={actionButtonClass} />
             ))}
           </ul>
           {props.organizations.length > 0 ? (
@@ -111,13 +119,19 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
               className={cn(FIELD, "aria-invalid:border-destructive")}
             />
           </label>
+          {choices.news && choices.items.length > 2 ? (
+            // On a long list the news above is out of sight from here. Screen readers have heard it.
+            <p aria-hidden className="text-xs break-words">
+              {choices.news}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void create()} disabled={kept === 0} className={actionButtonClass}>
               <Plus className="w-3 h-3 inline mr-1" aria-hidden />
               {choices.creating ? "Creating…" : `Create ${countTasks(kept)}`}
             </button>
             {kept === 0 && !choices.creating ? (
-              <button type="button" onClick={() => dispatch({ type: "clear" })} className={actionButtonClass}>
+              <button type="button" onClick={clear} className={actionButtonClass}>
                 Clear the list
               </button>
             ) : null}
@@ -130,12 +144,10 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
 
 function ChoiceItem({
   item,
-  doc,
   dispatch,
   buttonClass,
 }: {
   item: TaskChoice;
-  doc: string;
   dispatch: Dispatch<TaskChoicesAction>;
   buttonClass: string;
 }) {
@@ -143,7 +155,6 @@ function ChoiceItem({
   const id = `task-choice-${item.id}`;
   const title = item.title.trim() || "(no title yet)";
   const { assignee, due, confidence, reason, sourceLines } = item.found;
-  const open = editing && !item.unsure;
 
   return (
     <li className={cn("border p-3 space-y-2", item.kept ? "border-foreground/40" : "border-dashed border-border")}>
@@ -164,13 +175,12 @@ function ChoiceItem({
         </label>
         <button
           type="button"
-          onClick={() => setEditing(!open)}
-          disabled={item.unsure !== null}
-          aria-expanded={open}
-          aria-label={`${open ? "Done editing" : "Edit"} ${title}`}
+          onClick={() => setEditing(!editing)}
+          aria-expanded={editing}
+          aria-label={`${editing ? "Done editing" : "Edit"} ${title}`}
           className={cn(buttonClass, "shrink-0 px-2 py-1 text-[10px]")}
         >
-          {open ? "Done" : "Edit"}
+          {editing ? "Done" : "Edit"}
         </button>
       </div>
 
@@ -192,7 +202,7 @@ function ChoiceItem({
         </p>
       ) : null}
 
-      {open ? (
+      {editing ? (
         <div className="space-y-2">
           <label className="block space-y-1">
             <span className={SMALL_CAPS}>Title</span>
@@ -219,7 +229,7 @@ function ChoiceItem({
         <p className="text-xs whitespace-pre-wrap break-words">{item.description}</p>
       ) : null}
 
-      <SourceLines id={id} lines={sourceText(doc, sourceLines)} title={title} />
+      <SourceLines id={id} lines={sourceText(item.doc, sourceLines)} title={title} />
     </li>
   );
 }
