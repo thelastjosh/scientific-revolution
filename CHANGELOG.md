@@ -4,7 +4,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 ## December 25, 2026 · The offer page says "why you" plainly too
 
-**Where it came from.** Rewording "Why you" in the offer email, the entry below. The page that email links to still showed the matcher's own notes, so the score we'd taken out of the email was waiting one click later.
+**Where it came from.** Rewording "Why you" in the offer email, two entries below. The page that email links to still showed the matcher's own notes, so the score we'd taken out of the email was waiting one click later.
 
 **What we weighed.** We could have reworded the notes on the page itself. Then the notes would still travel to your browser, and the page and the email could slowly come to say different things. Instead the server puts them into plain words once, for both.
 
@@ -13,6 +13,19 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - The offer page now gives the same reasons as the email, under the same "Why you".
 - The matcher's scores and notes are no longer sent to the page at all. If there's nothing we can say plainly, there is no "Why you".
 - The email reads as before, and admins still see the matcher's own notes.
+
+## December 25, 2026 · Why your task is still waiting
+
+**Where it came from.** The review of "We tell you when an offer falls through" noticed that a waiting task still showed our matcher's own note, such as "Top score 0.00 below threshold 0.12". That helps us tune the matching. It doesn't help you.
+
+**What we weighed.** We could have hidden the note and only said "Waiting for a match". But there are different reasons for waiting, and you can do something about most of them, so we put each one in plain words. If the matcher ever gives a reason we have no words for, you get a general line instead of the raw note.
+
+**What changed.**
+
+- A waiting task now says why: nobody we know is a good fit yet, more than one person fits about equally well, or there's nobody new to ask right now.
+- It also says what you can do, such as describing the skills the task needs and submitting it again.
+- If the last offer ran out or was turned down, you still see that first. After a no, it says nobody else we know is a good fit yet.
+- The admin page still shows the matcher's own reasons.
 
 ## December 25, 2026 · "Why you", in words that mean something
 
