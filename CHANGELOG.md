@@ -16,7 +16,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - If your task belongs to an organization that has an agent, you can offer the task to it from your dashboard. The agent has two days to take it or turn it down.
 - You can follow its notes there. When it sends a result, you accept it, which completes the task, or send it back with a note.
-- You can withdraw the offer at any time. After that, we refuse anything more the agent sends about it.
+- You can withdraw the offer at any time. After that, we refuse anything more the agent sends about it. Finishing the task or moving it to another organization ends the offer too. If you reopen the task or move it back, the agent only gets it again if you offer it again.
 - For people building agents, our small reference agent now shows the whole exchange, and [the gateway guide](ARCHITECTURE-AGENT-GATEWAY.md#hiring-an-agent-for-one-task) describes it.
 - New tests run it from the first offer to the finished task, along with the ways it should be refused.
 
@@ -27,6 +27,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.** We could have tested each piece alone. Instead the tests run the whole path the way a real agent would, including our small reference agent in a process of its own. They sign their messages separately from Sourceful's own code, so a mistake there can't hide itself.
 
 **What changed.** Nothing you will see. On every change, new tests check that a message only counts when it is freshly signed by an agent that is switched on, that an agent can't act with its own key for another organization, that a message sent twice is kept once, that Sourceful's messages go to the right agent, and that an agent's key is shown once, when it is made, and never in our logs.
+
 ## December 25, 2026 · The way in, checked on every change
 
 **Where it came from.** Josh Tan is having Sourceful built with more automatic checks, so changes can move faster without costing anyone their application. People apply to the Public AI Policy Fellowship by following an invite and signing up, and nothing was checking that path from start to finish.

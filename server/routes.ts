@@ -57,6 +57,7 @@ import { registerConnectorRoutes } from "./connector-routes";
 import { extractCvText } from "./onboarding-cv-service";
 import { registerNetworkRoutes } from "./network-routes";
 import { registerAgentOfferRoutes } from "./agent-offer-routes";
+import { stopOfferIfOver } from "./agent-offer-service";
 import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
 import { registerAgentRoutes } from "./routes/agent-routes";
@@ -682,12 +683,11 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (parsed.data.organizationId !== undefined) setPayload.organizationId = parsed.data.organizationId;
     if (parsed.data.deliveryChannels !== undefined) setPayload.deliveryChannels = parsed.data.deliveryChannels;
 
-    const rows = await db
-      .update(networkTasks)
-      .set(setPayload)
-      .where(and(eq(networkTasks.id, req.params.id), eq(networkTasks.ownerUserId, req.userId)))
-      .returning();
-    const row = rows[0];
+    const ownTask = and(eq(networkTasks.id, req.params.id), eq(networkTasks.ownerUserId, req.userId));
+    const [row] = await db.transaction(async (tx) => {
+      await stopOfferIfOver(tx, req.params.id, setPayload);
+      return tx.update(networkTasks).set(setPayload).where(ownTask).returning();
+    });
     if (!row) return res.status(404).json({ message: "Task not found" });
 
     try {

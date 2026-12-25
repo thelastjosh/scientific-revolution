@@ -31,6 +31,8 @@ const {
 } = await import("@shared/schema");
 
 const db = getDb()!;
+const pool = db.$client as unknown as { query: (...args: unknown[]) => Promise<unknown>; end(): Promise<void> };
+const realQuery = pool.query;
 let server: Server;
 let base: string;
 const userIds: Record<string, string> = {};
@@ -65,14 +67,15 @@ async function listen(s: Server): Promise<string> {
 
 type Dispatch = { headers: Record<string, unknown>; text: string; json: any };
 
-/** An agent that keeps what it is sent, and answers with `status`. */
+/** An agent that keeps what it is sent, does `first`, and answers with `status`. */
 async function startRecorder() {
   const got: Dispatch[] = [];
-  const agent = { url: "", got, status: 200 };
+  const agent = { url: "", got, status: 200, first: async (_sent: Dispatch["json"]): Promise<unknown> => {} };
   agent.url = await listen(createServer(async (req, res) => {
     let text = "";
     for await (const chunk of req) text += chunk;
     got.push({ headers: req.headers, text, json: JSON.parse(text) });
+    await agent.first(JSON.parse(text));
     res.writeHead(agent.status).end("{}");
   }));
   return agent;
@@ -154,6 +157,28 @@ async function hired(...steps: string[]) {
   return { agent, org, taskId, offerId };
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Holds a task with `hold`, waits until `request` is waiting for it, does `then`, and lets go. */
+async function whileHeld<T>(
+  hold: (tx: Tx) => PromiseLike<unknown>, request: () => Promise<T>, then?: (tx: Tx) => PromiseLike<unknown>,
+): Promise<T> {
+  const { answer } = await db.transaction(async (tx) => {
+    await hold(tx);
+    const { rows: [me] } = await tx.execute(sql`select pg_backend_pid() as pid`);
+    const answer = request();
+    for (let i = 0; ; i++) {
+      const { rows } = await db.execute(sql`select 1 from pg_stat_activity where ${me!.pid} = any(pg_blocking_pids(pid))`);
+      if (rows.length) break;
+      assert.ok(i < 200, "nothing waited for the task");
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    await then?.(tx);
+    return { answer };
+  });
+  return answer;
+}
+
 async function waitFor(taskId: string, ready: (s: TaskAgentState) => boolean) {
   for (let i = 0; i < 200; i++) {
     const s = await state(taskId);
@@ -184,6 +209,7 @@ before(async () => {
 
 after(async () => {
   Object.assign(console, real);
+  pool.query = realQuery;
   stopChildren();
   for (const s of listeners) {
     s.close();
@@ -193,7 +219,7 @@ after(async () => {
     await db.delete(users).where(inArray(users.email, [address("owner"), address("other")]));
     if (orgIds.length) await db.delete(organizations).where(inArray(organizations.id, orgIds));
   } finally {
-    await (db.$client as unknown as { end(): Promise<void> }).end();
+    await pool.end();
   }
 });
 
@@ -438,6 +464,43 @@ test("an offer runs out, and a task that is finished or moved is out of reach", 
   assert.equal((await getTask(finished.taskId)).status, "archived");
 });
 
+test("an offer that stopped stays stopped when the task is reopened or comes back", async () => {
+  const elsewhere = await newOrg("http://127.0.0.1:9");
+  const ways = {
+    "finished": () => [{ status: "completed" }, { status: "open" }],
+    "archived": () => [{ status: "archived" }, { status: "open" }],
+    "moved": (org: Org) => [{ organizationId: elsewhere.id }, { organizationId: org.id }],
+    "left without an organization": (org: Org) => [{ organizationId: null }, { organizationId: org.id }],
+  };
+  for (const [way, changes] of Object.entries(ways)) {
+    for (const steps of [[], ["accept"], ["accept", "result"]]) {
+      const { agent, org, taskId, offerId } = await hired(...steps);
+      const save = async (body: object) => {
+        const r = await call("PUT", `/api/tasks/${taskId}`, cookies.owner, body);
+        assert.equal(r.status, 200, JSON.stringify(r.json));
+      };
+      await save({ title: "Another title", status: "open", organizationId: org.id });
+      const { offer: untouched } = await state(taskId);
+      assert.notEqual(untouched!.status, "stopped", "an ordinary change leaves the offer alone");
+      // Nobody looks at the offer in between.
+      for (const change of changes(org)) await save(change);
+      const { offer: stopped, blocked } = await state(taskId);
+      assert.deepEqual([stopped, blocked], [{ ...untouched, status: "stopped" }, null], way);
+      for (const kind of ["accept", "decline", "progress", "result"]) {
+        assert.equal((await say(org, offerId, kind, "Words")).status, 409, `${kind} after ${way}`);
+      }
+      for (const decision of ["accept", "withdraw"]) {
+        assert.equal((await decide(taskId, { decision, offerId, resultId: "result" })).status, 409, way);
+      }
+      const task = await getTask(taskId);
+      assert.equal(task.status, "open");
+      assert.equal(task.history.filter((h) => h.kind === "agent_offer_stopped").length, 1);
+      assert.equal((await offer(taskId)).status, 201);
+      assert.equal(agent.got.length, 2);
+    }
+  }
+});
+
 test("when the agent can't be reached, the owner hears it and nothing is left hanging", async () => {
   const agent = await startRecorder();
   const org = await newOrg(agent.url);
@@ -461,6 +524,69 @@ test("when the agent can't be reached, the owner hears it and nothing is left ha
   assert.deepEqual((await state(taskId)).offer, waiting);
   // Withdrawing doesn't need the agent.
   assert.equal((await decide(taskId, { decision: "withdraw", offerId })).status, 200);
+});
+
+test("an agent that answered us has the message, even if it then seems to fail", async () => {
+  const { agent, org, taskId, offerId } = await hired("accept", "result");
+  agent.status = 500;
+  agent.first = ({ payload }) => say(org, payload.offerId, "progress", "On it");
+  const back = await decide(taskId, { decision: "return", offerId, resultId: "result", note: "Again" });
+  assert.equal(back.status, 200, JSON.stringify(back.json));
+  assert.equal(back.json.offer.status, "working");
+  assert.deepEqual(back.json.offer.log.map((e: { kind: string }) => e.kind), ["accept", "result", "return", "progress"]);
+
+  const next = await newTask(org);
+  agent.first = ({ payload }) => say(org, payload.offerId, "accept", "Gladly");
+  const offered = await offer(next);
+  assert.equal(offered.status, 201, JSON.stringify(offered.json));
+  assert.equal(offered.json.offer.status, "working");
+  assert.deepEqual(offered.json.offer.log.map((e: { text: string }) => e.text), ["Gladly"]);
+});
+
+test("a task that moves while its result is sent back stays with the owner", async () => {
+  const { agent, org, taskId, offerId } = await hired("accept", "result");
+  const { offer: waiting } = await state(taskId);
+  // We check that the owner belongs to the organization the task is in now, then it changes under us.
+  const elsewhere = await newOrg(agent.url);
+  await db.update(networkTasks).set({ organizationId: elsewhere.id }).where(eq(networkTasks.id, taskId));
+  const back = await whileHeld(
+    (tx) => tx.update(networkTasks).set({ organizationId: org.id }).where(eq(networkTasks.id, taskId)),
+    () => decide(taskId, { decision: "return", offerId, resultId: "result", note: "Again" }),
+  );
+  assert.equal(back.status, 409);
+  assert.deepEqual((await state(taskId)).offer, waiting);
+  assert.equal(agent.got.length, 1, "the note goes nowhere");
+});
+
+test("finishing a task waits for an answer that is just coming in", async () => {
+  const { taskId, offerId } = await hired("accept");
+  const saved = await whileHeld(
+    (tx) => tx.select().from(networkTasks).where(eq(networkTasks.id, taskId)).for("update"),
+    () => call("PUT", `/api/tasks/${taskId}`, cookies.owner, { status: "completed" }),
+    (tx) => tx.update(offers).set({ status: "declined" }).where(eq(offers.id, offerId)),
+  );
+  assert.equal(saved.status, 200);
+  assert.equal((await state(taskId)).offer!.status, "declined");
+  assert.equal((await getTask(taskId)).status, "completed");
+});
+
+test("once the owner's decision is saved, trouble telling the agent isn't theirs", async () => {
+  for (const [decision, status] of [["accept", "done"], ["withdraw", "withdrawn"]] as const) {
+    const { agent, taskId, offerId } = await hired("accept", "result");
+    logged.length = 0;
+    // The next look for the agent fails, which is the one before telling it.
+    pool.query = (...args) => {
+      const text = typeof args[0] === "string" ? args[0] : (args[0] as { text: string }).text;
+      if (!text.includes('"organization_agents"')) return realQuery.apply(pool, args);
+      pool.query = realQuery;
+      return Promise.reject(new Error(`No room for ${address("owner")}`));
+    };
+    const r = await decide(taskId, { decision, offerId, resultId: "result" });
+    assert.deepEqual([r.status, r.json.offer?.status], [200, status], JSON.stringify(r.json));
+    assert.equal(agent.got.length, 1, "the agent wasn't told");
+    assert.ok(logged.some((l) => l.startsWith("[agent-offer/task-closed] Error")), logged.join("\n"));
+    assert.ok(!logged.join("\n").includes(address("owner")));
+  }
 });
 
 test("an agent's words are kept as plain text, within limits", async () => {

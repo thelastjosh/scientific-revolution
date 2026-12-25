@@ -176,7 +176,7 @@ If an offer can't be delivered it closes as `undelivered`. If a returned result 
 
 ### Where it is kept
 
-Each offer is a row in `network_sensitive_approvals`, with its messages in `payload`. Agents can write to a task's `external_refs` and to `communication_events` themselves, so those can't be the record of what was agreed. An approval request made by an agent always starts as `pending`, a status offers never have. Each change locks the task's row first. The task's `history` notes each step, without the agent's words. Those stay with the owner and out of the timeline that coordinators read.
+Each offer is a row in `network_sensitive_approvals`, with its messages in `payload`. Agents can write to a task's `external_refs` and to `communication_events` themselves, so those can't be the record of what was agreed. An approval request made by an agent always starts as `pending`, a status offers never have. Each change locks the task's row first. Finishing, archiving or moving the task closes its open offer as `stopped` in the same transaction, so it stays closed if the task is reopened or moved back. The task's `history` notes each step, without the agent's words. Those stay with the owner and out of the timeline that coordinators read.
 
 Not here yet: choosing between several agents, files, payment, a deadline for the work itself, and reminders.
 

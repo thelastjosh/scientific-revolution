@@ -12,6 +12,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { AgentOffer, AgentOfferEntry, AgentOfferStatus, TaskAgentState } from "@shared/agent-offer";
 import { networkSensitiveApprovals as offers, networkTasks } from "@shared/schema";
 import { getDb, mayWrite } from "./db";
+import { logFailure } from "./errors";
 import type { DispatchEnvelope, TaskAnswerBody } from "./network-agent/contract";
 import { dispatchToOrgAgent } from "./network-dispatch-service";
 import { getAgentByOrganizationId } from "./organization-agent-service";
@@ -50,7 +51,10 @@ function writableDb(): Db {
 const payloadOf = (offer: OfferRow) => offer.payload as OfferPayload;
 const isFinished = (task: Task) => task.status === "completed" || task.status === "archived";
 
-/** Where an offer stands now. Time, or a change to the task, can end it without anyone touching it. */
+/**
+ * Where an offer stands now. Time can end it without anyone touching it. A change to the task ends it
+ * in `stopOfferIfOver`; it is checked here as well, in case the task was changed some other way.
+ */
 function statusOf(offer: OfferRow, task: Task): AgentOfferStatus {
   if (OPEN.includes(offer.status)) {
     if (isFinished(task) || task.organizationId !== offer.organizationId) return "stopped";
@@ -95,6 +99,23 @@ async function noteInHistory(tx: Tx, taskId: string, offerId: string, status: st
     history: sql`${networkTasks.history} || ${entry}::jsonb`,
     updatedAt: new Date(),
   }).where(eq(networkTasks.id, taskId));
+}
+
+/**
+ * Ends the task's offer for good if these changes finish the task or move it to another organization,
+ * so it can't start again when the task is reopened or moved back. Call it in the transaction that
+ * makes the changes, before they are made.
+ */
+export async function stopOfferIfOver(
+  tx: Tx,
+  taskId: string,
+  changes: Partial<Pick<Task, "status" | "organizationId">>,
+): Promise<void> {
+  const task = await lockTask(tx, taskId);
+  const offer = task && (await latestOffer(tx, taskId));
+  if (!offer || !OPEN.includes(offer.status)) return;
+  if (statusOf(offer, { ...task, ...changes }) !== "stopped") return;
+  await moveOffer(tx, offer, "stopped", payloadOf(offer).log);
 }
 
 /** An agent that didn't answer last time still counts: sending is how we find out it is back. */
@@ -262,9 +283,13 @@ export async function decideOnOffer(taskId: string, ownerUserId: string, input: 
   const { offerId } = input;
   const traceId = `${input.decision}-${randomUUID()}`;
   if (input.decision !== "return") {
-    // A courtesy: the offer is closed whether or not this arrives.
+    // A courtesy: the owner's decision is saved whether or not this arrives.
     const outcome = input.decision === "accept" ? "accepted" : "withdrawn";
-    await tellAgent(organizationId, { traceId, dispatchKind: "task_closed", payload: { offerId, outcome } });
+    try {
+      await tellAgent(organizationId, { traceId, dispatchKind: "task_closed", payload: { offerId, outcome } });
+    } catch (e) {
+      logFailure("agent-offer/task-closed", e);
+    }
     return;
   }
   const delivered = await tellAgent(organizationId, {

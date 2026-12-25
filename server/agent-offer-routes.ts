@@ -7,6 +7,7 @@ import {
   recordAgentAnswer,
   TASK_ANSWER_PATH,
 } from "./agent-offer-service";
+import { logFailure } from "./errors";
 import { plainText, taskAnswerBodySchema } from "./network-agent/contract";
 import { verifyAgentForOrganization } from "./network-routes";
 
@@ -21,7 +22,7 @@ const decisionSchema = z.discriminatedUnion("decision", [
 function sendError(res: Response, e: unknown) {
   const { status, message } = e as { status?: number; message?: string };
   if (typeof status === "number") return res.status(status).json({ message });
-  console.error("[agent-offer]", e);
+  logFailure("agent-offer", e);
   return res.status(500).json({ message: "Something went wrong with the agent's offer" });
 }
 
