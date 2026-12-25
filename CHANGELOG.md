@@ -10,6 +10,33 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What changed.** The notes now say "From your invitation:", both in the preview in the chat and in the profile panel that opens once you're in. If your invitation came without notes, there is no heading, as before.
 
+## December 25, 2026 · More ways of writing a task
+
+**Where it came from.** When we taught Sourceful to find the tasks in your notes, we kept a list of what it still missed (`TODOS.md`). Three everyday ones were on it: "you need to ...", "have a look at ..." and "Ana said she will ...". People had to spot those themselves and add them by hand.
+
+**What we weighed.** Each of these has a twin that isn't a task. "You need to send me your address" is one, "you need to be 18" isn't. We wrote both kinds into made-up documents first, and only then the rules.
+
+"You need to bring a coat" can be a task or friendly advice, and the words alone don't say which. We considered leaving it out, as before, or adding it with full confidence. We chose the middle: it's on your list, marked as unsure and unticked, so you decide. A name, a deadline or "send me" makes us surer.
+
+**What changed.**
+
+- "You need to ..." is found, and "Pia, you need to ..." is for Pia. Rules such as "to join, you need to pay a deposit" stay out.
+- "Have a look at ..." counts when someone asks for it, takes it on or puts it in a list. "Have a look at the photos from last year" on its own is only a remark.
+- "Ana said she will ..." is found, with Ana as the owner. So are "Ana says she'll", "Bo told us he will" and "Ana said she would". "Ana said she will be late" stays out.
+- A short "Deadline is 18 December." right after a task now gives that task its date.
+- "Do you need to book a room?" is no longer taken for a task.
+## December 25, 2026 · "Local" and "free" don't make a match either
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The review of "Everyday words don't make a match" found more words that slip through, such as "local", "free", "hours" and "well". If you wrote that you're free for a few hours, and your organization needed a local plumber for a couple of hours, we could email you the plumbing.
+
+**What we weighed.** Each new word had to pass one question: can it name a skill, or a kind of work? If so, it still counts. That kept out some words that look harmless, such as "minutes" (somebody has to take them), "early" (as in early years), "patient" and "end" (as in front end). A second reading also saved "lived", because some tasks ask for lived experience. Words that only describe a skill could go: "local history" still matches on "history".
+
+**What changed.**
+
+- Words about when you're free, where you are and how friendly you are no longer count when we compare a task with your profile. This still covers English only.
+- One shared word that names a skill is still enough.
+- Four new examples check this: two tasks that shouldn't be offered on everyday words alone, and two that should be, on "history" and on "lived". Sourceful gets 21 of 24 right, and the other three are the same known misses as before.
+
 ## December 25, 2026 · Trying again doesn't say it twice
 
 **Where it came from.** We found it while reading our own code for the dashboard chat. When we couldn't reply, we kept your words in the box so you could send them again. But we had already saved them once, so after a second try the same message was in your conversation twice, and our next reply was written from that doubled conversation.

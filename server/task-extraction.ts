@@ -234,6 +234,8 @@ interface Token {
   word: string;
   lower: string;
   start: number;
+  /** The "have" of "have a look at": together they're something to do. */
+  haveALook?: true;
 }
 
 /** A bullet or a run of prose, with its wrapped lines joined back together. */
@@ -321,6 +323,12 @@ function tokenize(text: string): Token[] {
       tokens.push({ raw, word, lower: word.toLowerCase(), start });
     }
   }
+  tokens.forEach((token, i) => {
+    if (token.lower !== "have" || !["a", "another"].includes(tokens[i + 1]?.lower ?? "")) return;
+    // "Have a look at", "have a quick look through".
+    const look = tokens[i + 2]?.lower === "look" ? i + 2 : i + 3;
+    if (tokens[look]?.lower === "look" && ["at", "into", "over", "through"].includes(tokens[look + 1]?.lower ?? "")) token.haveALook = true;
+  });
   return tokens;
 }
 
@@ -512,7 +520,8 @@ function readPromise(tokens: Token[], i: number): { verb: number; kind: "will" |
   return { verb: skipFillers(tokens, next), kind };
 }
 
-const isVerb = (token: Token | undefined) => token !== undefined && VERBS.has(token.lower) && token.word !== token.word.toUpperCase();
+const isVerb = (token: Token | undefined) =>
+  token !== undefined && (VERBS.has(token.lower) || token.haveALook === true) && token.word !== token.word.toUpperCase();
 
 const CLAUSE_OPENERS = words(`
   that so and but then or because while think guess reckon - – — asked ask need needs for want wants ok okay great please
@@ -530,15 +539,97 @@ function startsClause(tokens: Token[], i: number): boolean {
 
 const PRONOUNS = words("he she they");
 
+const SAID = words("said says mentioned confirmed promised agreed told");
+/** "Go home", "start in May", "meet the conditions": what will happen or has to be true, not a job. */
+const NOT_A_JOB =
+  /^(?:go (?!through\b|over\b|and\b)|(?:start|stop|finish|move|run|walk|return|close|open) (?:in|on|at|to|late|later|early|soon|home|back|again|next|this|from|around)\b|meet (?!with\b)|turn \d)/i;
+/** "Get better soon", "take a holiday", but not "get better quotes", "take the holiday rota" or "start work on the website". */
+const PERSONAL_NEWS =
+  /^(?:get (?:married|engaged|divorced|better|home|there)|(?:start|finish) (?:work|school)(?! on (?!\S+day\b|\d))|take (?:(?:a|an|some|the|her|his|their) )?(?:\S+ )?(?:holiday|break|leave|(?:\S+day|day|week|month|year|time) off))(?=[^\w\s'’-]|$| (?:and|but|soon|again|early|late|later|today|tomorrow|this|next|in|on|at|by|from|before|after|until|when|with)\b)/i;
+const isJob = (text: string) => !NOT_A_JOB.test(text) && !PERSONAL_NEWS.test(text);
+
+/** "Ana said she", "Bo told us that he": returns where "will" should be. */
+function readSaid(tokens: Token[], i: number): { next: number; pronoun: string } | null {
+  let j = i;
+  if (["has", "have"].includes(tokens[j]?.lower ?? "")) j += 1;
+  j = skipFillers(tokens, j);
+  const said = tokens[j]?.lower ?? "";
+  if (!SAID.has(said)) return null;
+  j += 1;
+  if (said === "told") {
+    if (!["me", "us", "everyone"].includes(tokens[j]?.lower ?? "")) return null;
+    j += 1;
+  }
+  if (tokens[j]?.lower === "that") j += 1;
+  const pronoun = tokens[j]?.lower ?? "";
+  return PRONOUNS.has(pronoun) ? { next: j + 1, pronoun } : null;
+}
+
+/** "Unfortunately, you need to ...", "first you need to ...": these open a sentence, and aren't people. */
+const OPENERS = words(`
+  so and but then also now next today tomorrow tonight first second third fourth fifth last however otherwise instead anyway
+  besides meanwhile therefore overall plus sometimes often always usually later still afterwards afterward beforehand
+  indeed listen look oh ah hmm sorry again thus hence perhaps maybe soon once twice thereafter furthermore moreover
+  nevertheless nonetheless though although alternatively apparently remember note yes no ok okay right well sure
+  honestly welcome congratulations congrats`);
+/** Openers only with a comma: "Folks, you need to ...", not "folks you need to call". */
+const CALLS_OUT = words("folks guys friends team everyone everybody all");
+const NAMES_IN_LY = words("ally beverly billy carly cicely elly emily holly kelly kimberly lily milly molly nelly polly reilly sally tilly willy");
+const opensSentence = (word: string) => OPENERS.has(word) || (word.endsWith("ly") && !NAMES_IN_LY.has(word));
+/** "Send me the form", "send the form to us". */
+const FOR_ME = /^\S+ (?:\S+ ){0,4}(?:me|us)(?![\w'’])/i;
+/** "To join, you need to pay" and "when you arrive, you need to sign in" are rules, not tasks. */
+const RULE_FOR = words("to if when whenever once unless where wherever");
+
+/** "You need to send me the form", "Pia, you'll need to choose a part". */
+function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who: string; next: number; known: boolean } | null): { verb: number; signal: Omit<Signal, "title"> } | null {
+  const before = tokens[i - 1];
+  const comma = before !== undefined && /[,:;)–—-]$/.test(before.raw);
+  const opener = !before || comma || /^(?:so|and|but|then|also|now|today|tomorrow)$/.test(before.lower) || (i === 1 && opensSentence(before.lower));
+  // Without a comma it has to be someone we know: "everything you need to bring" is about things.
+  const named = addressed?.next === i && (addressed.known || (comma && !opensSentence(addressed.who.toLowerCase()) && !CALLS_OUT.has(addressed.who.toLowerCase())));
+  if ((!opener && !named) || RULE_FOR.has(tokens[0]!.lower) || text.endsWith("?")) return null;
+  let need = i + 1;
+  if (tokens[need]?.lower === "will") need += 1;
+  while (FILLERS.has(tokens[need]?.lower ?? "")) need += 1;
+  if (tokens[need]?.lower !== "need" || tokens[need + 1]?.lower !== "to") return null;
+  const verb = skipFillers(tokens, need + 2);
+  if (!isVerb(tokens[verb])) return null;
+  const rest = text.slice(tokens[verb]!.start, tokens[verb]!.start + 200);
+  if (!isJob(rest)) return null;
+  const who = named ? addressed.who : null;
+  // Without a name, a deadline or "send me", it may be advice for anyone who reads it.
+  const meant = who !== null || FOR_ME.test(rest) || DEADLINE.test(rest);
+  return {
+    verb,
+    signal: {
+      who,
+      confidence: meant ? "medium" : "low",
+      reason: who ? `It says ${who} needs to do it.` : meant ? "It says you need to do it." : "It says you need to do it, but it could be general advice.",
+      firm: false,
+    },
+  };
+}
+
 /** "Priya to send the deck", "we agreed that Sam will book a room and I'll email the speakers". */
 function readCommitments(text: string, tokens: Token[], people: People, speaker: string | null): Signal[] {
   const hits: Array<{ from: number; verb: number; signal: Omit<Signal, "title"> }> = [];
   const topic = tokens.slice(0, 4).findIndex((t) => t.raw.endsWith(":"));
   const subject = readOwner(tokens, topic + 1, people);
   for (let i = 0; i < tokens.length; i += 1) {
-    if (!startsClause(tokens, i) || (i > 0 && hits[hits.length - 1]?.verb === i - 1)) continue;
     const lower = tokens[i]!.lower;
+    // "@pia you need to" has no comma.
+    const named = lower === "you" && subject?.next === i;
+    if (!(named || startsClause(tokens, i)) || (i > 0 && hits[hits.length - 1]?.verb === i - 1)) continue;
     const asked = i > 0 && ["asked", "ask", "need", "needs", "for", "want", "wants"].includes(tokens[i - 1]!.lower);
+
+    if (lower === "you") {
+      const need = readYouNeed(text, tokens, i, subject);
+      if (!need) continue;
+      hits.push({ from: i, ...need });
+      i = need.verb;
+      continue;
+    }
 
     const me = lower === "i" || (lower === "me" && !asked);
     if (me || lower === "we" || PRONOUNS.has(lower)) {
@@ -571,6 +662,21 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
     const carried = lower === "will" && tokens[i - 1]?.lower === "and" && !people.known.has("will") && subject;
     const owner = carried ? { ...subject, next: i } : readOwner(tokens, i, people);
     if (!owner || (asked && lower === "the")) continue;
+    // "Ana said she will chase them".
+    const said = readSaid(tokens, owner.next);
+    if (said) {
+      const would = tokens[said.next]?.lower === "would";
+      const promise = would ? { verb: skipFillers(tokens, said.next + 1), kind: "will" } : readPromise(tokens, said.next);
+      const verb = promise?.kind === "will" ? tokens[promise.verb] : undefined;
+      if (verb && isVerb(verb) && !text.endsWith("?") && isJob(text.slice(verb.start, verb.start + 60))) {
+        // One person and "they" could be about someone else.
+        const sure = owner.known && !would && (said.pronoun !== "they" || / and |^the /.test(owner.who));
+        hits.push({ from: i, verb: promise!.verb, signal: { who: owner.who, confidence: sure ? "high" : "medium", reason: `It says ${owner.who} will do it.`, firm: true } });
+      }
+      // Either way, "she will" has been read.
+      i = promise?.verb ?? said.next;
+      continue;
+    }
     const promise = readPromise(tokens, owner.next);
     const verb = promise ? tokens[promise.verb] : undefined;
     // For someone we know is a person, any verb will do. Otherwise it has to be one people hand out.
@@ -593,7 +699,8 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
   return hits
     .map(({ verb, signal }, n) => ({
       ...signal,
-      title: text.slice(tokens[verb]!.start, n + 1 < hits.length ? tokens[hits[n + 1]!.from]!.start : undefined),
+      // "Ana said she will send the slides, and that Bo will print them".
+      title: n + 1 < hits.length ? text.slice(tokens[verb]!.start, tokens[hits[n + 1]!.from]!.start).replace(/ (?:and|but) that $/, "") : text.slice(tokens[verb]!.start),
     }))
     // "I need to call the printer, I'll do that today" is one task. "We will meet again in May" is none.
     .filter((signal) => !/^(?:do|get) (?:it|that|this|so)\b(?! (?:from|to|into|with)\b).{0,30}$|^meet (?:again|on|at|in|next)\b/i.test(signal.title));
@@ -604,7 +711,7 @@ const LET_BE = /^let (?:(?:me|us|you)\b|(?!.{0,80}\bknow\b))/i;
 const NOT_REQUESTS = words("see find note do contact visit get keep go accept");
 const YOU = words("you someone somebody anyone everyone everybody");
 /** "Let's get started", "let's move on". "Can we get a quote" is more than that. */
-const SMALL_TALK = /^(?:(?:go|start|move|see|take|talk|stop|wrap)\b|get (?:started|going|moving|back|into|to|on|this|it|that)\b)/i;
+const SMALL_TALK = /^(?:(?:go|have|start|move|see|take|talk|stop|wrap)\b|get (?:started|going|moving|back|into|to|on|this|it|that)\b)/i;
 
 /** "sending" to "send", "making" to "make", "booking" to "book", when it's something people ask for. */
 function plainVerb(token: Token | undefined): string | null {
@@ -685,6 +792,8 @@ function readInstruction(text: string, tokens: Token[], people: People, inList: 
   const verb = tokens[i];
   const next = tokens[i + 1];
   if (!isVerb(verb) || !next || /[:.,–—]$/.test(verb!.raw)) return null;
+  // "Do you need to book?" is a question.
+  if (verb!.lower === "do" && ["i", "we", "you", "they"].includes(next.lower)) return null;
   if (AFTER_A_NOUN.has(next.lower) && (next.lower !== "from" || NOUNS_TOO.has(verb!.lower))) return null;
   if (NOUNS_TOO.has(verb!.lower) && verb!.lower !== "look" && (next.lower === "for" || (next.lower === "with" && !inList))) return null;
   // "Call with the funder went well" tells us something. "Call the funder" asks for something.
@@ -693,6 +802,9 @@ function readInstruction(text: string, tokens: Token[], people: People, inList: 
     (!statement && (AFTER_A_VERB.has(next.lower) || CAPITAL_OR_NUMBER.test(next.word)));
   if (!clear && (!inList || statement || next.raw.endsWith(":"))) return null;
   const title = text.slice(verb!.start);
+  // "Have a look at the photos, they're lovely" is only a remark. A date, or "and tell me", makes it more.
+  if (verb!.haveALook && !inList && !DEADLINE.test(title.slice(0, 2_000)) &&
+    !tokens.some((t, n) => t.lower === "and" && isVerb(tokens[n + 1]) && !NOUNS_TOO.has(tokens[n + 1]!.lower))) return null;
   if (who) return { title, who, confidence: "high", reason: `It gives this to ${who}.`, firm: true };
   if (!inList) return { title, who, confidence: "low", reason: "It reads like an instruction, but it's in the middle of the text.", firm: false };
   return clear
@@ -731,6 +843,9 @@ function readDue(text: string, early = false): string | null {
   }
   return null;
 }
+
+/** "Deadline is 18 December." on its own, right after a task. */
+const ONLY_A_DEADLINE = new RegExp(`^(?:the )?deadline(?: is|:)? (?:on )?(${WHEN})[.!]?$`, "iu");
 
 /** Cuts text into sentences. Each keeps its place, so we can say which lines it came from. */
 function sentences(text: string): Array<{ text: string; at: number }> {
@@ -1193,7 +1308,7 @@ function judgeBlock(block: Block, people: People): Found[] {
       if (title.length < 3 || NOTHING.test(title)) continue;
       // "By Friday, Sam to ..." and "Call the printer, I'll do that today" say it outside the title.
       const after = text.slice(Math.max(0, text.indexOf(signal.title)));
-      const due = readDue(signal.title) ?? (signals.length === 1 ? readDue(after) ?? readDue(text, true) : null);
+      const due = readDue(signal.title) ?? (signals.length === 1 ? readDue(after) ?? readDue(text, true) ?? ONLY_A_DEADLINE.exec(parts[n + 1]?.text.slice(0, 80) ?? "")?.[1] ?? null : null);
       out.push({
         ...signal,
         title,
