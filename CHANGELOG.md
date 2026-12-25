@@ -2,6 +2,27 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Kinder errors, and steadier invites, offers and links
+
+**Where it came from.** The first round of automatic tests on Sourceful. While adding them we read closely through sign-up, invites, task offers and email, and fixed what we found along the way.
+
+**What we weighed.** For errors, we could have added the same few lines to every route, but the next new route could easily forget them. We chose one safety net around all of them instead. We also thought about what to say when something breaks. The exact error helps whoever is fixing it, but it can repeat what a person just typed, so we keep it out of the answer and out of our logs.
+
+For invites, we could have checked your organization only when you press the button. Being told no after filling in a form is no fun, so the page now lists just the organizations you can invite into. For links, we chose one plain answer for every page we can't open, and a way to carry on, over a list of technical reasons.
+
+**What changed.**
+
+- When something goes wrong on our side, you get a short, kind answer, and everyone else carries on.
+- Messages written for you, like "that task wasn't found", still reach you word for word.
+- For these failures, our logs say what kind of error it was and where in the code it happened, not what anyone wrote.
+- You invite people into organizations you belong to, and the invites page lists just those. Admins can invite into any of them.
+- The link you share about yourself is read when it's a public web page. If we can't open it, we say so and you can carry on in the chat.
+- An offered task goes to one person. If it has already found someone, we tell you and thank you for being willing to help. Saying no tells you only that it worked.
+- If we can't read your CV, we say so plainly and suggest another format.
+- Emails show what people typed as they typed it, line breaks included.
+- The fellowship spreadsheet keeps names and stories as plain text.
+- New tests cover all of this, on a practice database and without sending a single email.
+
 ## December 25, 2026 · Your details stay with you
 
 **Where it came from.** Josh Tan asked for a fresh look at Sourceful as more people join. It showed that we were sharing more about members than anyone needs to see.

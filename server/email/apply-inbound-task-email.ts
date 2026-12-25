@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { networkTasks } from "@shared/schema";
 import { getDb } from "../db";
+import { logFailure } from "../errors";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { decodeTaskEmailRouteToken, tokenFromReplyLocalPart } from "../task-email-route-token";
 import { resolveOrganizationIdForTask } from "../task-organization";
@@ -127,7 +128,7 @@ export async function applyInboundTaskEmailReply(input: {
         agent.signingSecret,
       ).then((r) => {
         if (!r.ok) console.info(`[${input.provider}-inbound] agent dispatch`, r.reason);
-      });
+      }).catch((e) => logFailure(`${input.provider}-inbound/dispatch`, e));
     }
   }
 

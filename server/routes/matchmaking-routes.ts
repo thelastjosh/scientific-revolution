@@ -86,7 +86,7 @@ export function registerMatchmakingRoutes(app: Express): void {
     if (!result.ok) {
       return res.status(result.status).json({ message: result.message });
     }
-    res.json({ ok: true, taskId: result.taskId, rerun: result.rerun });
+    res.json({ ok: true, taskId: result.taskId });
   });
 
   app.get("/api/admin/matchmaking/metrics", async (req: Request, res: Response) => {
