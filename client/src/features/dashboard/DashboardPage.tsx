@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpCircle, Copy, Plus } from "lucide-react";
+import { ArrowUpCircle, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  createTask,
   extractTaskDraft,
   fetchDashboard,
   fetchTaskMatchmaking,
@@ -25,6 +24,8 @@ import {
   revokeInvite,
 } from "@/lib/onboarding-api";
 import { ConnectorsPane } from "./ConnectorsPane";
+import { TaskChoicesList } from "./TaskChoicesList";
+import { NO_CHOICES, taskChoices } from "./task-choices";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
 
 /** Shared motion for dashboard controls: lift on hover, press on click. */
@@ -48,7 +49,8 @@ export default function DashboardPage() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [rawDoc, setRawDoc] = useState("");
   const [newTaskNotifyEmail, setNewTaskNotifyEmail] = useState("");
-  const [newTaskOrgId, setNewTaskOrgId] = useState<string>("");
+  const [newTaskOrgId, setNewTaskOrgId] = useState<string | null>(null);
+  const [choices, dispatchChoices] = useReducer(taskChoices, NO_CHOICES);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteOrgId, setInviteOrgId] = useState("");
@@ -65,7 +67,7 @@ export default function DashboardPage() {
   const organizations = dashboardQuery.data?.organizations ?? [];
 
   useEffect(() => {
-    if (organizations.length > 0 && !newTaskOrgId) {
+    if (organizations.length > 0 && newTaskOrgId === null) {
       setNewTaskOrgId(organizations[0]!.id);
     }
   }, [organizations, newTaskOrgId]);
@@ -144,14 +146,10 @@ export default function DashboardPage() {
 
   const extractMutation = useMutation({
     mutationFn: extractTaskDraft,
-    onSuccess: (found) => {
-      if (found.extractedTasks.length === 0) return;
-      toast({
-        title: "Draft ready",
-        description: found.notice ?? "Review the extracted title and description below.",
-      });
-    },
+    onMutate: () => dispatchChoices({ type: "say", news: "Reading your document…" }),
+    onSuccess: (found, doc) => dispatchChoices({ type: "found", draft: found, doc }),
     onError: (e: Error) => {
+      dispatchChoices({ type: "say", news: "" });
       toast({
         title: "Extract failed",
         description: e.message,
@@ -160,27 +158,14 @@ export default function DashboardPage() {
     },
   });
 
-  const createTaskMutation = useMutation({
-    mutationFn: createTask,
-    onSuccess: (created) => {
-      queryClient.setQueryData(
-        ["dashboard"],
-        (prev: Awaited<ReturnType<typeof fetchDashboard>> | undefined) => {
-          if (!prev) return prev;
-          return { ...prev, tasks: [created, ...prev.tasks] };
-        },
-      );
-      setSelectedTaskId(created.id);
-      toast({ title: "Task created", description: created.title });
-    },
-    onError: (e: Error) => {
-      toast({
-        title: "Could not create task",
-        description: e.message,
-        variant: "destructive",
-      });
-    },
-  });
+  const addCreatedTask = (created: Task) =>
+    queryClient.setQueryData(
+      ["dashboard"],
+      (prev: Awaited<ReturnType<typeof fetchDashboard>> | undefined) => {
+        if (!prev) return prev;
+        return { ...prev, tasks: [created, ...prev.tasks.filter((t) => t.id !== created.id)] };
+      },
+    );
 
   const updateTaskMutation = useMutation({
     mutationFn: ({
@@ -482,74 +467,25 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => extractMutation.mutate(rawDoc)}
-                  disabled={!rawDoc.trim() || extractMutation.isPending}
+                  disabled={!rawDoc.trim() || extractMutation.isPending || choices.creating}
                   className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
                 >
-                  {extractMutation.isPending ? "Extracting…" : "Extract draft"}
+                  {extractMutation.isPending ? "Reading…" : "Find the tasks"}
                 </button>
-                {extractMutation.data?.extractedTasks.length === 0 ? (
-                  <p role="status" className="border-t border-border pt-2 text-xs">
-                    {extractMutation.data.notice}
-                  </p>
-                ) : extractMutation.data ? (
-                  <div className="space-y-2 border-t border-border pt-2">
-                    <p className="text-xs uppercase tracking-widest text-muted-foreground">Draft</p>
-                    <p className="text-sm">{extractMutation.data.title}</p>
-                    <p className="text-xs whitespace-pre-wrap">
-                      {extractMutation.data.description}
-                    </p>
-                    {organizations.length > 0 ? (
-                      <label className="block space-y-1">
-                        <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                          Organization (for comms timeline)
-                        </span>
-                        <select
-                          value={newTaskOrgId}
-                          onChange={(e) => setNewTaskOrgId(e.target.value)}
-                          className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                        >
-                          {organizations.map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : null}
-                    <label className="block space-y-1">
-                      <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                        Notify email (optional)
-                      </span>
-                      <input
-                        type="email"
-                        value={newTaskNotifyEmail}
-                        onChange={(e) => setNewTaskNotifyEmail(e.target.value)}
-                        placeholder="partner@example.com"
-                        className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        createTaskMutation.mutate({
-                          title: extractMutation.data!.title,
-                          description: extractMutation.data!.description,
-                          rawSourceDoc: rawDoc,
-                          organizationId: newTaskOrgId || null,
-                          deliveryChannels:
-                            newTaskNotifyEmail.trim().length > 0
-                              ? [{ kind: "email", address: newTaskNotifyEmail.trim() }]
-                              : undefined,
-                        })
-                      }
-                      disabled={createTaskMutation.isPending}
-                      className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
-                    >
-                      <Plus className="w-3 h-3 inline mr-1" />
-                      {createTaskMutation.isPending ? "Creating…" : "Create task"}
-                    </button>
-                  </div>
-                ) : null}
+                <TaskChoicesList
+                  choices={choices}
+                  dispatch={dispatchChoices}
+                  busy={extractMutation.isPending}
+                  organizations={organizations}
+                  organizationId={newTaskOrgId ?? ""}
+                  onOrganizationChange={setNewTaskOrgId}
+                  notifyEmail={newTaskNotifyEmail}
+                  onNotifyEmailChange={setNewTaskNotifyEmail}
+                  knownTaskIds={tasks.map((t) => t.id)}
+                  onCreated={addCreatedTask}
+                  onOnlyOneCreated={(created) => setSelectedTaskId(created.id)}
+                  actionButtonClass={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
+                />
               </div>
 
               <div className="space-y-2">

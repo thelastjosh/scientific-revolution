@@ -126,6 +126,9 @@ export async function extractTaskDraft(rawSourceDoc: string): Promise<TaskDraft>
   return data.draft;
 }
 
+/** The server looked at it and said no, so nothing was created. Any other error leaves that open. */
+export class TaskRefusedError extends Error {}
+
 export async function createTask(input: {
   title: string;
   description: string;
@@ -139,9 +142,19 @@ export async function createTask(input: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  const data = (await r.json().catch(() => ({}))) as { message?: string; task?: Task };
+  const data = (await r.json().catch(() => ({}))) as { message?: unknown; task?: Task };
+  if (r.status >= 400 && r.status < 500) {
+    // A plain sentence, or a list of the fields that didn't fit.
+    throw new TaskRefusedError(
+      typeof data.message === "string"
+        ? data.message
+        : JSON.stringify(data.message ?? "").includes("deliveryChannels")
+          ? "That notify email doesn't look right."
+          : `This one wasn't accepted (${r.status}). Try changing the title or description.`,
+    );
+  }
   if (!r.ok || !data.task) {
-    throw new Error(data.message ?? `Task create failed (${r.status})`);
+    throw new Error(`Task create failed (${r.status})`);
   }
   return data.task;
 }

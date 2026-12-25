@@ -38,10 +38,10 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 
 **Goal:** Improve raw-doc task extraction quality and editing ergonomics.
 
-**Done:** `server/task-extraction.ts` finds tasks with plain rules (no model). Each one has a title, the context around it, who and by when if the document says so, the lines it came from, how sure we are, and why. A document with no tasks says so. `server/task-extraction.test.ts` counts found, missed and wrong on made-up documents and fails if that gets worse.
+**Done:** `server/task-extraction.ts` finds tasks with plain rules (no model). Each one has a title, the context around it, who and by when if the document says so, the lines it came from, how sure we are, and why. A document with no tasks says so. `server/task-extraction.test.ts` counts found, missed and wrong on made-up documents and fails if that gets worse. The task pane lists every task found, with its confidence, reason and source lines. Each can be edited, kept or left out, and the kept ones are created together (`client/src/features/dashboard/task-choices.ts`, tested in `server/task-choices.test.ts`).
 
 **Left**
-- Show every task that was found, with its confidence, reason and source lines, and let people accept, reject or edit each one in chat and the task pane. The dashboard still shows one, the clearest.
+- Choosing tasks from the chat as well. Only the task pane does it today.
 - Things the rules can't read yet: tables, "you need to ...", "have a look at ...", "Ana said she will ...", and tasks in languages other than English.
 - Titles that lean on the sentence before ("Dig it out"). The description has the full text.
 - Decide whether a model should have a second look when the rules find little or are unsure.
