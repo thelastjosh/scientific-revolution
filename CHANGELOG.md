@@ -2,6 +2,19 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Profile pages show the real person
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions, and reading through the site turned up two pages left over from an early sketch. If you opened someone's profile from the fellowship list, you saw invented skills, activity and praise, the same for everybody. Another page, `/profile`, said "Profile Saved" when nothing had been saved.
+
+**What we weighed.** We could have opened profiles up so members can read about each other. That's a choice about people's privacy, not a repair, so we left today's rules alone. When you can't see something, the page says so. We also thought about making the form on `/profile` work, but your dashboard already has one that does.
+
+**What changed.**
+
+- A profile page now shows what that person really told us, and only to those who could already see it. Fellowship reviewers and admins see the same details as before, you see all of your own, and other members see a name.
+- If you're signed out, the link is wrong, or something breaks on our side, the page tells you which.
+- `/profile` takes you to your dashboard, where your profile can be edited and saved.
+- The made-up skills, badges, counts and portraits are gone.
+
 ## December 25, 2026 · See where you are with the keyboard
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving between working sessions. While checking a new page with only the keyboard, we lost our place: the line that marks the selected button was thin, black and right against the edge, so on a black button it disappeared.
