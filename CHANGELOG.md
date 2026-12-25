@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Give someone a role from the admin page
+
+**Where it came from.** Josh Tan asked for admin access to belong to people rather than to a shared password. That works now, but making someone a reviewer still meant changing the database by hand, which few people can do and anyone can get wrong.
+
+**What we weighed.** There should always be an admin left. We could have counted the admins before each change, but two people clicking at the same moment can both count two. Instead, nobody can change their own role, and the server checks that you're still an admin at the very moment it saves. If two admins take away each other's role at once, only the first one goes through.
+
+Some people have access because their address is on a list in our settings. We thought about hiding that until the lists are gone. We show it instead, because otherwise you could make someone a member and believe their access had ended.
+
+**What changed.**
+
+- The admin page has a Roles tab. It starts with everyone who has extra access, and you can find anyone else by name or email.
+- You choose member, reviewer or admin and press Save. It counts right away, and it all works with the keyboard.
+- If a change isn't saved, it says so next to the person, and why. That includes the case where someone else changed the same role a moment before you.
+- Each change is in the admin record: who made it, whose role it was, and from what to what. If we can't record it, we don't make it.
+- Nothing can be changed from a preview, because previews share the live database.
+
 ## December 25, 2026 · Saying where our notes about you come from
 
 **Where it came from.** Reading through the first conversation as a newcomer would. If someone invited you, your profile shows what they told us about you. Those notes were headed "Invite / prior notes:", which is a label for us, not for you.
