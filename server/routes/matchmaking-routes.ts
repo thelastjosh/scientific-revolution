@@ -8,31 +8,12 @@ import {
   submitTaskForMatching,
 } from "../matchmaking/runner";
 import { getMatchmakingMetrics, listMatchmakingRuns } from "../matchmaking/metrics-service";
-import { isAdminUser } from "../admin-access";
+import { requireRole } from "../admin-access";
+import { recordChange } from "../admin-events";
+import { safe } from "../auth-middleware";
 import { getDb } from "../db";
 import { networkTasks, users } from "@shared/schema";
 import { and, eq } from "drizzle-orm";
-
-async function assertAdmin(req: Request): Promise<void> {
-  if (!req.userId) {
-    const err = new Error("Sign in required") as Error & { status?: number };
-    err.status = 401;
-    throw err;
-  }
-  const db = getDb();
-  if (!db) {
-    const err = new Error("Database is not configured") as Error & { status?: number };
-    err.status = 503;
-    throw err;
-  }
-  const rows = await db.select().from(users).where(eq(users.id, req.userId)).limit(1);
-  const user = rows[0];
-  if (!user || !isAdminUser(user)) {
-    const err = new Error("Admin access required") as Error & { status?: number };
-    err.status = 403;
-    throw err;
-  }
-}
 
 export function registerMatchmakingRoutes(app: Express): void {
   app.post("/api/tasks/:id/submit-for-matching", async (req: Request, res: Response) => {
@@ -89,24 +70,12 @@ export function registerMatchmakingRoutes(app: Express): void {
     res.json({ ok: true, taskId: result.taskId });
   });
 
-  app.get("/api/admin/matchmaking/metrics", async (req: Request, res: Response) => {
-    try {
-      await assertAdmin(req);
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      return res.status(err.status ?? 500).json({ message: err.message ?? "Error" });
-    }
+  app.get("/api/admin/matchmaking/metrics", requireRole("admin"), async (req: Request, res: Response) => {
     const metrics = await getMatchmakingMetrics();
     res.json({ metrics });
   });
 
-  app.get("/api/admin/matchmaking/runs", async (req: Request, res: Response) => {
-    try {
-      await assertAdmin(req);
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      return res.status(err.status ?? 500).json({ message: err.message ?? "Error" });
-    }
+  app.get("/api/admin/matchmaking/runs", requireRole("admin"), async (req: Request, res: Response) => {
     const limit = req.query.limit ? Number(req.query.limit) : 50;
     const offset = req.query.offset ? Number(req.query.offset) : 0;
     const data = await listMatchmakingRuns({ limit, offset });
@@ -114,18 +83,13 @@ export function registerMatchmakingRoutes(app: Express): void {
   });
 
   /** Dev helper: reset task + submit for matching, return offer URLs (no auth session needed in script; admin-only here). */
-  app.post("/api/admin/matchmaking/demo", async (req: Request, res: Response) => {
-    try {
-      await assertAdmin(req);
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      return res.status(err.status ?? 500).json({ message: err.message ?? "Error" });
-    }
-
+  app.post("/api/admin/matchmaking/demo", requireRole("admin"), safe(async (req, res) => {
     const taskId =
       typeof req.body?.taskId === "string" && req.body.taskId.trim()
         ? req.body.taskId.trim()
         : "T-500103";
+    // No task has a longer one, and this goes into the record.
+    if (taskId.length > 32) return res.status(400).json({ message: "Task ID is too long" });
     const reset = req.body?.reset !== false;
 
     const db = getDb();
@@ -143,14 +107,19 @@ export function registerMatchmakingRoutes(app: Express): void {
       });
     }
 
-    const result = await runMatchmakingDemo({
-      taskId,
-      ownerUserId: owner.id,
-      reset,
-    });
+    const result = await recordChange(
+      {
+        actorUserId: req.userId,
+        eventType: "matchmaking_demo_run",
+        targetType: "task",
+        targetId: taskId,
+        payload: { reset },
+      },
+      () => runMatchmakingDemo({ taskId, ownerUserId: owner.id, reset }),
+    );
     if (!result.ok) {
       return res.status(400).json({ message: result.message });
     }
     res.json({ demo: result });
-  });
+  }));
 }

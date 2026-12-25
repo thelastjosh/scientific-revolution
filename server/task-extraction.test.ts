@@ -1030,6 +1030,20 @@ test("a to-do list ends where the message or that part of the minutes ends", () 
   assert.equal(extractTasks("Next steps\n- Spare keys\nThanks!\n- New sign").tasks.length, 2, "thanks halfway");
 });
 
+test("lines about the meeting itself, above the first action, don't end the list", () => {
+  const list = "- Leaflets - Ana\n- Spare keys\n- Bo: chairs";
+  for (const top of [
+    "Present: Ana, Bo, Cy\n", "**Attendees:** Ana, Bo\n", "Date: 12 December\nPresent: Ana, Bo\nApologies: Cy\n",
+    "Date of next meeting: 12 January\n\n",
+  ]) {
+    const { tasks } = extractTasks(`Action points 12 Dec\n${top}\n${list}`);
+    assert.equal(tasks.length, 3, top);
+    if (/Ana/.test(top)) assert.deepEqual(tasks.map((t) => [t.title, t.assignee]), [["Leaflets - Ana", "Ana"], ["Spare keys", null], ["Chairs", "Bo"]], top);
+  }
+  assert.equal(extractTasks("Action items\nPresent: Ana, Bo\n\nBook hall\nSpare keys").tasks.length, 2, "without bullets");
+  assert.equal(only("Next steps\n1. Book hall\n2. Any other business\nThe gate squeaks").title, "Book hall");
+});
+
 test("knows the other bullets and boxes people paste", () => {
   for (const mark of ["§ ", "► ", "▸ ", "→ ", "►"]) assert.equal(only(`Next steps\n${mark}Spare keys`).confidence, "medium", mark);
   for (const box of ["🔲", "◻️"]) assert.match(only(`${box} Spare keys`).reason, /unticked checkbox/, box);

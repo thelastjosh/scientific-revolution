@@ -3,7 +3,7 @@ import { networkTasks, organizationMembers, organizations, type User } from "@sh
 import { isAdminUser } from "./admin-access";
 import { getDb } from "./db";
 
-export async function assertUserOrganizationMember(userId: string, organizationId: string): Promise<void> {
+export async function isOrganizationMember(userId: string, organizationId: string): Promise<boolean> {
   const db = getDb();
   if (!db) throw new Error("Database is not configured");
   const rows = await db
@@ -13,7 +13,11 @@ export async function assertUserOrganizationMember(userId: string, organizationI
       and(eq(organizationMembers.organizationId, organizationId), eq(organizationMembers.userId, userId)),
     )
     .limit(1);
-  if (!rows[0]) {
+  return rows.length > 0;
+}
+
+export async function assertUserOrganizationMember(userId: string, organizationId: string): Promise<void> {
+  if (!(await isOrganizationMember(userId, organizationId))) {
     const err = new Error("Not a member of this organization");
     (err as { status?: number }).status = 403;
     throw err;

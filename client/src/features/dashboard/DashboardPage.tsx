@@ -23,6 +23,7 @@ import {
   listMyInvites,
   revokeInvite,
 } from "@/lib/onboarding-api";
+import { AgentOfferPanel } from "./AgentOfferPanel";
 import { ConnectorsPane } from "./ConnectorsPane";
 import { TaskChoicesList } from "./TaskChoicesList";
 import { NO_CHOICES, hasWorkToLose, startingOrganization, taskChoices } from "./task-choices";
@@ -548,6 +549,9 @@ export default function DashboardPage() {
                 ))}
               </div>
 
+              {selectedTask ? (
+                <AgentOfferPanel key={selectedTask.id} task={selectedTask} actionButtonClass={DASH_BTN} />
+              ) : null}
               {selectedTask ? (
                 <TaskEditor
                   task={selectedTask}

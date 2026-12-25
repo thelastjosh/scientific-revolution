@@ -26,3 +26,10 @@ export async function sessionMiddleware(
     next(e);
   }
 }
+
+/** Express 4 doesn't notice when an async handler fails. This passes the failure on. */
+export function safe(fn: (req: Request, res: Response) => Promise<unknown>) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    fn(req, res).catch(next);
+  };
+}

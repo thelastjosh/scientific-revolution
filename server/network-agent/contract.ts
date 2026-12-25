@@ -41,7 +41,7 @@ export const heartbeatBodySchema = z.object({
 export const dispatchEnvelopeSchema = z.object({
   traceId: z.string().min(1).max(64),
   networkApiLevel: z.string().max(16).default(NETWORK_API_LEVEL),
-  dispatchKind: z.enum(["ping", "task_update", "template_push"]),
+  dispatchKind: z.enum(["ping", "task_update", "template_push", "task_offer", "task_returned", "task_closed"]),
   organizationId: z.string().min(1).max(64),
   payload: z.record(z.string(), z.unknown()).optional(),
 });
@@ -56,3 +56,24 @@ export const approvalRequestBodySchema = z.object({
 });
 
 export type ApprovalRequestBody = z.infer<typeof approvalRequestBodySchema>;
+
+/** Text that Postgres can keep and a person can read. */
+export const plainText = (max: number) =>
+  z.string().trim().min(1).max(max).refine((s) => !s.includes("\0") && s.isWellFormed(), "Not valid text");
+
+const taskAnswerBase = z.object({
+  organizationId: z.string().min(1).max(64),
+  offerId: z.string().uuid(),
+  /** The agent's own id for this message. Sending it again changes nothing. */
+  messageId: z.string().regex(/^[\w.:-]{1,128}$/),
+});
+
+/** What an agent can say about a task it was offered. */
+export const taskAnswerBodySchema = z.discriminatedUnion("kind", [
+  taskAnswerBase.extend({ kind: z.literal("accept"), text: plainText(2000).optional() }),
+  taskAnswerBase.extend({ kind: z.literal("decline"), text: plainText(2000).optional() }),
+  taskAnswerBase.extend({ kind: z.literal("progress"), text: plainText(2000) }),
+  taskAnswerBase.extend({ kind: z.literal("result"), text: plainText(20_000) }),
+]);
+
+export type TaskAnswerBody = z.infer<typeof taskAnswerBodySchema>;

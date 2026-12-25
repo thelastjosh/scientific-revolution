@@ -188,7 +188,9 @@ const SIGN_OFF = new RegExp(`^${GOODBYE} ?[,!.]?$`, "i");
 const LAST_LINE = new RegExp(`^(?:${GOODBYE}(?:,? (?:all|everyone|team)|, \\p{L}[\\p{L}'’-]{0,30}) ?[,!.]?|sent from my .{1,40})$`, "iu");
 /** Where a list of actions is over in most minutes, even without a blank line or a mark that says it's a heading. */
 const MINUTES_HEADING =
-  /^#{0,6} ?(?:(?:(?:any )?other business(?: \(aob\))?|a\.?o\.?b\.?|date[a-z, ]{0,25} of (?:the )?next meeting|apologies(?: for absence)?|attendees|present|participants|absent|in attendance) ?(?::|$)|(?:next meeting|matters arising|discussion) ?:?$)/i;
+  /^#{0,6} ?(?:\d{1,2}[.)] )?(?:(?:(?:any )?other business(?: \(aob\))?|a\.?o\.?b\.?|date[a-z, ]{0,25} of (?:the )?next meeting|apologies(?: for absence)?|attendees|present|participants|absent|in attendance) ?(?::|$)|(?:next meeting|matters arising|discussion) ?:?$)/i;
+/** What minutes say about the meeting itself, on one line. Above the first action, it's no part of the list. */
+const MEETING_LINE = /^(?:attendees|present|participants|absent|in attendance|apologies(?: for absence)?|date|time|date[a-z, ]{0,25} of (?:the )?next meeting|next meeting) ?: ?\S/i;
 const PEOPLE_LINE = /^[*#\s]{0,6}(?:attendees|present|participants|attending|in attendance|on the call)(?: \([^()]{0,30}\))?[*\s]{0,3}(?::|- |$)[*\s]{0,3}/i;
 const GREETING = new RegExp(`^(?:hi|hello|hey|dear) (${NAME})[,!:]?$`, "iu");
 
@@ -397,8 +399,10 @@ function findPeople(lines: string[]): People {
     const attendees = PEOPLE_LINE.exec(text);
     const bullet = BULLET.exec(text);
     if (attendees) {
-      addPeople(people, text.slice(attendees[0].length));
-      listing = true;
+      const names = text.slice(attendees[0].length);
+      addPeople(people, names);
+      // The people are in a list below, unless they're on this line.
+      listing = !names.trim();
       return;
     }
     if (listing && bullet) addPeople(people, text.slice(bullet[0].length));
@@ -925,6 +929,7 @@ function toBlocks(lines: string[], people: People): Block[] {
     const blankBefore = afterBlank;
     afterBlank = false;
 
+    if (section.kind === "task" && !section.hasItems && !section.hasLines && MEETING_LINE.test(text)) { current = null; continue; }
     // Someone else's words, mail headers and sign-offs.
     if (text.startsWith(">")) { current = null; continue; }
     const mail = MAIL_HEADER.exec(text);

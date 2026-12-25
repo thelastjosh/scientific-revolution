@@ -1,3 +1,4 @@
+import type { NextFunction, Request, Response } from "express";
 import type { User } from "@shared/schema";
 
 const ADMIN_EMAIL_ALLOWLIST = new Set<string>(["joshua.z.tan@gmail.com"]);
@@ -40,5 +41,24 @@ export function isAdminUser(user: Pick<User, "role" | "email">): boolean {
 }
 
 export function isFellowshipReviewer(user: Pick<User, "role" | "email">): boolean {
-  return isAdminUser(user) || reviewerEmails().has(normalizeEmail(user.email));
+  return isAdminUser(user) || user.role === "reviewer" || reviewerEmails().has(normalizeEmail(user.email));
+}
+
+/** What `users.role` can open. Everyone else is a "member". Admins can do what reviewers can. */
+const ROLES = {
+  admin: { has: isAdminUser, refusal: "Admin role required" },
+  reviewer: { has: isFellowshipReviewer, refusal: "Reviewer access required" },
+};
+
+/** Put this first on every route that is for admins or reviewers. */
+export function requireRole(role: keyof typeof ROLES) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ message: "Sign in required" });
+    } else if (!ROLES[role].has(req.user)) {
+      res.status(403).json({ message: ROLES[role].refusal });
+    } else {
+      next();
+    }
+  };
 }
