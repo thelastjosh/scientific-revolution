@@ -11,9 +11,17 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What changed.**
 
 - There are now 16 examples, with invented people and organizations. They include a task whose owner is the best person for it, a first choice who already said no, two people who fit equally well, and a task written in Spanish.
-- Sourceful gets 11 of them right. The other five are listed as known misses. It overlooks someone when a task describes their work in everyday words, when the notes are long, when another skill is mentioned in passing, or when a skill's name is as short as "R". It can also suggest someone only because they belong to the same organization.
+- Sourceful gets 11 of them right. The other five are listed as known misses, each with the wrong answer it gives today, so a new mistake still shows up. It overlooks someone when a task describes their work in everyday words, when the notes are long, when another skill is mentioned in passing, or when a skill's name is as short as "R". It can also suggest someone only because they belong to the same organization.
 - We haven't changed how suggestions are made. These examples will show whether a later change helps.
 - A short guide in `benchmark/matchmaking/README.md` explains how to add an example.
+
+## December 25, 2026 · Your answer is yours to give
+
+**Where it came from.** When we find a task that might suit you, the email has a link to accept and a link to decline. While looking after that path for Josh Tan, we noticed the page answered the moment it opened. A stray tap was enough, and some mail programs open links by themselves to check them.
+
+**What we weighed.** We could have sent everyone to one plain page and dropped the two links. We kept them, because your choice in the email is a good place to start. We also skipped a pop-up asking "are you sure?": one clear button is enough.
+
+**What changed.** The link now opens the task and asks you to confirm. Nothing is sent until you press the button, and you can still change your mind there. If you've already answered, or the offer has run out, the page says so.
 
 ## December 25, 2026 · Your details stay with you
 

@@ -21,7 +21,9 @@ async function fetchOffer(token: string): Promise<OfferPayload["offer"]> {
   return data.offer;
 }
 
-async function postOfferAction(token: string, action: "accept" | "decline") {
+type Answer = "accept" | "decline";
+
+async function postOfferAction(token: string, action: Answer) {
   const r = await fetch(`/api/matchmaking/offer/${encodeURIComponent(token)}/${action}`, {
     method: "POST",
   });
@@ -31,6 +33,12 @@ async function postOfferAction(token: string, action: "accept" | "decline") {
   }
 }
 
+const closedMessages: Record<string, string> = {
+  accepted: "You've accepted this task.",
+  declined: "You've declined this offer.",
+  expired: "This offer has expired, so it can't be answered any more.",
+};
+
 export default function MatchOfferPage() {
   const [, setLocation] = useLocation();
   const search = useSearch();
@@ -39,9 +47,13 @@ export default function MatchOfferPage() {
 
   const [offer, setOffer] = useState<OfferPayload["offer"] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
+
+  // The email links only say which answer to suggest. Mail programs open links too,
+  // so nothing is sent until the person presses a button here.
+  const action = new URLSearchParams(search).get("action");
+  const suggested: Answer | null = action === "accept" || action === "decline" ? action : null;
 
   useEffect(() => {
     if (!token) {
@@ -55,52 +67,17 @@ export default function MatchOfferPage() {
       .finally(() => setLoading(false));
   }, [token]);
 
-  useEffect(() => {
-    const params = new URLSearchParams(search);
-    const action = params.get("action");
-    if (!action || !token || loading || !offer || acting || result) return;
-    if (action !== "accept" && action !== "decline") return;
-    if (offer.proposal.status !== "pending") return;
-
-    setActing(true);
-    postOfferAction(token, action)
-      .then(() => {
-        setResult(action === "accept" ? "You accepted this task." : "You declined this offer.");
-        setOffer((prev) =>
-          prev
-            ? {
-                ...prev,
-                proposal: {
-                  ...prev.proposal,
-                  status: action === "accept" ? "accepted" : "declined",
-                },
-              }
-            : prev,
-        );
-      })
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setActing(false));
-  }, [search, token, loading, offer, acting, result]);
-
-  const handleAction = async (action: "accept" | "decline") => {
+  const answer = async (choice: Answer) => {
     setActing(true);
     setError(null);
     try {
-      await postOfferAction(token, action);
-      setResult(action === "accept" ? "You accepted this task." : "You declined this offer.");
-      setOffer((prev) =>
-        prev
-          ? {
-              ...prev,
-              proposal: {
-                ...prev.proposal,
-                status: action === "accept" ? "accepted" : "declined",
-              },
-            }
-          : prev,
-      );
+      await postOfferAction(token, choice);
+      const status = choice === "accept" ? "accepted" : "declined";
+      setOffer((prev) => (prev ? { ...prev, proposal: { ...prev.proposal, status } } : prev));
     } catch (e) {
       setError((e as Error).message);
+      // It may have been answered in another tab, or run out while this page was open.
+      await fetchOffer(token).then(setOffer).catch(() => {});
     } finally {
       setActing(false);
     }
@@ -114,6 +91,18 @@ export default function MatchOfferPage() {
     );
   }
 
+  const status =
+    offer?.proposal.status === "pending" && Date.parse(offer.proposal.expiresAt) < Date.now()
+      ? "expired"
+      : offer?.proposal.status;
+  const closedMessage =
+    status && status !== "pending" ? (closedMessages[status] ?? "This offer is closed.") : null;
+  const labels: Record<Answer, string> = {
+    accept: suggested === "accept" ? "Yes, accept this task" : "Accept",
+    decline: suggested === "decline" ? "Yes, decline this offer" : "Decline",
+  };
+  const answers: Answer[] = suggested === "decline" ? ["decline", "accept"] : ["accept", "decline"];
+
   return (
     <div className="min-h-screen p-6 max-w-lg mx-auto font-mono">
       <h1 className="text-lg uppercase tracking-widest mb-4">Task match offer</h1>
@@ -125,10 +114,9 @@ export default function MatchOfferPage() {
         </Alert>
       ) : null}
 
-      {result ? (
+      {closedMessage ? (
         <Alert className="mb-4">
-          <AlertTitle>Done</AlertTitle>
-          <AlertDescription>{result}</AlertDescription>
+          <AlertDescription>{closedMessage}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -149,25 +137,30 @@ export default function MatchOfferPage() {
             </ul>
           ) : null}
           <p className="text-[10px] text-muted-foreground uppercase tracking-widest">
-            Status: {offer.proposal.status} · expires {offer.proposal.expiresAt.slice(0, 10)}
+            Status: {status} · expires {offer.proposal.expiresAt.slice(0, 10)}
           </p>
-          {offer.proposal.status === "pending" && !result ? (
-            <div className="flex gap-2 pt-2">
-              <Button
-                disabled={acting}
-                onClick={() => void handleAction("accept")}
-                className="rounded-none uppercase tracking-wider text-xs"
-              >
-                Accept
-              </Button>
-              <Button
-                variant="outline"
-                disabled={acting}
-                onClick={() => void handleAction("decline")}
-                className="rounded-none uppercase tracking-wider text-xs"
-              >
-                Decline
-              </Button>
+          {status === "pending" ? (
+            <div className="space-y-3 pt-2">
+              {suggested ? (
+                <p className="text-sm">
+                  {suggested === "accept"
+                    ? "Would you like to accept this task? Nothing is sent until you confirm."
+                    : "Would you like to decline this offer? Nothing is sent until you confirm."}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                {answers.map((choice, i) => (
+                  <Button
+                    key={choice}
+                    variant={i === 0 ? "default" : "outline"}
+                    disabled={acting}
+                    onClick={() => void answer(choice)}
+                    className="rounded-none uppercase tracking-wider text-xs"
+                  >
+                    {labels[choice]}
+                  </Button>
+                ))}
+              </div>
             </div>
           ) : null}
         </div>
