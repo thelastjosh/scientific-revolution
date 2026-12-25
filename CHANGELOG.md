@@ -22,6 +22,7 @@ A careful second reading then found plenty we still lost: chats copied from a ph
 - If there is nothing to do in a document, we say so kindly instead of making up a task.
 - Very long lists are cut to the 50 clearest, and we tell you.
 - The task pane still shows one task at a time, now the clearest one. Showing all of them comes next.
+
 ## December 25, 2026 · Checking the moment you say yes
 
 **Where it came from.** Saying yes or no to a task is the moment Sourceful exists for, so it should work every time. Until now we only checked how tasks are matched to people, not what happens when someone answers.
