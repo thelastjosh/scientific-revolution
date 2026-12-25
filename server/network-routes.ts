@@ -33,7 +33,7 @@ import {
 import { pingOrgAgent } from "./network-dispatch-service";
 import { getDb } from "./db";
 import { isAdminUser, requireRole } from "./admin-access";
-import { recordChange } from "./admin-events";
+import { recordChange, recordRead } from "./admin-events";
 
 function rawBodyUtf8(req: Request): string {
   const raw = (req as Request & { rawBody?: Buffer }).rawBody;
@@ -295,7 +295,8 @@ export function registerNetworkRoutes(app: Express): void {
       );
       return res.json(result);
     } catch (e: unknown) {
-      res.status(500).json({ message: (e as Error).message });
+      const status = (e as { status?: number }).status ?? 500;
+      res.status(status).json({ message: (e as Error).message });
     }
   });
 
@@ -328,6 +329,7 @@ export function registerNetworkRoutes(app: Express): void {
       const org =
         typeof req.query.organizationId === "string" ? req.query.organizationId : undefined;
       const rows = await listPendingApprovals(org);
+      await recordRead(req.userId, "approval_list_read");
       res.json({ approvals: rows });
     } catch (e: unknown) {
       const status = (e as { status?: number }).status ?? 500;

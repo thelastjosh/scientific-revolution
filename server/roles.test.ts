@@ -16,6 +16,8 @@ const phone = "+1 555 0142";
 const words = `Private words ${run}`;
 const orgId = `org-${run}`;
 const experimentKey = `test.${run}`;
+const sharedInvite = `sh-${run}-roles`;
+const chatId = "5550142000";
 
 Object.assign(process.env, {
   HUMAN_CHECK: "off",
@@ -23,23 +25,26 @@ Object.assign(process.env, {
   FELLOWSHIP_REVIEWER_EMAILS: address("listed"),
   EMAIL_PROVIDER: "resend",
   RESEND_API_KEY: "re_test",
+  TELEGRAM_BOT_TOKEN: "test",
 });
 
-// Only this machine gets a real request. Mail and organizations' agents get a made-up answer.
+// Only this machine gets a real request. Mail, Telegram and organizations' agents get a made-up answer.
 const realFetch = globalThis.fetch;
 let outside: string[] = [];
 globalThis.fetch = async (input, init) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("http://127.0.0.1:")) return realFetch(input, init);
   outside.push(new URL(url).hostname);
-  return Response.json({ id: "made-up" });
+  return Response.json({ id: "made-up", ok: true, result: { message_id: 1 } });
 };
 
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
+const { requireRole } = await import("./admin-access");
 const {
-  adminEvents, chatSessions, networkSensitiveApprovals, organizationAgents, organizations, uiExperiments, users,
+  adminEvents, channelCredentials, chatSessions, networkSensitiveApprovals, onboardingInvites, organizationAgents,
+  organizations, uiExperiments, users,
 } = await import("@shared/schema");
 
 const db = getDb()!;
@@ -89,6 +94,10 @@ before(async () => {
   await db.insert(organizations).values({ id: orgId, name: orgId });
   await db.insert(uiExperiments).values({ key: experimentKey, label: "Test" });
   await db.insert(chatSessions).values({ userId: ids.member!, type: "workspace" });
+  await db.insert(channelCredentials).values({
+    userId: ids.member!, provider: "telegram", accountLabel: "Test", credentialRef: JSON.stringify({ chatId }),
+  });
+  await db.insert(onboardingInvites).values({ token: sharedInvite, organizationId: orgId });
 
   const app = await createApp();
   type Layer = { name: string; route?: { path: string | string[]; methods: Record<string, boolean> } };
@@ -120,6 +129,7 @@ after(async () => {
   server?.closeAllConnections();
   const everyone = Object.values(ids);
   await db.delete(adminEvents).where(inArray(adminEvents.actorUserId, everyone));
+  await db.delete(onboardingInvites).where(eq(onboardingInvites.token, sharedInvite));
   await db.delete(organizations).where(eq(organizations.id, orgId));
   await db.delete(uiExperiments).where(eq(uiExperiments.key, experimentKey));
   await db.delete(users).where(inArray(users.id, everyone));
@@ -162,6 +172,17 @@ test("being a reviewer opens the fellowship list and nothing else", async () => 
     assert.deepEqual(opened, ["/api/fellowship/people"], name);
     assert.equal(JSON.parse((await call("GET", "/api/fellowship/pilot", name)).body).canReview, true);
   }
+});
+
+test("an address on the admin list gets in, whatever role the account has", () => {
+  const gate = (email: string) => {
+    let answer: number | "in" = "in";
+    const res = { status: (code: number) => ((answer = code), { json: () => {} }) };
+    requireRole("admin")({ user: { role: "member", email } } as never, res as never, () => {});
+    return answer;
+  };
+  assert.equal(gate("joshua.z.tan@gmail.com"), "in");
+  assert.equal(gate(address("member")), 403);
 });
 
 test("nobody can give themselves a role", async () => {
@@ -265,6 +286,21 @@ test("every change made through an admin route is recorded, without anything pri
     route: "PATCH /api/admin/members/:userId/contact", values: async () => `nobody-${run}`,
     body: { phoneNumber: null }, status: 404,
     event: { eventType: "member_phone_change", targetId: `nobody-${run}`, payload: { cleared: true, failed: true } },
+  }, {
+    route: "POST /api/admin/members/:userId/notify-test", values: async () => ids.member!,
+    body: { channel: "telegram", body: words },
+    event: { eventType: "admin_test_telegram", ...user, payload: null },
+  }, {
+    // This one throws, where the phone change above comes back empty.
+    route: "POST /api/admin/network/agents/:organizationId/rotate-secret", values: async () => `nobody-${run}`,
+    body: {}, status: 404,
+    event: { eventType: "agent_secret_rotate", targetId: `nobody-${run}`, payload: { failed: true } },
+  }, {
+    route: "POST /api/invites/:token/revoke", values: async () => sharedInvite, body: {},
+    event: {
+      eventType: "shared_invite_close", targetType: "invite", targetId: `${sharedInvite.slice(0, 8)}…`,
+      payload: { organizationId: orgId },
+    },
   });
 
   const already = (await recordOf("admin")).length;
@@ -277,13 +313,16 @@ test("every change made through an admin route is recorded, without anything pri
     assert.equal(record.length, i + 1, route);
     assert.partialDeepStrictEqual(record[i], event, route);
   }
-  assert.deepEqual(outside, ["api.resend.com", "example.org"]);
+  assert.deepEqual(outside, ["api.resend.com", "example.org", "api.telegram.org"]);
+  // Longer than any task's ID, so there's nothing to do or to keep.
+  assert.equal((await call("POST", "/api/admin/matchmaking/demo", "admin", { taskId: "T".repeat(33) })).status, 400);
+  assert.equal((await recordOf("admin")).length, already + changes.length);
   const [member] = await db.select().from(users).where(eq(users.id, ids.member!));
   assert.equal(member!.phoneNumber, phone);
 
   const everything = JSON.stringify(await recordOf("admin"));
   const secret = (await agent()).signingSecret;
-  for (const text of [phone, words, secret, "key:", address("member")]) {
+  for (const text of [phone, words, secret, "key:", address("member"), chatId, sharedInvite]) {
     assert.ok(!everything.includes(text), text);
   }
 });
@@ -299,7 +338,26 @@ test("reading people's details is recorded, once each time", async () => {
   assert.deepEqual((await recordOf("reader")).at(-1), {
     eventType: "member_summary_read", targetType: null, targetId: null, payload: null,
   });
-  // Being turned away isn't a read.
+  // Every address that gives an admin someone else's details says so, once, and no other does.
+  await db.insert(networkSensitiveApprovals)
+    .values({ organizationId: orgId, traceId: `${run}-2`, requestKind: "test", payload: { to: address("member") } });
+  const recorded: Record<string, string> = {};
+  for (const { path } of routes.filter((r) => r.method === "GET" && r.path !== "/api/fellowship/people")) {
+    const already = (await recordOf("reader")).length;
+    const { body } = await call("GET", path.replace(/:\w+/g, orgId), "reader");
+    const events = (await recordOf("reader")).slice(already);
+    assert.equal(events.length, body.includes(address("member")) ? 1 : 0, path);
+    if (events[0]) recorded[path] = events[0].eventType;
+  }
+  assert.deepEqual(recorded, {
+    "/api/dashboard": "dashboard_people_read",
+    "/api/users": "user_list_read",
+    "/api/profiles": "profile_list_read",
+    "/api/admin/summary": "member_summary_read",
+    "/api/admin/network/approvals": "approval_list_read",
+  });
+  // Being turned away isn't a read, and neither is a member's own dashboard.
+  assert.equal((await call("GET", "/api/dashboard", "member")).status, 200);
   assert.equal((await call("GET", "/api/fellowship/people", "member")).status, 403);
   assert.deepEqual(await recordOf("member"), []);
 });
@@ -325,6 +383,7 @@ test("if it can't be recorded, a change isn't made and a read goes on", async ()
     when (new.actor_user_id = ${sql.raw(`'${ids.unrecorded!}'`)}) execute function ${name}()`);
   try {
     await db.update(users).set({ phoneNumber: null }).where(eq(users.id, ids.listed!));
+    await db.update(onboardingInvites).set({ revokedAt: null }).where(eq(onboardingInvites.token, sharedInvite));
     outside = [];
     const refused = [
       await call("PATCH", `/api/admin/members/${ids.listed}/contact`, "unrecorded", { phoneNumber: phone }),
@@ -334,19 +393,25 @@ test("if it can't be recorded, a change isn't made and a read goes on", async ()
       }),
       await call("POST", `/api/admin/members/${ids.member}/notify-test`, "unrecorded", { channel: "workspace_message" }),
       await call("POST", `/api/admin/members/${ids.member}/notify-test`, "unrecorded", { channel: "email" }),
+      await call("POST", `/api/admin/members/${ids.member}/notify-test`, "unrecorded", { channel: "telegram" }),
+      await call("POST", `/api/admin/network/agents/${orgId}/ping`, "unrecorded", {}),
+      await call("POST", `/api/invites/${sharedInvite}/revoke`, "unrecorded", {}),
     ];
-    assert.deepEqual(refused.map((r) => r.status), [503, 503, 503, 503, 502]);
+    assert.deepEqual(refused.map((r) => r.status), refused.map(() => 503));
     for (const r of refused) assert.match(JSON.parse(r.body).message, /didn't make it/);
-    assert.deepEqual(outside, [], "no mail went out");
+    assert.deepEqual(outside, [], "nothing went out");
+    const [invite] = await db.select().from(onboardingInvites).where(eq(onboardingInvites.token, sharedInvite));
+    assert.equal(invite!.revokedAt, null);
     const [listed] = await db.select().from(users).where(eq(users.id, ids.listed!));
     assert.equal(listed!.phoneNumber, null);
     const [experiment] = await db.select().from(uiExperiments).where(eq(uiExperiments.key, experimentKey));
     assert.equal(experiment!.variant, "variant_b");
 
-    for (const path of ["/api/admin/summary", "/api/fellowship/people"]) {
+    const reads = ["/api/admin/summary", "/api/fellowship/people", "/api/users", "/api/profiles", "/api/dashboard"];
+    for (const path of reads) {
       assert.equal((await call("GET", path, "unrecorded")).status, 200, path);
     }
-    assert.equal(logged.filter((l) => l.includes(`by ${ids.unrecorded} not recorded`)).length, 2);
+    assert.equal(logged.filter((l) => l.includes(`by ${ids.unrecorded} not recorded`)).length, reads.length);
     assert.ok(!logged.join("\n").includes(phone));
   } finally {
     await db.execute(sql`drop trigger ${name} on admin_events`);

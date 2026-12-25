@@ -47,14 +47,12 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 
 ## 3. Admin roles
 
-**Where it stands:** Access belongs to an account, not a shared password. `users.role` is `member`, `reviewer` (reads the fellowship list) or `admin`. Every admin route goes through `requireRole` in `server/admin-access.ts`, and `server/admin-events.ts` keeps a record in `admin_events` of what admins change and when someone reads the fellowship list or the member summary. `server/roles.test.ts` checks both.
+**Where it stands:** Access belongs to an account, not a shared password. `users.role` is `member`, `reviewer` (reads the fellowship list) or `admin`. Every admin route goes through `requireRole` in `server/admin-access.ts`, and `server/admin-events.ts` keeps a record in `admin_events` of what admins change and when someone reads people's details. `server/roles.test.ts` checks both.
 
 **What's left**
 - give and take away roles from the admin page (today that is a change in the database),
 - retire the address lists in `server/admin-access.ts` and `FELLOWSHIP_REVIEWER_EMAILS` once those accounts carry their role,
-- show the record on the admin page,
-- record when an admin closes a shared invite,
-- record a Telegram test before it goes out, like the other tests (today it is recorded right after).
+- show the record on the admin page.
 
 ---
 

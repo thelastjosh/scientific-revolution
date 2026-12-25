@@ -220,6 +220,8 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(401).json({ message: "User not found" });
     }
     const data = await getDashboardBundle(user);
+    // Admins get everyone's address and bio here. Members get names.
+    if (data.isAdmin) await recordRead(req.userId, "dashboard_people_read");
     res.setHeader("Cache-Control", "private, no-store");
     res.json(data);
   });
@@ -400,11 +402,24 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!req.userId) return res.status(401).json({ message: "Sign in required" });
     const token = normalizeInviteToken(req.params.token);
     if (!token) return res.status(400).json({ message: "Invalid invite token" });
-    const revoked = await revokeInvite(
-      token,
-      req.userId,
-      Boolean(req.user && isAdminUser(req.user)),
-    );
+    const actorUserId = req.userId;
+    const isAdmin = Boolean(req.user && isAdminUser(req.user));
+    const revoke = () => revokeInvite(token, actorUserId, isAdmin);
+    // Closing your own invite is yours to do. Closing a shared one, which has no creator, is an admin's work.
+    const invite = isAdmin ? await getInviteByToken(token) : null;
+    const revoked = invite && !invite.creatorUserId
+      ? await recordChange(
+          {
+            actorUserId,
+            eventType: "shared_invite_close",
+            targetType: "invite",
+            // The whole token is a private link, so the record gets enough of it to tell which one.
+            targetId: `${token.slice(0, 8)}…`,
+            payload: { organizationId: invite.organizationId ?? undefined },
+          },
+          revoke,
+        )
+      : await revoke();
     if (!revoked) return res.status(404).json({ message: "Invite not found" });
     res.json({ ok: true });
   });
@@ -523,6 +538,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         email: u.email,
         bio: u.bio ?? null,
       }));
+    await recordRead(req.userId, "profile_list_read");
     res.json({ profiles: people });
   });
 

@@ -6,6 +6,7 @@ import { sendAppEmail } from "./email/send-app-email";
 import { getEmailProvider, emailNotConfiguredReason } from "./email/email-provider";
 import { getOutboundFromEmail } from "./email/from-address";
 import { escapeLines } from "./email/html";
+import { ForThePerson } from "./errors";
 
 async function logEmailEvent(input: {
   userId?: string | null;
@@ -109,6 +110,8 @@ export async function adminSendTestEmail(input: {
     });
     return { ok: true, detail: sendResult.messageId };
   } catch (e) {
+    // It couldn't be recorded, so no mail was tried.
+    if (e instanceof ForThePerson) throw e;
     const msg = (e as Error).message ?? "send_failed";
     await logEmailEvent({
       userId: input.targetUserId,

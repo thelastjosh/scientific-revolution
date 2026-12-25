@@ -8,6 +8,7 @@ import {
   verifyPassword,
 } from "./auth";
 import { isDisabledAccount, isReservedEmail, requireRole } from "./admin-access";
+import { recordRead } from "./admin-events";
 import { createUserEdge, listEdgesForUser } from "./graph-service";
 import { storage } from "./storage";
 import { applyInviteContextToUser } from "./invite-application-service";
@@ -138,8 +139,9 @@ export function registerAuthRoutes(app: Express): void {
     res.json({ user: req.user });
   });
 
-  app.get("/api/users", requireRole("admin"), async (_req: Request, res: Response) => {
+  app.get("/api/users", requireRole("admin"), async (req: Request, res: Response) => {
     const usersList = await storage.listUsersPublic();
+    await recordRead(req.userId, "user_list_read");
     res.json({ users: usersList });
   });
 

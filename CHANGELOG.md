@@ -13,8 +13,8 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - There are two roles beyond being a member. Reviewers can read the fellowship list, and nothing else. Admins look after the rest.
 - Every admin page checks this in the same way. A new test asks every admin address on the site as a visitor, a member and a reviewer, and expects a no each time.
 - When an admin changes something, we keep who did it, what it was and when. If it didn't work out, the record says that too.
-- We also note when someone opens the fellowship list or the member summary.
-- The record leaves out phone numbers, what messages say and secret keys. Test messages used to leave their opening words in it, and no longer do.
+- We also note when an admin or reviewer opens a page or list with other people's details: the fellowship list, the member summary, the lists of accounts and profiles, an admin's own dashboard, and requests waiting for approval.
+- The record leaves out phone numbers, what messages say and secret keys.
 - The admin summary brings the newest 200 records instead of all of them.
 
 ## December 25, 2026 · The way in, checked on every change

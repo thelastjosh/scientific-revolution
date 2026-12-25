@@ -88,6 +88,8 @@ export function registerMatchmakingRoutes(app: Express): void {
       typeof req.body?.taskId === "string" && req.body.taskId.trim()
         ? req.body.taskId.trim()
         : "T-500103";
+    // No task has a longer one, and this goes into the record.
+    if (taskId.length > 32) return res.status(400).json({ message: "Task ID is too long" });
     const reset = req.body?.reset !== false;
 
     const db = getDb();
