@@ -1,76 +1,68 @@
 import type { MatchmakingInput, MatchmakingOutput } from "@shared/matchmaking";
 
 export const RULES_V01_ID = "rules-v0.1";
-export const RULES_V01_VERSION = "0.1.0";
+export const RULES_V01_VERSION = "0.1.2";
 
 const MIN_SCORE = 0.12;
 const MIN_MARGIN = 0.03;
 const ORG_BOOST = 0.15;
 
-const STOPWORDS = new Set([
-  "a",
-  "an",
-  "the",
-  "and",
-  "or",
-  "but",
-  "in",
-  "on",
-  "at",
-  "to",
-  "for",
-  "of",
-  "with",
-  "by",
-  "from",
-  "as",
-  "is",
-  "was",
-  "are",
-  "were",
-  "be",
-  "been",
-  "being",
-  "have",
-  "has",
-  "had",
-  "do",
-  "does",
-  "did",
-  "will",
-  "would",
-  "could",
-  "should",
-  "may",
-  "might",
-  "must",
-  "shall",
-  "can",
-  "need",
-  "this",
-  "that",
-  "these",
-  "those",
-  "it",
-  "its",
-  "we",
-  "you",
-  "they",
-  "he",
-  "she",
-  "i",
-  "my",
-  "your",
-  "our",
-  "their",
-]);
+/**
+ * Words that say nothing about what a task needs or what a person can do.
+ * Leave out any word that can name a skill or a kind of work, even if it is often
+ * filler: "support", "volunteer", "organizing", "running", "writing". Words of one
+ * or two letters never count, so they aren't listed.
+ */
+const FILLER_WORDS = new Set(
+  `
+  the and but nor for with from into onto upon about above across after again against along
+  among around before behind below beside besides between beyond during except near off out
+  outside inside over past per since through throughout till toward towards under until via
+  within without than then there here
+
+  you your yours yourself they them their theirs themselves she her hers herself him his himself
+  its itself our ours ourselves mine myself this that these those who whom whose which what
+  when where why how
+
+  are was were been being have has had having does did doing done will would could should may
+  might must shall can cannot able
+
+  because while though although unless whether however therefore yet
+  not all any both each either every few less lot lots many more most much neither none other
+  others another own same several some such only just even still also too very really quite
+  rather almost already always never ever often sometimes usually maybe perhaps now soon
+  currently together etc
+
+  one two three first last next
+  someone somebody anyone anybody everyone everybody nobody people person persons folks
+  something anything everything nothing thing things stuff
+
+  need needs needed needing want wants wanted wanting like likes liked love loves enjoy enjoys
+  interest interests interested passionate keen happy willing available ready hope hoping
+  look looks looking seek seeking find finding try trying know knows known think
+  get gets getting got give gives giving take takes taking put keep make makes making made
+  come comes coming going let use uses used using run runs please thanks thank
+
+  help helps helped helping helpful work works worked working job jobs task tasks project projects
+  role roles team teams skill skills skilled experience experienced experiences background
+  year years month months week weeks day days time times
+
+  good great nice best better new old small big large little long short whole different various
+  important excited kind bit part way ways else enough actually once ago today start started
+  starting include includes including based
+  `
+    .trim()
+    .split(/\s+/),
+);
 
 function tokenize(text: string): Set<string> {
   const tokens = text
     .toLowerCase()
+    // "don't" would otherwise leave "don" behind, and "isn't" "isn".
+    .replace(/n['’]t\b/g, " ")
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
-    .filter((t) => t.length > 2 && !STOPWORDS.has(t));
+    .filter((t) => t.length > 2 && !FILLER_WORDS.has(t));
   return new Set(tokens);
 }
 
@@ -112,7 +104,10 @@ export function runRulesV01(input: MatchmakingInput): MatchmakingOutput {
       reasons.push(`skill overlap score ${score.toFixed(2)}`);
     }
 
+    // Sharing an organization strengthens a match but never makes one: on its own
+    // the boost is above MIN_SCORE, and would propose someone with a blank profile.
     if (
+      score > 0 &&
       input.task.organizationId &&
       candidate.organizationIds.includes(input.task.organizationId)
     ) {
