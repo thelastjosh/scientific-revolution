@@ -1,4 +1,16 @@
 import mammoth from "mammoth";
+import {
+  CV_EMPTY,
+  CV_NO_TEXT,
+  CV_PDF_UNAVAILABLE,
+  CV_UNREADABLE,
+  CV_WRONG_TYPE,
+  cvKind,
+  cvTypeProblem,
+  type CvKind,
+} from "@shared/cv-file";
+
+type PdfReader = typeof import("pdf-parse").PDFParse;
 
 let canvasPolyfillReady = false;
 
@@ -16,57 +28,54 @@ async function ensurePdfCanvasPolyfills(): Promise<void> {
   canvasPolyfillReady = true;
 }
 
-function summarizeText(text: string): string {
-  const compact = text.replace(/\s+/g, " ").trim();
-  if (!compact) return "No readable text could be extracted from this CV.";
-  return compact.slice(0, 3000);
+async function loadPdfReader() {
+  try {
+    await ensurePdfCanvasPolyfills();
+    return (await import("pdf-parse")).PDFParse;
+  } catch (error) {
+    console.error("[onboarding-cv] the PDF reader did not load:", error);
+    return null;
+  }
 }
 
+async function readPdf(PDFParse: PdfReader, buffer: Buffer): Promise<string> {
+  const parser = new PDFParse({ data: buffer });
+  try {
+    // By default the parser adds "-- 1 of 2 --" after each page, which would hide an empty scan.
+    const parsed = await parser.getText({ pageJoiner: "" });
+    return parsed.text ?? "";
+  } finally {
+    await parser.destroy();
+  }
+}
+
+/** Reads a CV's text. Throws an error whose message can be shown to the person who sent it. */
 export async function extractCvText(input: {
   filename: string;
   mimeType: string;
   contentBase64: string;
 }) {
-  const fileNameLower = input.filename.toLowerCase();
-  const mimeLower = input.mimeType.toLowerCase();
+  const kind = cvKind(input.filename, input.mimeType);
+  if (!kind) throw new Error(cvTypeProblem(input.filename, input.mimeType) ?? CV_WRONG_TYPE);
   const buffer = Buffer.from(input.contentBase64, "base64");
-  if (!buffer.length) throw new Error("Empty upload");
+  if (!buffer.length) throw new Error(CV_EMPTY);
 
-  let text = "";
-  if (
-    mimeLower.includes("pdf") ||
-    fileNameLower.endsWith(".pdf")
-  ) {
-    try {
-      await ensurePdfCanvasPolyfills();
-      const { PDFParse } = await import("pdf-parse");
-      const parser = new PDFParse({ data: buffer });
-      const parsed = await parser.getText();
-      text = parsed.text ?? "";
-    } catch (error) {
-      console.warn("[onboarding-cv] PDF parsing unavailable in runtime");
-      throw new Error(
-        "PDF parsing is unavailable in this runtime. Please upload DOCX or TXT, or enable PDF runtime dependencies (@napi-rs/canvas)."
-      );
-    }
-  } else if (
-    mimeLower.includes("word") ||
-    mimeLower.includes("docx") ||
-    fileNameLower.endsWith(".docx")
-  ) {
-    const parsed = await mammoth.extractRawText({ buffer });
-    text = parsed.value ?? "";
-  } else if (
-    mimeLower.includes("text/plain") ||
-    fileNameLower.endsWith(".txt") ||
-    fileNameLower.endsWith(".md")
-  ) {
-    text = buffer.toString("utf8");
-  } else {
-    throw new Error("Unsupported file type. Use PDF, DOCX, TXT, or MD.");
+  const PDFParse = kind === "pdf" ? await loadPdfReader() : null;
+  if (kind === "pdf" && !PDFParse) throw new Error(CV_PDF_UNAVAILABLE);
+
+  let text: string;
+  try {
+    if (PDFParse) text = await readPdf(PDFParse, buffer);
+    else if (kind === "docx") text = (await mammoth.extractRawText({ buffer })).value ?? "";
+    else text = buffer.toString("utf8");
+  } catch (error) {
+    // The kind of error only: parser messages can quote the file.
+    console.warn(`[onboarding-cv] could not read a ${kind} file:`, (error as Error)?.name);
+    throw new Error(CV_UNREADABLE);
   }
 
-  const summary = summarizeText(text);
+  const summary = text.replace(/\s+/g, " ").trim().slice(0, 3000);
+  if (!summary) throw new Error(CV_NO_TEXT);
   const manifestAppendBlock = [
     "## CV Import",
     `Source file: ${input.filename}`,
