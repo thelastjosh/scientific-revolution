@@ -7,6 +7,7 @@ import {
   signSessionToken,
   verifyPassword,
 } from "./auth";
+import { isAdminUser, isDisabledAccount, isReservedEmail } from "./admin-access";
 import { createUserEdge, listEdgesForUser } from "./graph-service";
 import { storage } from "./storage";
 import { applyInviteContextToUser } from "./invite-application-service";
@@ -57,11 +58,12 @@ export function registerAuthRoutes(app: Express): void {
         const { email, password, firstName, lastName } = parsed.data;
         const emailNorm = email.trim().toLowerCase();
         const existingEmail = await storage.getUserByEmail(emailNorm);
-        if (existingEmail) {
+        // Same answer either way, so it doesn't say which addresses are reserved.
+        if (existingEmail || isReservedEmail(emailNorm)) {
           return res.status(409).json({
-        message:
-          "That email is already registered. Sign in instead, or use a different email.",
-      });
+            message:
+              "We can't create a new account with that email. If you already have one, sign in instead, or use a different email.",
+          });
         }
         const passwordHash = await hashPassword(password);
         const user = await storage.createUser({
@@ -99,7 +101,7 @@ export function registerAuthRoutes(app: Express): void {
         const { email, password } = parsed.data;
         const emailNorm = email.trim().toLowerCase();
         const user = await storage.getUserByEmail(emailNorm);
-        if (!user) {
+        if (!user || isDisabledAccount(user.email)) {
           return res.status(401).json({ message: "Invalid credentials" });
         }
         const ok = await verifyPassword(password, user.passwordHash);
@@ -139,6 +141,9 @@ export function registerAuthRoutes(app: Express): void {
   app.get("/api/users", async (req: Request, res: Response) => {
     if (!req.userId) {
       return res.status(401).json({ message: "Sign in required" });
+    }
+    if (!req.user || !isAdminUser(req.user)) {
+      return res.status(403).json({ message: "Admin role required" });
     }
     try {
       const usersList = await storage.listUsersPublic();

@@ -85,10 +85,10 @@ export async function createApp(): Promise<Express> {
       const duration = Date.now() - start;
       if (path.startsWith("/api")) {
         let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-        // Invitations, interviews and webhook responses can contain personal information.
+        // Most responses can contain personal information, so only the rest are logged in full.
         if (
           capturedJsonResponse &&
-          !/^\/api\/(onboarding|invites|webhooks|auth|profile)(?:\/|$)/i.test(path) &&
+          !/^\/api\/(onboarding|invites|webhooks|auth|profiles?|users|dashboard|workspace|tasks|matchmaking|connectors|graph|org|admin)(?:\/|$)/i.test(path) &&
           !path.startsWith("/api/fellowship") &&
           !path.startsWith("/api/agents")
         ) {

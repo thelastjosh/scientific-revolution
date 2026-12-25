@@ -18,12 +18,21 @@ export type DashboardProfile = {
   skillMarkdown: string;
 };
 
+/** Members see names. Email and bio are only sent to admins. */
+export type DashboardPerson = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  bio?: string | null;
+};
+
 export type DashboardPayload = {
   isAdmin: boolean;
   profile: DashboardProfile;
   organizations: DashboardOrganization[];
   tasks: Task[];
-  people: DashboardProfile[];
+  people: DashboardPerson[];
   workspaceSession: WorkspaceSession;
   workspaceMessages: WorkspaceChatMessage[];
 };

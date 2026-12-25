@@ -52,6 +52,7 @@ jobs:
           done
           npm run db:migrate
           npm run db:seed
+      - run: npm run test:access
       - run: npm run matchmaking:bench
       - name: The site answers
         run: |

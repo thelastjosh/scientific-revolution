@@ -10,6 +10,7 @@ import {
 import type { User } from "@shared/schema";
 import { getDb } from "./db";
 import { isAdminUser } from "./admin-access";
+import { visibleTaskHistory } from "./task-organization";
 
 export type DashboardProfile = {
   id: string;
@@ -20,6 +21,15 @@ export type DashboardProfile = {
   profileMarkdown: string;
   relationshipMarkdown: string;
   skillMarkdown: string;
+};
+
+/** Someone in the People list. Members see names; contact details and bios are for admins. */
+export type DashboardPerson = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  bio?: string | null;
 };
 
 export type OrganizationDto = {
@@ -42,7 +52,7 @@ function rowToTask(row: typeof networkTasks.$inferSelect): Task {
     extractedBy: row.extractedBy ?? null,
     deliveryChannels: row.deliveryChannels ?? [],
     externalRefs: row.externalRefs ?? [],
-    history: row.history ?? [],
+    history: visibleTaskHistory(row.history),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -75,6 +85,11 @@ function userToProfile(u: User): DashboardProfile {
     relationshipMarkdown,
     skillMarkdown,
   };
+}
+
+function userToPerson(u: User, viewerIsAdmin: boolean): DashboardPerson {
+  const person = { id: u.id, firstName: u.firstName, lastName: u.lastName };
+  return viewerIsAdmin ? { ...person, email: u.email, bio: u.bio ?? null } : person;
 }
 
 function sessionRowToSession(
@@ -188,8 +203,9 @@ export async function getDashboardBundle(user: User) {
     .where(eq(chatMessages.sessionId, workspace.id))
     .orderBy(asc(chatMessages.createdAt));
 
+  const isAdmin = isAdminUser(user);
   return {
-    isAdmin: isAdminUser(user),
+    isAdmin,
     profile: userToProfile(user),
     organizations: orgRows.map(
       (o): OrganizationDto => ({
@@ -198,7 +214,7 @@ export async function getDashboardBundle(user: User) {
         description: o.description ?? null,
       }),
     ),
-    people: peopleRows.map(userToProfile),
+    people: peopleRows.map((p) => userToPerson(p, isAdmin)),
     tasks: taskRows.map(rowToTask),
     workspaceSession: sessionRowToSession(workspace),
     workspaceMessages: workspaceMessageRows.map(messageRowToMessage),

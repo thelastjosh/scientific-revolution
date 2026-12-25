@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Your details stay with you
+
+**Where it came from.** Josh Tan asked for a fresh look at Sourceful as more people join. It showed that we were sharing more about members than anyone needs to see.
+
+**What we weighed.** Sourceful's first responsibility is to the person. We kept the People list, because seeing who else is here is part of the point, and cut it back to names. We thought about keeping bios too, but people write those for us and not for everyone.
+
+**What changed.**
+
+- Members see each other's names in the People list. Email addresses and bios are for admins.
+- Accounts with extra access are set up with the person, and can't be claimed at sign-up.
+- An organization's messages and agent settings are for its coordinators.
+- The practice accounts that come with the code work on a developer's own computer only.
+- A task's history says what happened, without showing anyone's address.
+- Our request logs keep less about people.
+- New tests check who can see what on every change.
+
 ## December 24, 2026 · Automatic checks, and a working branch
 
 **Where it came from.** Josh Tan is setting up a small team of AI builders to keep Sourceful moving between working sessions, and asked for it to run with much less of his time. Until now nothing checked a change by itself, so every one of them would have needed him.

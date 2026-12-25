@@ -27,7 +27,7 @@ Enable organizations and individuals to draft, submit, and maintain high-quality
 ### 4.2 Dashboard Workspace Chat
 Home-like core chat interface with optional panes:
 - **Profile pane:** edit own profile.
-- **People pane:** view/search other profiles.
+- **People pane:** view/search the names of other members. Admins also see email and bio.
 - **Document/Task pane:** paste raw source docs, extract task drafts, create/edit tasks.
 
 ### 4.3 Admin Control Center
