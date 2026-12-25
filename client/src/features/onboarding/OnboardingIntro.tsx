@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CV_ACCEPT } from "@shared/cv-file";
 import { onboardingGreetingLine } from "@shared/onboarding-opening";
 import { toast } from "@/hooks/use-toast";
 
@@ -123,13 +124,13 @@ export function OnboardingIntro({
             className="text-muted-foreground font-normal"
             style={{ fontSize: "0.8125rem", lineHeight: 1.45 }}
           >
-            Upload a CV
+            Upload a CV (PDF, Word .docx, .txt or .md, up to 3 MB)
           </p>
           <label className="inline-flex cursor-pointer items-center gap-2 border border-border bg-background px-3 py-1.5 text-xs font-medium uppercase tracking-wider transition-colors hover:bg-secondary/50 active:bg-secondary">
             <input
               type="file"
               className="sr-only"
-              accept=".pdf,.doc,.docx,.txt,.md"
+              accept={CV_ACCEPT}
               onChange={onCvChange}
             />
             {cvUploadState === "uploading" ? "Uploading…" : "Choose file"}
@@ -145,7 +146,7 @@ export function OnboardingIntro({
             </p>
           ) : null}
           {cvUploadState === "error" && cvUploadError ? (
-            <p className="text-[10px] uppercase tracking-widest text-destructive">
+            <p role="alert" className="max-w-md break-words text-xs leading-relaxed text-destructive">
               {cvUploadError}
             </p>
           ) : null}

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAX_EXTRACTED_TASKS, draftFromDocument, extractTasks } from "./task-extraction";
 
-type Expected = { title: string; who?: string | null; due?: string | null; lines?: number[] };
+type Expected = { title: string; who?: string | null; due?: string | null; lines?: number[]; sure?: string };
 type Sample = { name: string; text: string; tasks: Expected[]; missed?: number; wrong?: number };
 
 const SAMPLES: Sample[] = [
@@ -374,6 +374,480 @@ The library will be closed over the holidays. The next meeting is on 14 January 
 Registration will open in spring. It was a lovely evening, thanks to Aoife for the soup.`,
     tasks: [],
   },
+  // These came from a careful second reading, which asked what else people paste.
+  {
+    name: "labels with a name behind them",
+    text: `Action - Sam: file the accounts by Friday
+TODO - Priya: posters
+Action – Bo Lee: chase the printer
+To do (Marta): seating plan
+Action needed: sign the lease
+Action point 3: Ola to write to the donors
+Action required: none`,
+    tasks: [
+      { title: "File the accounts by Friday", who: "Sam", due: "Friday", lines: [1], sure: "high" },
+      { title: "Posters", who: "Priya", lines: [2], sure: "high" },
+      { title: "Chase the printer", who: "Bo Lee", lines: [3] },
+      { title: "Seating plan", who: "Marta", lines: [4] },
+      { title: "Sign the lease", who: null, lines: [5] },
+      { title: "Write to the donors", who: "Ola", lines: [6] },
+    ],
+  },
+  {
+    name: "a list that doesn't sound like tasks",
+    text: `Action items
+- Website is down, ask the host why
+- Follow-up for the grant
+- Agenda
+- FAQ
+- Links to the tile samples
+- Completed forms to HR
+- Dropped kerb application
+- Booked the hall
+- Done: skip hire
+- Cancelled
+- Send the slides - done
+- Next meeting on 12 January
+- Goals for the open day
+  - ask the volunteers
+- Done:
+  - Order mugs`,
+    tasks: [
+      { title: "Website is down, ask the host why", lines: [2], sure: "low" },
+      { title: "Follow-up for the grant", lines: [3], sure: "medium" },
+      { title: "Agenda", lines: [4] },
+      { title: "FAQ", lines: [5] },
+      { title: "Links to the tile samples", lines: [6] },
+      { title: "Completed forms to HR", lines: [7] },
+      { title: "Dropped kerb application", lines: [8] },
+      { title: "Booked the hall", lines: [9], sure: "low" },
+      { title: "Ask the volunteers", lines: [15] },
+    ],
+  },
+  {
+    name: "headings with a date or a topic",
+    text: `Action items: 12 Dec
+- Posters
+
+Next steps - January
+- Seating plan
+
+Next steps, week of 14 December
+- Raffle prizes
+
+## Action items: website
+- Hosting
+
+✅ Action items
+- New logo
+
+ACTION ITEMS - KITCHEN
+- Tiles
+
+**Tasks: spring fair**
+- Stalls
+
+Follow-ups: newsletter
+- Mailing list
+
+## After the launch - next steps
+- Blog post
+
+## To do next
+- Header image
+
+## Completed tasks
+- Old banner
+
+Todo: Friday
+- Milk
+
+TODO: mugs
+- [ ] Teapot`,
+    tasks: [
+      { title: "Posters", due: null, lines: [2], sure: "medium" },
+      { title: "Seating plan", lines: [5] },
+      { title: "Raffle prizes", lines: [8] },
+      { title: "Hosting", lines: [11] },
+      { title: "New logo", lines: [14] },
+      { title: "Tiles", lines: [17] },
+      { title: "Stalls", lines: [20] },
+      { title: "Mailing list", lines: [23] },
+      { title: "Blog post", lines: [26] },
+      { title: "Header image", lines: [29] },
+      { title: "Milk", lines: [35] },
+      { title: "Mugs", lines: [37] },
+      { title: "Teapot", lines: [38] },
+    ],
+  },
+  {
+    name: "one thing on each line",
+    text: `Sam will send the signed copy to the landlord before the holidays
+Bo will ask the bank about the deposit and let us all know
+The new terms are fine and everyone was happy to go ahead with
+Dana, who will look after the garden from the spring onwards
+
+Next steps:
+Send the signed copy to the landlord before the holidays start
+Ask the bank about the deposit and let everyone in the group know
+Book the hall
+chairs from the school
+
+things to do:
+email the printer about posters
+book the van
+raffle prizes`,
+    tasks: [
+      { title: "Send the signed copy to the landlord before the holidays", who: "Sam", lines: [1] },
+      { title: "Ask the bank about the deposit and let us all know", who: "Bo", lines: [2] },
+      { title: "Send the signed copy to the landlord before the holidays start", who: null, lines: [7] },
+      { title: "Ask the bank about the deposit and let everyone in the group know", lines: [8] },
+      { title: "Book the hall", lines: [9] },
+      { title: "Chairs from the school", lines: [10], sure: "low" },
+      { title: "Email the printer about posters", lines: [13] },
+      { title: "Book the van", lines: [14] },
+      { title: "Raffle prizes", lines: [15], sure: "low" },
+    ],
+  },
+  {
+    name: "polite email",
+    text: `Hi Sunita,
+
+Please could you send me the slides by Friday? Please can you also book the hall.
+Hi both, please could someone check the heating?
+
+* We'll set up the shared folder and invite your team.
+* Please can your finance team confirm the order number?
+
+I'd be grateful if you could introduce me to your events lead.
+Can Sunita ring the caterer?
+
+Kind regards
+Callum`,
+    tasks: [
+      { title: "Send me the slides by Friday", due: "Friday", lines: [3] },
+      { title: "Book the hall", due: null, lines: [3] },
+      { title: "Check the heating", lines: [4] },
+      { title: "Set up the shared folder and invite your team", lines: [6] },
+      { title: "Confirm the order number", lines: [7] },
+      { title: "Introduce me to your events lead", lines: [9] },
+      { title: "Ring the caterer", who: "Sunita", lines: [10] },
+    ],
+  },
+  {
+    name: "phone chat",
+    text: `[12/12/2026, 09:14:22] Maya Lopes: Morning all
+[12/12/2026, 09:14:40] Bo Tan: I'll book the hall today
+[12/12/2026, 09:15:01] Maya Lopes: TODO: order the chairs
+and the tables
+[12/12/2026, 09:16:01] Bo Tan: Thanks
+12/12/2026, 18:05 - +44 7700 900123: I'll bring the gazebo
+12/12/2026, 18:09 - Maya Lopes: Bo can you make a poster by Friday?
+12/12/2026, 18:13 - Bo Tan: Here's a first draft
+We still need someone to do the food
+[09:12] kim: todo: fix the login page
+[09:13] ravi_s: i'll send the invoices by friday
+also can someone look at the signup form?
+[09:14] kim: ravi_s can you ring the bank?
+[2026-12-14 16:05:00] kim: Actions:
+- kim: snacks
+- cups
+[2026-12-14 16:07:00] ravi_s: ok bye`,
+    tasks: [
+      { title: "Book the hall today", who: "Bo Tan", due: "today", lines: [2] },
+      { title: "Order the chairs and the tables", who: null, lines: [3, 4], sure: "high" },
+      { title: "Bring the gazebo", who: null, lines: [6] },
+      { title: "Make a poster by Friday", who: "Bo", due: "Friday", lines: [7] },
+      { title: "Do the food", who: null, lines: [9] },
+      { title: "Fix the login page", who: null, lines: [10], sure: "high" },
+      { title: "Send the invoices by friday", who: "ravi_s", due: "friday", lines: [11] },
+      { title: "Look at the signup form", who: null, lines: [12] },
+      { title: "Ring the bank", who: "ravi_s", lines: [13] },
+      { title: "Snacks", who: "kim", lines: [15] },
+      { title: "Cups", who: null, lines: [16] },
+    ],
+  },
+  {
+    name: "work chat and call exports",
+    text: `maya.k  9:02 AM
+morning! did anyone hear back from the venue?
+
+Theo Lindqvist  9:05 AM
+not yet, I'll ring them this afternoon
+
+maya.k  9:07 AM
+great
+@theo please send me the error log when you have it
+
+Omar Said
+  9:12 AM
+I need to add the charts by tomorrow.
+
+14:03:55 From pavel to Everyone:
+	I will share the dataset after the call
+14:05:10	 From  Ingrid Holt : Pavel could you also add the licence to the repo?
+
+00:00:01.000 --> 00:00:04.500
+Dana Cole: So I'll write up the interviews tonight.
+<finn> I'll bump the version
+
+09:30 Briefing in the main hall
+10:00 Sam to open the gates
+12:30 Lunch`,
+    tasks: [
+      { title: "Ring them this afternoon", who: "Theo Lindqvist", due: "this afternoon", lines: [5] },
+      { title: "Send me the error log when you have it", who: "theo", lines: [9] },
+      { title: "Add the charts by tomorrow", who: "Omar Said", due: "tomorrow", lines: [13] },
+      { title: "Share the dataset after the call", who: "pavel", lines: [16] },
+      { title: "Add the licence to the repo", who: "Pavel", lines: [17] },
+      { title: "Write up the interviews tonight", who: "Dana Cole", due: "tonight", lines: [20] },
+      { title: "Bump the version", who: "finn", lines: [21] },
+      { title: "Open the gates", who: "Sam", lines: [24] },
+    ],
+  },
+  {
+    name: "dates that aren't deadlines",
+    text: `Next steps
+- Fix the bug reported on Monday
+- Draft next year's budget
+- Write next month's newsletter
+- Write the end of year report
+- Prepare slides for the meeting on 12 November
+- Prepare the rota for next week
+- Add the photos taken on Sunday
+- Thank the speakers after the workshop on Friday
+- Reply to the letter from Monday
+- Send a reminder on Wednesday
+- Ring the landlord next week
+- Set up a call next Tuesday
+- Get the forms signed on Thursday
+- Read the minutes before the meeting on 3 December
+- Fix the leak found on Monday by Friday
+
+Tomorrow Ana will water the plants. The pump broke on Monday, Ana to replace it.`,
+    tasks: [
+      { title: "Fix the bug reported on Monday", due: null },
+      { title: "Draft next year's budget", due: null },
+      { title: "Write next month's newsletter", due: null },
+      { title: "Write the end of year report", due: null },
+      { title: "Prepare slides for the meeting on 12 November", due: null },
+      { title: "Prepare the rota for next week", due: null },
+      { title: "Add the photos taken on Sunday", due: null },
+      { title: "Thank the speakers after the workshop on Friday", due: null },
+      { title: "Reply to the letter from Monday", due: null },
+      { title: "Send a reminder on Wednesday", due: "Wednesday" },
+      { title: "Ring the landlord next week", due: "next week" },
+      { title: "Set up a call next Tuesday", due: "next Tuesday" },
+      { title: "Get the forms signed on Thursday", due: "Thursday" },
+      { title: "Read the minutes before the meeting on 3 December", due: "3 December" },
+      { title: "Fix the leak found on Monday by Friday", due: "Friday" },
+      { title: "Water the plants", who: "Ana", due: "Tomorrow" },
+      { title: "Replace it", who: "Ana", due: null },
+    ],
+  },
+  {
+    name: "checklist with owners",
+    text: `Attendees: April, May Chen, Grant, Bo Lee, Marta, Pim, Ana
+
+- [x] Plan the fair
+  - [ ] Book the hall
+  - rough budget
+  - [x] Pick a date
+
+Actions
+- Marta/Pim: posters
+- **Ana**: posters for the school
+- [Bo] send slides
+- [ ] Bo Lee - leaflets
+- @pim sign off the copy
+- April to liaise with the council
+- May to book the van by June
+- Grant: chase the invoice`,
+    tasks: [
+      { title: "Book the hall", lines: [4], sure: "high" },
+      { title: "Posters", who: "Marta and Pim", lines: [9] },
+      { title: "Posters for the school", who: "Ana", lines: [10] },
+      { title: "Send slides", who: "Bo", lines: [11] },
+      { title: "Leaflets", who: "Bo Lee", lines: [12] },
+      { title: "Sign off the copy", who: "pim", lines: [13] },
+      { title: "Liaise with the council", who: "April", lines: [14] },
+      { title: "Book the van by June", who: "May", due: "June", lines: [15] },
+      { title: "Chase the invoice", who: "Grant", lines: [16] },
+    ],
+  },
+  {
+    name: "committee minutes",
+    text: `Finance and Premises Committee
+Date: Tuesday 8 December 2026
+Present: Harriet Boyle (chair), Emeka Nwosu, Lucía Prieto, Tom
+
+1. Minutes of the last meeting
+Approved. Tom reported the boiler was serviced on Monday.
+
+2. Budget
+Emeka presented the end of year report. The deficit is smaller than expected.
+Action: Emeka to circulate the revised forecast by 18 December
+Harriet asked for a breakdown of energy costs. Lucía agreed to get this from the supplier.
+
+3. Lettings
+It was agreed that Tom would update the price list before the new year. April was a busy month and May will be busier.
+Can Emeka check whether we need a licence for the choir?
+
+Outcomes
+* Decision: go with the cheaper boiler
+* Risk: the supplier may be late
+
+Parking lot
+- Buy a van
+
+Lucía to write to the choir next week.
+Next meeting: 12 January 2027, 7pm`,
+    tasks: [
+      { title: "Circulate the revised forecast by 18 December", who: "Emeka", due: "18 December", lines: [10] },
+      { title: "Get this from the supplier", who: "Lucía", lines: [11] },
+      { title: "Update the price list before the new year", who: "Tom", lines: [14] },
+      { title: "Check whether we need a licence for the choir", who: "Emeka", lines: [15] },
+      { title: "Write to the choir next week", who: "Lucía", due: "next week", lines: [24] },
+    ],
+  },
+  {
+    name: "pasted from Outlook and Word",
+    text: `Quick notes from this morning about the residential.
+
+·         Fatima to ring the activity centre by Friday
+·         Coach is booked, 7:45 from the lower gate
+\uF0B7\tBo to book the room
+o\tCy to order the badges
+•Chase the caterer
+
+Owen, could you also let the kitchen know we need 48 lunches?`,
+    tasks: [
+      { title: "Ring the activity centre by Friday", who: "Fatima", due: "Friday", lines: [3] },
+      { title: "Book the room", who: "Bo", lines: [5] },
+      { title: "Order the badges", who: "Cy", lines: [6] },
+      { title: "Chase the caterer", who: null, lines: [7] },
+      { title: "Let the kitchen know we need 48 lunches", who: "Owen", lines: [9] },
+    ],
+  },
+  {
+    name: "ticked off in every way",
+    text: `✅ Action items
+- ☑️ Email Bo
+- ✓ Call Ana
+- ✔️ Post the keys
+- Order food ✅
+- ☐ Pay Cy
+- ⬜ Print the map
+
+To do
+
+Passport photos
+Ring Mum about Sunday
+☑️ Pay the council
+Birthday card for Theo ✅
+New bike lock`,
+    tasks: [
+      { title: "Pay Cy", lines: [6], sure: "high" },
+      { title: "Print the map", lines: [7], sure: "high" },
+      { title: "Passport photos", lines: [11], sure: "low" },
+      { title: "Ring Mum about Sunday", lines: [12] },
+      { title: "New bike lock", lines: [15], sure: "low" },
+    ],
+  },
+  {
+    name: "a blank line below the heading, or between the items",
+    text: `Next steps
+
+Projector for room 2
+Bo to book the van
+
+Other news
+The hall looks great
+
+## Next steps
+
+Skip for the old shed
+
+Bola to price up water butts
+
+Emails to the waiting list
+
+Ask the council about the hedge
+
+It was good to see everyone and we hope the rain stays away
+
+Members present
+Ana`,
+    tasks: [
+      { title: "Projector for room 2", who: null, lines: [3], sure: "low" },
+      { title: "Book the van", who: "Bo", lines: [4] },
+      { title: "Skip for the old shed", who: null, lines: [11], sure: "low" },
+      { title: "Price up water butts", who: "Bola", lines: [13] },
+      { title: "Emails to the waiting list", who: null, lines: [15], sure: "low" },
+      { title: "Ask the council about the hedge", who: null, lines: [17] },
+    ],
+  },
+  {
+    name: "long lines without bullets",
+    text: `Next steps
+Ana to send the revised budget to the whole committee
+Projector for room 2
+Spare keys for the two new caretakers and the hall team
+Rework the pricing page so the free tier is the first thing people see, and drop the comparison table
+Excavate the old scripts from the shared drive and see which of them still run on the new version of the site
+Chat with legal about the new terms`,
+    tasks: [
+      { title: "Send the revised budget to the whole committee", who: "Ana", lines: [2] },
+      { title: "Projector for room 2", lines: [3], sure: "low" },
+      { title: "Spare keys for the two new caretakers and the hall team", lines: [4], sure: "low" },
+      { title: "Rework the pricing page so the free tier is the first thing people see, and drop the comparison table", lines: [5] },
+      { title: "Excavate the old scripts from the shared drive and see which of them still run on the new version of the site", lines: [6], sure: "low" },
+      { title: "Chat with legal about the new terms", lines: [7] },
+    ],
+  },
+  {
+    name: "wrapped lines without bullets",
+    text: `Thanks for coming on Tuesday. It was good to see so many of you there and
+to hear how the garden has been going since the summer. We covered a lot
+of ground.
+
+Next steps
+
+We will send the first draft of the lease to the landlord and copy in Mr
+Okonkwo and the two trustees who looked at it last time.
+Bola to ask the nursery whether they can spare any raised beds for the
+Tuesday group, and to say when we could collect them.
+Water butts`,
+    tasks: [
+      { title: "Send the first draft of the lease to the landlord and copy in Mr Okonkwo and the two trustees who looked at it last time", lines: [7, 8] },
+      { title: "Ask the nursery whether they can spare any raised beds for the Tuesday group, and to say when we could collect them", who: "Bola", lines: [9, 10] },
+      { title: "Water butts", lines: [11] },
+    ],
+  },
+  {
+    name: "other ways to ask, in a chat",
+    text: `rob — Today at 9:14 AM
+morning all, the demo is Thursday at 3. Would someone be able to test the projector?
+dex — Today at 9:16 AM
+would you mind sending me the new address?
+any chance you could post the timetable too?
+rob — Today at 9:21 AM
+i'll turn off the old bot
+can we get a rule about spoilers? can we get started?
+
+Grateful if you could water the plants.
+todo - renew passport
+long day today`,
+    tasks: [
+      { title: "Test the projector", who: null, lines: [2] },
+      { title: "Send me the new address", who: null, lines: [4] },
+      { title: "Post the timetable too", who: null, lines: [5] },
+      { title: "Turn off the old bot", who: "rob", lines: [7] },
+      { title: "Get a rule about spoilers", who: null, lines: [8], sure: "low" },
+      { title: "Water the plants", who: null, lines: [10] },
+      { title: "Renew passport", who: null, lines: [11] },
+    ],
+  },
 ];
 
 for (const sample of SAMPLES) {
@@ -388,6 +862,7 @@ for (const sample of SAMPLES) {
       const [task] = left.splice(at, 1);
       if (expected.who !== undefined) assert.equal(task!.assignee, expected.who, `who: ${task!.title}`);
       if (expected.due !== undefined) assert.equal(task!.due, expected.due, `by when: ${task!.title}`);
+      if (expected.sure) assert.equal(task!.confidence, expected.sure, `how sure: ${task!.title}`);
       if (expected.lines) assert.deepEqual(task!.sourceLines, expected.lines, `lines: ${task!.title}`);
       // The lines we point at really hold the task.
       const source = task!.sourceLines.map((n) => lines[n - 1]).join(" ").toLowerCase();
@@ -459,6 +934,13 @@ test("leaves out what isn't a task", () => {
     "Please find attached the slides.",
     "Please don't hesitate to contact us.",
     "How to join\n1. Fill in the form\n2. Send it to us",
+    "Why members love us\n✔️ Free coffee\n✔️ Open late",
+    "Can we get started? Can we help? Can we hear each other?",
+    "Let me know if I go quiet. Let the good times roll!",
+    "Ana: I'll let you know.\nBo: Thanks!\nAna: Bye.",
+    "Order the food ✅",
+    "- Order the food for\n  the party ✅",
+    "Next steps\n\nWe were all a bit tired by the end so nothing much was decided but it was a good conversation",
     "   \n\t\n",
     "",
   ]) assert.deepEqual(extractTasks(text).tasks, [], text);
@@ -513,8 +995,13 @@ test("50,000 awkward characters stay quick, whatever they are", (t) => {
     "; ", ". ", "TODO: ", "TODO ", "TODO: a\n", "action (a) ", "by the ", "by 1 ", "on Mon ", "1/1/", "Jan 1 ",
     "end of the ", "1:11 ", "please ", "I'll do ", "I will send ", "Aa will ", "Aa to send x and ", "the team ",
     "need to ", "'", "’ll", "On a wrote:", "On ", "From: ", "Best,\n", "Attendees: Aa,", "owner: ", "\u200b", "\u00a0", "😀",
+    "[09:12] ", "[09:12] a: b\n", "12/12/2026, 09:14 - ", "aa  9:12\n", "<a> ", "From a to b ", "today at ", "Aa/", "[Aa] ",
+    "the meeting on Monday ", "aed by a on Monday ", "be a aed on Monday ", "after a on Monday ", "next week's ", "Action items: a\n- b\n",
+    "would you mind ", "would you mind aing ", "any chance you could ", "can we get a ", "let a ", "at 3. ", "· a\n", "a ✅\n", "✓ a\n", "\ufe0f",
+    "A\n\n", `${"Aa ".repeat(20)}\n`, `${"a ".repeat(30)}\n`, "todo - a\nb\n",
+    "next steps - ", "- Agenda\n  - a\n", "✅ Tasks\n", "please could a ", "agreed Aa would ",
   ];
-  const starts = ["", "- ", "Next steps:\n", "TODO: ", "Attendees: "];
+  const starts = ["", "- ", "Next steps:\n", "Next steps\n\n", "TODO: ", "Attendees: "];
   let slowest = { ms: 0, name: "" };
   const time = (name: string, text: string) => {
     const began = performance.now();

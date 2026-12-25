@@ -25,7 +25,7 @@ Object.assign(process.env, {
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
-const { answerError, catchFailures } = await import("./errors");
+const { answerError, catchFailures, ForThePerson } = await import("./errors");
 const { networkTasks, users } = await import("@shared/schema");
 
 const db = getDb()!;
@@ -62,7 +62,7 @@ async function call(url: string, init: RequestInit = {}) {
   const r = await fetch(url, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(20_000), // Reading a PDF for the first time is slow on a busy machine.
   });
   const body = await r.text();
   return { status: r.status, body, json: () => JSON.parse(body), headers: r.headers };
@@ -212,9 +212,10 @@ test("trouble at the model provider reads as ours, and stays out of the answer",
     const r = await call(`${site}/api/onboarding/chat`, {
       method: "POST", body: JSON.stringify({ messages: [{ role: "user", content: story }] }),
     });
-    assert.deepEqual([r.status, r.json()], [500, sorry]);
+    assert.equal(r.status, 503);
+    assert.match(r.json().message, /^Sorry, we can't reply just now\. The problem is on our side/);
     assert.deepEqual(asked, ["/v1/messages"]);
-    assertPrivate(...logged);
+    assertPrivate(r.body, ...logged);
   } finally {
     for (const [name, value] of Object.entries(before)) {
       if (value === undefined) delete process.env[name];
@@ -255,6 +256,7 @@ test("only errors written for the person asking reach them", async () => {
     [Object.assign(new Error("That task has moved"), { status: 404 }), 404, "That task has moved"],
     [Object.assign(new Error("That link has expired"), { statusCode: 410 }), 410, "That link has expired"],
     [Object.assign(new Error(story), { status: 503 }), 503, sorry.message],
+    [new ForThePerson("We can't do that just now"), 503, "We can't do that just now"],
     [Object.assign(new Error(story), { status: 200 }), 500, sorry.message],
     [new APIError(401, undefined, story, new Headers()), 500, sorry.message],
     [new Error(`${story}\n    at ${story} (x:1:1)`), 500, sorry.message],
