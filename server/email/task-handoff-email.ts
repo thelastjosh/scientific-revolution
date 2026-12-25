@@ -3,6 +3,7 @@ import { emailEvents, networkTasks, users } from "@shared/schema";
 import { getOutboundFromEmail } from "./from-address";
 import { getEmailProvider } from "./email-provider";
 import { sendAppEmail } from "./send-app-email";
+import { escapeHtml, escapeLines } from "./html";
 import { getCommTemplatesForOrg } from "../network-templates-service";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getDb } from "../db";
@@ -166,7 +167,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
   const html = `
     <p>${escapeHtml(templates.firstContactEmail.openingLine)}</p>
     <p><b>${escapeHtml(task.title)}</b></p>
-    <p>${escapeHtml(task.description).replace(/\n/g, "<br/>")}</p>
+    <p>${escapeLines(task.description)}</p>
     <p>${escapeHtml(templates.firstContactEmail.replyExpectation)}</p>
     <p style="font-size:12px;color:#666">Task ID: ${escapeHtml(task.id)}</p>
   `;
@@ -255,12 +256,4 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
     });
     return { ok: false, reason: msg };
   }
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
