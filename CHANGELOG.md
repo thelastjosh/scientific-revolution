@@ -2,6 +2,19 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · More ways to check who we suggest
+
+**Where it came from.** When you share a task on Sourceful, we suggest someone who might like to take it on. Josh Tan asked for the project to keep improving through the holidays, and this was a thin spot: only three examples checked whether those suggestions made sense.
+
+**What we weighed.** The quick way is to write down whatever Sourceful says today and call it right. That would hide its mistakes. So we wrote down what a thoughtful person would answer first, and then ran the examples.
+
+**What changed.**
+
+- There are now 16 examples, with invented people and organizations. They include a task whose owner is the best person for it, a first choice who already said no, two people who fit equally well, and a task written in Spanish.
+- Sourceful gets 11 of them right. The other five are listed as known misses. It overlooks someone when a task describes their work in everyday words, when the notes are long, when another skill is mentioned in passing, or when a skill's name is as short as "R". It can also suggest someone only because they belong to the same organization.
+- We haven't changed how suggestions are made. These examples will show whether a later change helps.
+- A short guide in `benchmark/matchmaking/README.md` explains how to add an example.
+
 ## December 25, 2026 · Your details stay with you
 
 **Where it came from.** Josh Tan asked for a fresh look at Sourceful as more people join. It showed that we were sharing more about members than anyone needs to see.

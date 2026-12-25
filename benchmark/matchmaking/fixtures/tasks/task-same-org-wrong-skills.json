@@ -1,0 +1,11 @@
+{
+  "id": "task-same-org-wrong-skills",
+  "title": "Repair the boardwalk",
+  "description": "Carpentry to replace rotten planks and handrails.",
+  "organizationId": "fenland-trust",
+  "ownerUserId": "owner-1",
+  "declinedUserIds": [
+    "user-ecologist",
+    "user-ecologist-2"
+  ]
+}

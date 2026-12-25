@@ -1,0 +1,7 @@
+{
+  "id": "task-expert-outside-org",
+  "title": "Put our monitoring in order",
+  "description": "Kubernetes monitoring and CI/CD reliability for a small charity's servers.",
+  "organizationId": "riverbend-library",
+  "ownerUserId": "owner-1"
+}

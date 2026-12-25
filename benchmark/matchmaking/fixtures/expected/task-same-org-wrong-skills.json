@@ -1,0 +1,7 @@
+{
+  "decision": "wait",
+  "why": "Two people at the organization already said no, and Pip's profile is blank. Nothing says Pip can do carpentry.",
+  "knownMisses": [
+    "rules-v0.1"
+  ]
+}
