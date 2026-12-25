@@ -2,6 +2,18 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Everyday words don't make a match
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. A review of the change just below found a gap: sharing one everyday word with a task, plus being at the same organization, was still enough for us to offer it to you. Someone who wrote "I work with spreadsheets" could be asked to do carpentry, because the task said "someone who can work with us".
+
+**What we weighed.** We could have asked for at least two words in common. But one word is sometimes all it takes, when that word is "spreadsheets". So we look at which word it is instead. Words that can also name a skill still count, such as "writing", "support" or "running", even though people use them in passing too.
+
+**What changed.**
+
+- Everyday words such as "work", "help", "someone" and "really" no longer count when we compare a task with your profile. This covers English only for now.
+- One shared word that names a skill still counts.
+- Two new examples check both sides of this. An older one now comes out right as well, though only just: a task that mentions a finished dashboard in passing, and needs someone for community events. Sourceful gets 17 of 20 right, and the other three are still listed as known misses.
+
 ## December 25, 2026 · We suggest people for what they can do
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The new examples of who we suggest for a task, added earlier the same day, showed a mistake: we could offer someone a task only because they belonged to the same organization, even if their profile was blank.

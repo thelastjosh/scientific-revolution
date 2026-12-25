@@ -113,5 +113,16 @@
     "organizationIds": [
       "brindlefax-relief"
     ]
+  },
+  {
+    "userId": "user-spreadsheets",
+    "email": "spreadsheets@example.com",
+    "firstName": "Linnet",
+    "lastName": "Farrowby",
+    "bio": "I work with spreadsheets, and I'd like to help people who need someone.",
+    "skillMarkdown": null,
+    "organizationIds": [
+      "quorvane-library"
+    ]
   }
 ]
