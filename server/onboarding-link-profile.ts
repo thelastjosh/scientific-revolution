@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { askModel, logModelFailure } from "./model-reply";
 import { getAnthropicModel } from "./onboarding-chat";
 import { readPublicPage } from "./public-page";
 
@@ -84,11 +84,9 @@ async function extractProfileWithAnthropic(
   titleHint: string | null,
   searchBlurb: string,
 ): Promise<{ displayName: string; title: string | null; summary: string }> {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey) {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
     return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);
   }
-  const client = new Anthropic({ apiKey });
   const system = `You help build a short professional profile for onboarding from a fetched web page and optional public search blurb.
 Return ONLY valid JSON, no markdown, with keys: "displayName" (string), "title" (string or null), "summary" (2-5 sentences, third person, factual).
 If the page is mostly a login wall or empty, use the URL, title, and search blurb only; say what is uncertain.`;
@@ -99,17 +97,22 @@ searchBlurb: ${searchBlurb || "(none)"}
 pageText:
 ${pageText.slice(0, MAX_TEXT_FOR_LLM)}`;
 
-  const response = await client.messages.create({
-    model: getAnthropicModel(),
-    max_tokens: 512,
-    system,
-    messages: [{ role: "user", content: user }],
-  });
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock || textBlock.type !== "text") {
+  let raw: string;
+  try {
+    raw = await askModel(
+      {
+        model: getAnthropicModel(),
+        max_tokens: 512,
+        system,
+        messages: [{ role: "user", content: user }],
+      },
+      // Reading the page comes first, so one try is what fits in the time a request may take.
+      { tries: 1, msPerTry: 25_000 },
+    );
+  } catch (e) {
+    logModelFailure("link profile", e);
     return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);
   }
-  const raw = textBlock.text.trim();
   let parsed: { displayName?: string; title?: string | null; summary?: string };
   try {
     const jsonStart = raw.indexOf("{");
@@ -167,8 +170,9 @@ export type LinkProfileBuildResult = {
 
 export async function buildProfileFromPublicUrl(
   inputUrl: string,
+  readPage = readPublicPage,
 ): Promise<LinkProfileBuildResult> {
-  const { body, finalUrl } = await readPublicPage(inputUrl);
+  const { body, finalUrl } = await readPage(inputUrl);
   const u = new URL(inputUrl);
   const isHtml =
     /html|xml/i.test(body.slice(0, 500)) || (/<[a-z]/i.test(body) && body.includes(">"));
