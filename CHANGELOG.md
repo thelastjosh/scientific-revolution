@@ -18,6 +18,18 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - An organization's own agent gets the reply with the person's name, and without their address.
 - We now read the newer messages from AgentMail, one of our mail services, which carry a few extra details.
 
+## December 25, 2026 · The message log says what happened
+
+**Where it came from.** Reviewing "A task's owner gets what the page needs", which gave match offers a short entry in an organization's message log. We asked what the other entries need to say, and gave them the same treatment.
+
+**What we weighed.** Our first version kept the words people write and tidied them up. But no page shows them, and a message is for the person it was sent to. So the log now has one short summary for every entry, in our own words. If a page needs more one day, we can add it on purpose.
+
+**What changed.**
+
+- An organization's message log says what happened ("Match offer", "Handoff", "Message received" or "Message sent"), when, through which channel and for which task.
+- What was written, and how to reach someone, stays with the people it was for.
+- This goes for earlier messages too. Nothing on any page looks different.
+
 ## December 25, 2026 · The offer page says "why you" plainly too
 
 **Where it came from.** Rewording "Why you" in the offer email, two entries below. The page that email links to still showed the matcher's own notes, so the score we'd taken out of the email was waiting one click later.

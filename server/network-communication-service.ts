@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { communicationEvents, networkTasks } from "@shared/schema";
+import { communicationEvents, networkTasks, type CommunicationEvent } from "@shared/schema";
 import { getDb } from "./db";
 
 export async function appendCommunicationEvent(input: {
@@ -51,6 +51,13 @@ export async function appendCommunicationEvent(input: {
   }
 }
 
+/** What happened, in our own words. */
+function summaryOf(e: CommunicationEvent): string {
+  if (e.threadKey.startsWith("match-offer:")) return "Match offer";
+  if (e.traceId.startsWith("handoff-")) return "Handoff";
+  return e.direction === "inbound" ? "Message received" : "Message sent";
+}
+
 export async function listCommunicationEventsForOrg(organizationId: string, limit = 100) {
   const db = getDb();
   if (!db) return [];
@@ -60,10 +67,17 @@ export async function listCommunicationEventsForOrg(organizationId: string, limi
     .where(eq(communicationEvents.organizationId, organizationId))
     .orderBy(desc(communicationEvents.occurredAt))
     .limit(limit);
-  // A match offer is between us and the person who gets it. The log shows that one went out.
-  return events.map((e) =>
-    e.threadKey.startsWith("match-offer:") ? { ...e, actorExternalHandle: null, payload: {} } : e,
-  );
+  // The log says what happened, when, how and for which task. What was written, and to whom, stays with
+  // the people it was for. The saved keys can name them too, so the row's own id stands in for those.
+  return events.map((e) => ({
+    ...e,
+    traceId: e.id,
+    dedupeKey: e.id,
+    threadKey: e.taskId ? `task:${e.taskId}` : e.id,
+    actorExternalHandle: null,
+    body: summaryOf(e),
+    payload: {},
+  }));
 }
 
 export async function syncTaskExternalRefs(input: {
