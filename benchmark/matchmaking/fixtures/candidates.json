@@ -124,5 +124,16 @@
     "organizationIds": [
       "quorvane-library"
     ]
+  },
+  {
+    "userId": "user-local-history",
+    "email": "local-history@example.com",
+    "firstName": "Edda",
+    "lastName": "Thistlewick",
+    "bio": "I know our local history well, and I'm free for a few hours most evenings. Friendly, and glad to join in at any place nearby.",
+    "skillMarkdown": null,
+    "organizationIds": [
+      "quorvane-library"
+    ]
   }
 ]

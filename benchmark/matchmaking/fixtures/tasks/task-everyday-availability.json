@@ -1,0 +1,7 @@
+{
+  "id": "task-everyday-availability",
+  "title": "Fix the library boiler",
+  "description": "It needs a local plumber with a gas certificate who is free for a couple of hours.",
+  "organizationId": "quorvane-library",
+  "ownerUserId": "owner-1"
+}

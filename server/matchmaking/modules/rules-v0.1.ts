@@ -1,7 +1,7 @@
 import type { MatchmakingInput, MatchmakingOutput } from "@shared/matchmaking";
 
 export const RULES_V01_ID = "rules-v0.1";
-export const RULES_V01_VERSION = "0.1.2";
+export const RULES_V01_VERSION = "0.1.3";
 
 const MIN_SCORE = 0.12;
 const MIN_MARGIN = 0.03;
@@ -10,8 +10,10 @@ const ORG_BOOST = 0.15;
 /**
  * Words that say nothing about what a task needs or what a person can do.
  * Leave out any word that can name a skill or a kind of work, even if it is often
- * filler: "support", "volunteer", "organizing", "running", "writing". Words of one
- * or two letters never count, so they aren't listed.
+ * filler: "support", "volunteer", "organizing", "running", "writing". Less obvious
+ * ones: "minutes" (taking them), "early" (early years), "patient" (patient care), "end"
+ * (front end). A word that only describes a skill can go in: "local history" still
+ * matches on "history". Words of one or two letters never count, so they aren't listed.
  */
 const FILLER_WORDS = new Set(
   `
@@ -50,6 +52,27 @@ const FILLER_WORDS = new Set(
   good great nice best better new old small big large little long short whole different various
   important excited kind bit part way ways else enough actually once ago today start started
   starting include includes including based
+
+  local locally nearby area areas place places somewhere anywhere everywhere wherever remote remotely
+  live lives lived away down far close
+
+  free freely full spare extra flexible hour hours morning mornings afternoon afternoons evening
+  evenings tonight tomorrow yesterday weekday weekdays weekend weekends daily weekly monthly
+  monday mondays tuesday tuesdays wednesday wednesdays thursday thursdays friday fridays
+  saturday saturdays sunday sundays later late recent recently regular regularly whenever
+
+  well easy easily quick quickly simple simply hard difficult especially particular particularly
+  mostly mainly general generally certain sure possible half couple plenty additional
+  four five six seven eight nine ten dozen
+
+  friendly glad pleased proud grateful curious enthusiastic motivated dedicated committed reliable
+  fun lovely wonderful amazing fantastic brilliant perfect useful favorite favourite passion
+  hello dear yes
+
+  join joined meet offer offers offered bring brings bringing brought add added adding provide
+  provides provided providing share shared learn learned become feel felt say said tell ask asked
+  spend spent goes gone went happen happens wish believe
+  friend friends idea ideas chance opportunity opportunities whatever whoever anyway
   `
     .trim()
     .split(/\s+/),
