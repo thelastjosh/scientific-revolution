@@ -270,7 +270,7 @@ test("no agent route is missing from these tests", () => {
 });
 
 for (const [route, { status, body }] of Object.entries(routes)) {
-  test(`${route} opens only to a fresh signature from an agent that is on`, async () => {
+  test(`${route} needs a fresh signature, and refuses an agent we switched off`, async () => {
     const org = await newOrg();
     const untouched = await stored(org);
     const now = Date.now();
@@ -330,6 +330,8 @@ test("one organization's agent can't act for another", async () => {
     body: { ...routes["POST /internal/network/task-sync"]!.body!(ours), taskId: theirs.taskId },
   });
   assert.equal(r.status, 404);
+  // What it does for its own organization leaves the other one alone too.
+  for (const route of Object.keys(routes)) await send(route, ours);
   assert.deepEqual(await stored(theirs), untouched);
 });
 
@@ -379,6 +381,8 @@ test("a dispatch goes to that organization's own agent, signed", async () => {
   }
   assert.deepEqual(theirAgent.got, []);
 
+  // Sourceful saves how the dispatch went just after the agent has it.
+  await new Promise((r) => setTimeout(r, 300));
   for (const status of ["pending", "disabled"]) {
     await setStatus(ours, status);
     assert.equal((await ping(ours)).ok, false, status);
