@@ -24,6 +24,7 @@ Object.assign(process.env, {
 
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
+const { buildProfileFromPublicUrl } = await import("./onboarding-link-profile");
 const { chatMessages, chatSessions, users } = await import("@shared/schema");
 
 const db = getDb()!;
@@ -32,7 +33,7 @@ const realError = console.error;
 const realLog = console.log;
 const logged: string[] = [];
 
-type Answer = { status: number; body: unknown } | "hang up";
+type Answer = { status: number; body: unknown; wait?: string } | { stall: string } | "hang up";
 let answer: Answer;
 let asked = 0;
 let provider: Server;
@@ -44,7 +45,7 @@ let sessionId: string;
 
 const failure = (status: number, type: string, message: string): Answer => ({
   status,
-  body: { type: "error", error: { type, message }, request_id: `req_${run}` },
+  body: { type: "error", error: { type, message: `${message} ${said}` }, request_id: `req_${run}` },
 });
 const reply = (text: string | null): Answer => ({
   status: 200,
@@ -95,18 +96,17 @@ before(async () => {
     asked++;
     req.resume();
     if (answer === "hang up") return void req.socket.destroy();
-    res.writeHead(answer.status, { "Content-Type": "application/json", "retry-after-ms": "1" });
+    if ("stall" in answer) return void (answer.stall && res.write(answer.stall));
+    res.writeHead(answer.status, {
+      "Content-Type": "application/json", "request-id": `req_${run}`, ...(answer.wait && { "retry-after": answer.wait }),
+    });
     res.end(JSON.stringify(answer.body));
   });
   process.env.ANTHROPIC_BASE_URL = await listen(provider);
-  // The link lookup reads a public page and a search. Answer both here, and let only this machine through.
+  // The link lookup also runs a public search. Let only this machine through.
   globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.hostname === "127.0.0.1") return realFetch(input, init);
-    if (url.href === pageUrl) {
-      const page = new Response("<html><title>Sam Example</title><p>Sam runs a school garden.</p></html>");
-      return Object.defineProperty(page, "url", { value: pageUrl });
-    }
     return new Response("{}", { headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
 
@@ -141,11 +141,11 @@ after(async () => {
 });
 
 const failures: { name: string; answer: Answer; detail: RegExp }[] = [
-  { name: "out of credit", answer: noCredit, detail: /credit balance is too low/ },
-  { name: "a refused key", answer: failure(401, "authentication_error", "invalid x-api-key"), detail: /invalid x-api-key/ },
-  { name: "too busy", answer: failure(429, "rate_limit_error", "Too many tokens"), detail: /Too many tokens/ },
-  { name: "overloaded", answer: failure(529, "overloaded_error", "Overloaded"), detail: /Overloaded/ },
-  { name: "a dropped connection", answer: "hang up", detail: /Connection error/ },
+  { name: "out of credit", answer: noCredit, detail: /400 invalid_request_error out of credit req_/ },
+  { name: "a refused key", answer: failure(401, "authentication_error", "invalid x-api-key"), detail: /401 authentication_error/ },
+  { name: "too busy", answer: failure(429, "rate_limit_error", "Too many tokens"), detail: /429 rate_limit_error/ },
+  { name: "overloaded", answer: failure(529, "overloaded_error", "Overloaded"), detail: /529 overloaded_error/ },
+  { name: "a dropped connection", answer: "hang up", detail: /connection failed/ },
   { name: "an empty answer", answer: reply(null), detail: /no text/i },
   { name: "a blank answer", answer: reply("  "), detail: /no text/i },
 ];
@@ -173,6 +173,32 @@ for (const door of doors) {
   });
 }
 
+test("a provider that asks for a long wait doesn't hold anyone up", async () => {
+  answer = { ...(failure(429, "rate_limit_error", "Slow down") as object), wait: "70" } as Answer;
+  for (const door of doors) {
+    asked = 0;
+    const start = Date.now();
+    assertKind(await door.ask(), door.box, door.name);
+    assert.ok(Date.now() - start < 10_000, door.name);
+    assert.equal(asked, 2, `${door.name}: one more try, then the message`);
+  }
+});
+
+test("an answer that never arrives, or stops halfway, runs out of time", async () => {
+  const { modelReply } = await import("./model-reply");
+  for (const start of ["", '{"id":']) {
+    answer = { stall: start };
+    asked = 0;
+    logged.length = 0;
+    await assert.rejects(
+      modelReply("test", "Sorry", { model: "m", max_tokens: 1, messages: [{ role: "user", content: said }] }, { tries: 2, msPerTry: 100 }),
+      { message: "Sorry", status: 503 },
+    );
+    assert.equal(asked, 2);
+    assert.match(logged.join("\n"), /it took too long/);
+  }
+});
+
 test("a normal answer still comes through", async () => {
   answer = reply(" What would you like to teach? ");
   const chat = await interview();
@@ -185,10 +211,12 @@ test("a normal answer still comes through", async () => {
 
 test("a link still gives a simple profile when the model can't help", async () => {
   answer = noCredit;
-  const r = await post("/api/onboarding/profile-from-link", { url: pageUrl });
-  assert.equal(r.status, 200);
-  assert.equal(r.data.profile.displayName, "Sam Example");
-  assert.match(r.data.profile.summary, /school garden/);
-  assert.doesNotMatch(JSON.stringify(r.data), /credit|anthropic/i);
-  assert.match(logged.join("\n"), /credit balance is too low/);
+  const profile = await buildProfileFromPublicUrl(pageUrl, async () => ({
+    body: "<html><title>Sam Example</title><p>Sam runs a school garden.</p></html>",
+    finalUrl: pageUrl,
+  }));
+  assert.equal(profile.displayName, "Sam Example");
+  assert.match(profile.summary, /school garden/);
+  assert.doesNotMatch(JSON.stringify(profile), /credit|anthropic/i);
+  assert.match(logged.join("\n"), /\[link profile\].*out of credit/);
 });

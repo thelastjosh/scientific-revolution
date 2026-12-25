@@ -1,0 +1,7 @@
+{
+  "id": "task-colleague-partial-match",
+  "title": "Make our signup page easier to use",
+  "description": "People on phones can't read the small grey text, and keyboard users get stuck halfway. We'd like someone to look at accessibility and tidy up the design.",
+  "organizationId": "ombrelwick-commons",
+  "ownerUserId": "owner-1"
+}

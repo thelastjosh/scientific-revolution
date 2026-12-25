@@ -1,11 +1,7 @@
 import cookieParser from "cookie-parser";
-import express, {
-  type Express,
-  type Request,
-  type Response,
-  type NextFunction,
-} from "express";
+import express, { type Express } from "express";
 import { sessionMiddleware } from "./auth-middleware";
+import { answerError, catchFailures } from "./errors";
 import { registerRoutes } from "./routes";
 
 declare module "http" {
@@ -31,6 +27,7 @@ export function log(message: string, source = "express") {
  */
 export async function createApp(): Promise<Express> {
   const app = express();
+  catchFailures(app);
 
   // Vercel rewrites `/api/*` → `/api/index`; restore the browser URL for Express routing.
   app.use((req, _res, next) => {
@@ -84,13 +81,13 @@ export async function createApp(): Promise<Express> {
     res.on("finish", () => {
       const duration = Date.now() - start;
       if (path.startsWith("/api")) {
-        let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
+        // These links are private to the person they were sent to.
+        const shown = path.replace(/^(\/api\/(?:invites|matchmaking\/offer)\/)[^/]+/i, "$1…");
+        let logLine = `${req.method} ${shown} ${res.statusCode} in ${duration}ms`;
         // Most responses can contain personal information, so only the rest are logged in full.
         if (
           capturedJsonResponse &&
-          !/^\/api\/(onboarding|invites|webhooks|auth|profiles?|users|dashboard|workspace|tasks|matchmaking|connectors|graph|org|admin)(?:\/|$)/i.test(path) &&
-          !path.startsWith("/api/fellowship") &&
-          !path.startsWith("/api/agents")
+          !/^\/api\/(onboarding|invites|webhooks|auth|profiles?|users|dashboard|workspace|tasks|matchmaking|connectors|graph|org|admin|fellowship|agents)(?:\/|$)/i.test(path)
         ) {
           logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
         }
@@ -103,25 +100,7 @@ export async function createApp(): Promise<Express> {
 
   await registerRoutes(app);
 
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    const status =
-      err && typeof err === "object" && "status" in err && typeof (err as { status: unknown }).status === "number"
-        ? (err as { status: number }).status
-        : err && typeof err === "object" && "statusCode" in err && typeof (err as { statusCode: unknown }).statusCode === "number"
-          ? (err as { statusCode: number }).statusCode
-          : 500;
-    const message =
-      err && typeof err === "object" && "message" in err && typeof (err as { message: unknown }).message === "string"
-        ? (err as { message: string }).message
-        : "Internal Server Error";
-
-    if (/^\/(api|internal)\/webhooks\//i.test(_req.path)) {
-      res.status(status).json({ message: "Webhook request failed" });
-      return;
-    }
-    console.error("[express]", err);
-    res.status(status).json({ message });
-  });
+  app.use(answerError);
 
   return app;
 }

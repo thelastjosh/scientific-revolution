@@ -14,6 +14,32 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - We stop waiting after about 50 seconds, so you get that message rather than silence.
 - If you add a link to your profile while the service is down, you still get a simple profile made from the page itself.
 
+## December 25, 2026 · A tidier card for creating your account
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions. Reading through the interview, we found that the card for creating an account was talking to us instead of to you. It listed your invite code, and lines like "Research summary: None".
+
+**What we weighed.** We could have hidden everything that came with an invitation. But when someone, or their agent, introduces you with a few notes, you should be able to see what they said. So the notes stay, in plain words, and only the code and the empty lines are gone.
+
+**What changed.**
+
+- The card, the profile preview and the profile panel no longer show your invite code. If your invitation came with a note, you'll see it under "What came with your invitation" or "About your invitation".
+- If your invitation was sent to a particular email address, the card says why you can't change it.
+- Password managers can now recognize the fields, so they can fill in your details and offer to save a new password.
+- If something goes wrong, screen readers now read the message out.
+- When the card appears twice in a conversation, clicking a label now takes you to the field beside it, not to the one in the earlier card.
+
+## December 25, 2026 · We suggest people for what they can do
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The new examples of who we suggest for a task, added earlier the same day, showed a mistake: we could offer someone a task only because they belonged to the same organization, even if their profile was blank.
+
+**What we weighed.** Being at the same organization is still a good sign, so we didn't want to drop it. Making it count for less would have stopped these offers too, but it would also have weakened the good suggestions it helps with. So it now counts only when something in your profile matches the task.
+
+**What changed.**
+
+- If nothing in your profile matches a task, we won't offer it to you just because you're at the same organization. When nobody fits, the task waits.
+- A colleague with a blank profile no longer gets in the way of someone elsewhere who fits well.
+- Two new examples check this: one where being at the same organization rightly helps, and one where a blank profile shouldn't get in the way. Sourceful now gets 14 of 18 right, and the other four are still listed as known misses.
+
 ## December 25, 2026 · See where you are with the keyboard
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving between working sessions. While checking a new page with only the keyboard, we lost our place: the line that marks the selected button was thin, black and right against the edge, so on a black button it disappeared.
@@ -64,6 +90,26 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.** We could have sent everyone to one plain page and dropped the two links. We kept them, because your choice in the email is a good place to start. We also skipped a pop-up asking "are you sure?": one clear button is enough.
 
 **What changed.** The link now opens the task and asks you to confirm. Nothing is sent until you press the button, and you can still change your mind there. If you've already answered, or the offer has run out, the page says so.
+## December 25, 2026 · Kinder errors, and steadier invites, offers and links
+
+**Where it came from.** The first round of automatic tests on Sourceful. While adding them we read closely through sign-up, invites, task offers and email, and fixed what we found along the way.
+
+**What we weighed.** For errors, we could have added the same few lines to every route, but the next new route could easily forget them. We chose one safety net around all of them instead. We also thought about what to say when something breaks. The exact error helps whoever is fixing it, but it can repeat what a person just typed, so we keep it out of the answer and out of our logs.
+
+For invites, we could have checked your organization only when you press the button. Being told no after filling in a form is no fun, so the page now lists just the organizations you can invite into. For links, we chose one plain answer for every page we can't open, and a way to carry on, over a list of technical reasons.
+
+**What changed.**
+
+- When something goes wrong on our side, you get a short, kind answer, and everyone else carries on.
+- Messages written for you, like "that task wasn't found", still reach you word for word.
+- For these failures, our logs say what kind of error it was and where in the code it happened, not what anyone wrote.
+- You invite people into organizations you belong to, and the invites page lists just those. Admins can invite into any of them.
+- The link you share about yourself is read when it's a public web page. If we can't open it, we say so and you can carry on in the chat.
+- An offered task goes to one person. If it has already found someone, we tell you and thank you for being willing to help. Saying no tells you only that it worked.
+- If we can't read your CV, we say so plainly and suggest another format.
+- Emails show what people typed as they typed it, line breaks included.
+- The fellowship spreadsheet keeps names and stories as plain text.
+- New tests cover all of this, on a practice database and without sending a single email.
 
 ## December 25, 2026 · Your details stay with you
 

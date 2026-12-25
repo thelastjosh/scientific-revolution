@@ -118,7 +118,7 @@ export async function completeOnboardingReply(
         : system,
       messages: anthropicMessages,
     },
-    directInterview ? { timeout: 18_000, maxRetries: 0 } : {},
+    directInterview ? { tries: 1, msPerTry: 18_000 } : undefined,
   );
 }
 
