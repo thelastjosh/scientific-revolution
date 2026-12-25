@@ -2,6 +2,18 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · We suggest people for what they can do
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The new examples of who we suggest for a task, added earlier the same day, showed a mistake: we could offer someone a task only because they belonged to the same organization, even if their profile was blank.
+
+**What we weighed.** Being at the same organization is still a good sign, so we didn't want to drop it. Making it count for less would have stopped these offers too, but it would also have weakened the good suggestions it helps with. So it now counts only when something in your profile matches the task.
+
+**What changed.**
+
+- If nothing in your profile matches a task, we won't offer it to you just because you're at the same organization. When nobody fits, the task waits.
+- A colleague with a blank profile no longer gets in the way of someone elsewhere who fits well.
+- Two new examples check this: one where being at the same organization rightly helps, and one where a blank profile shouldn't get in the way. Sourceful now gets 14 of 18 right, and the other four are still listed as known misses.
+
 ## December 25, 2026 · See where you are with the keyboard
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving between working sessions. While checking a new page with only the keyboard, we lost our place: the line that marks the selected button was thin, black and right against the edge, so on a black button it disappeared.
