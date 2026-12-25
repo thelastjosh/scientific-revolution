@@ -435,7 +435,11 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!req.userId) return res.status(401).json({ message: "Sign in required" });
     const token = normalizeInviteToken(req.params.token);
     if (!token) return res.status(400).json({ message: "Invalid invite token" });
-    const revoked = await revokeInvite(token, req.userId);
+    const revoked = await revokeInvite(
+      token,
+      req.userId,
+      Boolean(req.user && isAdminUser(req.user)),
+    );
     if (!revoked) return res.status(404).json({ message: "Invite not found" });
     res.json({ ok: true });
   });
