@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, afterEach, before, test } from "node:test";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
 assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local database only.");
@@ -36,6 +36,8 @@ const logged: string[] = [];
 type Answer = { status: number; body: unknown; wait?: string } | { stall: string } | "hang up";
 let answer: Answer;
 let asked = 0;
+/** The conversation the stand-in was last sent. */
+let heard: { role: string; content: string }[] = [];
 let provider: Server;
 let site: Server;
 let base: string;
@@ -94,7 +96,9 @@ before(async () => {
     void logged.push(args.map((a) => (a instanceof Error ? a.stack : typeof a === "string" ? a : JSON.stringify(a))).join(" "));
   provider = createServer((req, res) => {
     asked++;
-    req.resume();
+    let sent = "";
+    req.on("data", (chunk) => (sent += chunk));
+    req.on("end", () => (heard = JSON.parse(sent).messages));
     if (answer === "hang up") return void req.socket.destroy();
     if ("stall" in answer) return void (answer.stall && res.write(answer.stall));
     res.writeHead(answer.status, {
@@ -207,6 +211,43 @@ test("a normal answer still comes through", async () => {
   assert.equal(work.status, 200);
   assert.equal(work.data.assistantMessage.content, "What would you like to teach?");
   assert.deepEqual(logged, []);
+});
+
+test("trying again after a failed reply keeps the message once", async () => {
+  const [session] = await db.insert(chatSessions).values({ userId, type: "workspace", title: "Workspace" }).returning();
+  const say = (content: string) => post("/api/workspace/chat", { sessionId: session!.id, content });
+  const saved = async () =>
+    (
+      await db
+        .select()
+        .from(chatMessages)
+        .where(eq(chatMessages.sessionId, session!.id))
+        .orderBy(asc(chatMessages.createdAt))
+    ).map((m) => [m.role, m.content]);
+
+  answer = noCredit;
+  for (let i = 0; i < 2; i++) assertKind(await say(said), /still in the box/, "a failed reply");
+
+  answer = reply("Which age group?");
+  const second = await say(said);
+  assert.equal(second.status, 200);
+  assert.equal(second.data.userMessage.content, said);
+  const once = [["user", said], ["assistant", "Which age group?"]];
+  assert.deepEqual(await saved(), once);
+  assert.deepEqual(heard, [{ role: "user", content: said }], "the reply is written from the message once");
+
+  // The same words again, after an answer, are a new message.
+  answer = reply("You told me. Which age group?");
+  assert.equal((await say(said)).status, 200);
+  assert.deepEqual(await saved(), [...once, ["user", said], ["assistant", "You told me. Which age group?"]]);
+  assert.deepEqual(heard.map((m) => m.role), ["user", "assistant", "user"]);
+
+  // Changing the words before trying again keeps only the ones that were answered.
+  answer = noCredit;
+  await say("I teech maths");
+  answer = reply("Lovely.");
+  await say("I teach maths");
+  assert.deepEqual((await saved()).slice(4), [["user", "I teach maths"], ["assistant", "Lovely."]]);
 });
 
 test("a link still gives a simple profile when the model can't help", async () => {
