@@ -8,16 +8,21 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What we weighed.** A language model would read more kinds of writing, but it costs money on every paste, sends your notes somewhere else, and can make things up. We chose plain rules first: the same text always gives the same tasks, and each one can say why it's there. We also chose to show our doubts. "We should ask Ana" comes back marked as unsure, rather than hidden or passed off as settled.
 
-To keep ourselves honest we wrote ten short made-up documents (meeting notes, emails, call transcripts, a plan, and one with nothing to do in it) and marked the tasks a careful reader would pick out. The old way found 11 of 57 and got 32 wrong. The new way finds 54 and gets 1 wrong. We tuned the rules on most of these, so expect real notes to be harder. The tests count this on every run, and the gaps we know about are listed in `TODOS.md`.
+To keep ourselves honest we wrote ten short made-up documents (meeting notes, emails, call transcripts, a plan, and one with nothing to do in it) and marked the tasks a careful reader would pick out. The old way found 11 of 57 and got 32 wrong. The new way finds 54 and gets 1 wrong.
+
+A careful second reading then found plenty we still lost: chats copied from a phone, headings with a date in them, lists without bullets, "Please could you ...". So we wrote ten more documents like those, and fixed the rules until all 94 of their tasks were found. We tuned the rules on nearly all twenty, so expect real notes to be harder. The tests count this on every run, and the gaps we know about are listed in `TODOS.md`.
 
 **What changed.**
 
-- We now read bullets, numbered lists, checkboxes, "Action:" and "TODO:" lines, "Next steps" sections, and sentences like "Ana to book the hall by Friday" or "I'll send it tomorrow".
+- We now read bullets, numbered lists, checkboxes, "Action:" and "TODO:" lines, "Next steps" sections, and sentences like "Ana to book the hall by Friday" or "I'll send it tomorrow". Chats and call transcripts work too, with or without dates beside the times.
 - Things already ticked off, quoted emails, signatures, attendee lists and plain news are left out, and a task that comes up twice is listed once.
+- When a line under "Action items" sounds more like news ("Website is down"), we keep it and say we're unsure.
+- A date only counts as "by when" if it says when to do the task, so "next year's budget" doesn't become a deadline.
 - Each task says who, by when, which heading it was under and which lines it came from, when the document tells us.
 - If there is nothing to do in a document, we say so kindly instead of making up a task.
 - Very long lists are cut to the 50 clearest, and we tell you.
 - The task pane still shows one task at a time, now the clearest one. Showing all of them comes next.
+
 ## December 25, 2026 · A tidier card for creating your account
 
 **Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions. Reading through the interview, we found that the card for creating an account was talking to us instead of to you. It listed your invite code, and lines like "Research summary: None".
