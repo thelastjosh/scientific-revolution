@@ -542,7 +542,11 @@ const PRONOUNS = words("he she they");
 const SAID = words("said says mentioned confirmed promised agreed told");
 /** "Go home", "start in May", "meet the conditions": what will happen or has to be true, not a job. */
 const NOT_A_JOB =
-  /^(?:go (?!through\b|over\b|and\b)|(?:start|stop|finish|move|run|walk|return|close|open) (?:in|on|at|to|late|later|early|soon|home|back|again|next|this|from|around)\b|meet (?!with\b)|get (?:married|engaged|divorced|better|home|there)\b|turn \d|(?:start|finish) (?:work|school)\b|take (?:(?:a|an|some|the|her|his|their) )?(?:\S+ )?(?:holiday|break|leave|(?:\S+day|day|week|month|year|time) off)\b)/i;
+  /^(?:go (?!through\b|over\b|and\b)|(?:start|stop|finish|move|run|walk|return|close|open) (?:in|on|at|to|late|later|early|soon|home|back|again|next|this|from|around)\b|meet (?!with\b)|turn \d)/i;
+/** "Get better soon", "take a holiday", but not "get better quotes", "take the holiday rota" or "start work on the website". */
+const PERSONAL_NEWS =
+  /^(?:get (?:married|engaged|divorced|better|home|there)|(?:start|finish) (?:work|school)(?! on (?!\S+day\b|\d))|take (?:(?:a|an|some|the|her|his|their) )?(?:\S+ )?(?:holiday|break|leave|(?:\S+day|day|week|month|year|time) off))(?=[^\w\s'’-]|$| (?:and|but|soon|again|early|late|later|today|tomorrow|this|next|in|on|at|by|from|before|after|until|when|with)\b)/i;
+const isJob = (text: string) => !NOT_A_JOB.test(text) && !PERSONAL_NEWS.test(text);
 
 /** "Ana said she", "Bo told us that he": returns where "will" should be. */
 function readSaid(tokens: Token[], i: number): { next: number; pronoun: string } | null {
@@ -567,7 +571,9 @@ const OPENERS = words(`
   besides meanwhile therefore overall plus sometimes often always usually later still afterwards afterward beforehand
   indeed listen look oh ah hmm sorry again thus hence perhaps maybe soon once twice thereafter furthermore moreover
   nevertheless nonetheless though although alternatively apparently remember note yes no ok okay right well sure
-  honestly folks guys friends team everyone everybody all welcome congratulations congrats`);
+  honestly welcome congratulations congrats`);
+/** Openers only with a comma: "Folks, you need to ...", not "folks you need to call". */
+const CALLS_OUT = words("folks guys friends team everyone everybody all");
 const NAMES_IN_LY = words("ally beverly billy carly cicely elly emily holly kelly kimberly lily milly molly nelly polly reilly sally tilly willy");
 const opensSentence = (word: string) => OPENERS.has(word) || (word.endsWith("ly") && !NAMES_IN_LY.has(word));
 /** "Send me the form", "send the form to us". */
@@ -581,7 +587,7 @@ function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who:
   const comma = before !== undefined && /[,:;)–—-]$/.test(before.raw);
   const opener = !before || comma || /^(?:so|and|but|then|also|now|today|tomorrow)$/.test(before.lower) || (i === 1 && opensSentence(before.lower));
   // Without a comma it has to be someone we know: "everything you need to bring" is about things.
-  const named = addressed?.next === i && (addressed.known || (comma && !opensSentence(addressed.who.toLowerCase())));
+  const named = addressed?.next === i && (addressed.known || (comma && !opensSentence(addressed.who.toLowerCase()) && !CALLS_OUT.has(addressed.who.toLowerCase())));
   if ((!opener && !named) || RULE_FOR.has(tokens[0]!.lower) || text.endsWith("?")) return null;
   let need = i + 1;
   if (tokens[need]?.lower === "will") need += 1;
@@ -590,7 +596,7 @@ function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who:
   const verb = skipFillers(tokens, need + 2);
   if (!isVerb(tokens[verb])) return null;
   const rest = text.slice(tokens[verb]!.start, tokens[verb]!.start + 200);
-  if (NOT_A_JOB.test(rest)) return null;
+  if (!isJob(rest)) return null;
   const who = named ? addressed.who : null;
   // Without a name, a deadline or "send me", it may be advice for anyone who reads it.
   const meant = who !== null || FOR_ME.test(rest) || DEADLINE.test(rest);
@@ -662,7 +668,7 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
       const would = tokens[said.next]?.lower === "would";
       const promise = would ? { verb: skipFillers(tokens, said.next + 1), kind: "will" } : readPromise(tokens, said.next);
       const verb = promise?.kind === "will" ? tokens[promise.verb] : undefined;
-      if (verb && isVerb(verb) && !text.endsWith("?") && !NOT_A_JOB.test(text.slice(verb.start, verb.start + 40))) {
+      if (verb && isVerb(verb) && !text.endsWith("?") && isJob(text.slice(verb.start, verb.start + 60))) {
         // One person and "they" could be about someone else.
         const sure = owner.known && !would && (said.pronoun !== "they" || / and |^the /.test(owner.who));
         hits.push({ from: i, verb: promise!.verb, signal: { who: owner.who, confidence: sure ? "high" : "medium", reason: `It says ${owner.who} will do it.`, firm: true } });

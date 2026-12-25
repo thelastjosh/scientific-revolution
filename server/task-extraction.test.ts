@@ -1069,6 +1069,8 @@ test("leaves out what isn't a task", () => {
     "Forms you need to sign are on the desk. Documents you need to send me by Friday are in the folder.",
     "Things you need to bring: a coat, boots.",
     "- Everything you need to bring is on the list",
+    "Folks you need to call are listed below. Friends you need to invite are on the list. All you need to print is on the desk.",
+    "Ana said she will get better soon. Ana said she will take a break. Ana said she will start work in May.",
     "All you need to do is relax. You need to send it again?",
     "Ana said she will be late.",
     "Ana said that she will be late. Ana said she would love to come. Ana said she won't send the slides.",
@@ -1108,6 +1110,15 @@ test("a name before \"you need to\" is who it's for, but not every first word is
   }
   assert.equal(only("Ana said she will chase the printer.").assignee, "Ana", "someone who comes up only once");
   assert.equal(only("Ana said she will take the sign off the wall.").assignee, "Ana");
+});
+
+test("work that only sounds like personal news is still a task", () => {
+  for (const [text, title] of [
+    ["You need to start work on the report by Friday.", "Start work on the report by Friday"],
+    ["Ana said she will start work on the website.", "Start work on the website"],
+    ["Ana said she will get better quotes for the van.", "Get better quotes for the van"],
+    ["Ana said she will take the holiday rota to Lou.", "Take the holiday rota to Lou"],
+  ]) assert.equal(only(text!).title, title);
 });
 
 test("two things someone said are two tasks with clean titles", () => {
