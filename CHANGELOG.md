@@ -9,6 +9,18 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.** We could have tested each piece alone. Instead the tests run the whole path the way a real agent would, including our small reference agent in a process of its own. They sign their messages separately from Sourceful's own code, so a mistake there can't hide itself.
 
 **What changed.** Nothing you will see. On every change, new tests check that a message only counts when it is freshly signed with the agent's own key, that an agent we have switched off is refused, that an agent can't act with its own key for another organization, that a message sent twice is kept once, that Sourceful's messages go to the right agent, and that an agent's key is shown once, when it is made, and never in our logs.
+## December 25, 2026 · The way in, checked on every change
+
+**Where it came from.** Josh Tan is having Sourceful built with more automatic checks, so changes can move faster without costing anyone their application. People apply to the Public AI Policy Fellowship by following an invite and signing up, and nothing was checking that path from start to finish.
+
+**What we weighed.** We test the path the way a person walks it, through the site and into a real, throwaway database, and look at what is there afterwards. Checking each piece alone would run faster, but could miss the moment where someone's application goes astray.
+
+**What changed.** Nothing you'll notice on the site. On every change, new tests make sure that:
+
+- An invite link says correctly whether it still works, whether it's for one person or for everyone who has it.
+- Signing up or signing in with an invite brings its context along, counts once, and joins you to the organization as a member.
+- If your invite has expired, been used up, been withdrawn or never existed, you still get your account.
+- Someone who applies to the fellowship shows up for its reviewers.
 
 ## December 25, 2026 · Your details stay with you
 
