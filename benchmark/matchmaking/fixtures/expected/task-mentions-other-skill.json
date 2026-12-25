@@ -1,10 +1,5 @@
 {
   "decision": "propose",
   "proposedUserId": "user-general",
-  "why": "The developer work is done. Jordan is the one who organizes community events.",
-  "knownMisses": {
-    "rules-v0.1": {
-      "decision": "wait"
-    }
-  }
+  "why": "The developer work is done. Jordan is the one who organizes community events."
 }
