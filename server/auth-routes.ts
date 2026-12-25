@@ -7,7 +7,7 @@ import {
   signSessionToken,
   verifyPassword,
 } from "./auth";
-import { isAdminUser, isDisabledAccount, isReservedEmail } from "./admin-access";
+import { isDisabledAccount, isReservedEmail, requireRole } from "./admin-access";
 import { createUserEdge, listEdgesForUser } from "./graph-service";
 import { storage } from "./storage";
 import { applyInviteContextToUser } from "./invite-application-service";
@@ -138,13 +138,7 @@ export function registerAuthRoutes(app: Express): void {
     res.json({ user: req.user });
   });
 
-  app.get("/api/users", async (req: Request, res: Response) => {
-    if (!req.userId) {
-      return res.status(401).json({ message: "Sign in required" });
-    }
-    if (!req.user || !isAdminUser(req.user)) {
-      return res.status(403).json({ message: "Admin role required" });
-    }
+  app.get("/api/users", requireRole("admin"), async (_req: Request, res: Response) => {
     const usersList = await storage.listUsersPublic();
     res.json({ users: usersList });
   });

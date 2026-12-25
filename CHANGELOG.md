@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Clear roles for looking after Sourceful, and a record of what's done
+
+**Where it came from.** Admin roles were next on Sourceful's own list ([`TODOS.md`](TODOS.md)). Reading the code again showed the list was out of date: it described a shared admin password that is already gone. What was still missing was one clear set of roles, and a record of what admins do.
+
+**What we weighed.** We considered a new table for roles. Accounts already carry a role, so we use that, and nothing in the database has to change. The address lists we had before still count, so nobody loses access. For the record, we asked what should happen when something can't be written down. A change waits: if we can't record it, we don't make it. Reading goes on, because a hiccup in our records shouldn't stop someone from reviewing applications.
+
+**What changed.**
+
+- There are two roles beyond being a member. Reviewers can read the fellowship list, and nothing else. Admins look after the rest.
+- Every admin page checks this in the same way. A new test asks every admin address on the site as a visitor, a member and a reviewer, and expects a no each time.
+- When an admin changes something, we keep who did it, what it was and when. If it didn't work out, the record says that too.
+- We also note when someone opens the fellowship list or the member summary.
+- The record leaves out phone numbers, what messages say and secret keys. Test messages used to leave their opening words in it, and no longer do.
+- The admin summary brings the newest 200 records instead of all of them.
+
 ## December 25, 2026 · The way in, checked on every change
 
 **Where it came from.** Josh Tan is having Sourceful built with more automatic checks, so changes can move faster without costing anyone their application. People apply to the Public AI Policy Fellowship by following an invite and signing up, and nothing was checking that path from start to finish.
@@ -14,6 +29,14 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Signing up or signing in with an invite brings its context along, counts once, and joins you to the organization as a member.
 - If your invite has expired, been used up, been withdrawn or never existed, you still get your account.
 - Someone who applies to the fellowship shows up for its reviewers.
+
+## December 25, 2026 · Who can read a fellowship application, checked every time
+
+**Where it came from.** Josh Tan is having Sourceful built with more automatic checks. People trust us with their story when they apply to the Public AI Policy Fellowship, so who can read it should be proven on every change.
+
+**What we weighed.** We could have checked only the review page's own address. We also ask every other address the site reads from, so a new one can't start sharing applicants' details without a test noticing. The spreadsheet download is made in the reviewer's browser from the same list, so it is covered too.
+
+**What changed.** Nothing on the site. New tests apply as a made-up person and check that reviewers and admins can read what they shared, that visitors, members and other applicants can't, that signing up with a reviewer's address gets nothing, and that our request logs stay quiet about applicants.
 
 ## December 25, 2026 · A kind word when we can't answer
 
