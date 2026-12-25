@@ -31,6 +31,7 @@ import {
 import { buildProfileFromPublicUrl } from "./onboarding-link-profile";
 import { getDashboardBundle } from "./dashboard-service";
 import { getDb, mayWrite } from "./db";
+import { logFailure } from "./errors";
 import { storage } from "./storage";
 import {
   createTaskFromDraft,
@@ -59,7 +60,7 @@ import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
 import { registerAgentRoutes } from "./routes/agent-routes";
 import { registerHumanCheckRoutes } from "./human-check";
-import { assertUserOrganizationMember, visibleTaskHistory } from "./task-organization";
+import { assertUserOrganizationMember, mayInviteInto, visibleTaskHistory } from "./task-organization";
 import {
   adminSendTestEmail,
   adminSendTestWorkspaceMessage,
@@ -232,18 +233,13 @@ export async function registerRoutes(app: Express): Promise<void> {
           "Database not configured. Set DATABASE_URL, run npm run db:migrate, then npm run db:seed.",
       });
     }
-    try {
-      const user = await storage.getUser(req.userId);
-      if (!user) {
-        return res.status(401).json({ message: "User not found" });
-      }
-      const data = await getDashboardBundle(user);
-      res.setHeader("Cache-Control", "private, no-store");
-      res.json(data);
-    } catch (e: unknown) {
-      console.error("[api/dashboard]", e);
-      res.status(500).json({ message: "Failed to load dashboard" });
+    const user = await storage.getUser(req.userId);
+    if (!user) {
+      return res.status(401).json({ message: "User not found" });
     }
+    const data = await getDashboardBundle(user);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json(data);
   });
 
   app.post("/api/onboarding/graduate", async (req: Request, res: Response) => {
@@ -252,34 +248,29 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    try {
-      const out = await graduateOnboardingToWorkspace({
-        userId: req.userId,
-        onboardingMessages: parsed.data.messages,
-        activeIntent: parsed.data.activeIntent ?? null,
+    const out = await graduateOnboardingToWorkspace({
+      userId: req.userId,
+      onboardingMessages: parsed.data.messages,
+      activeIntent: parsed.data.activeIntent ?? null,
+    });
+    const user = await storage.getUser(req.userId);
+    if (parsed.data.inviteToken && user) {
+      await applyInviteContextToUser({
+        inviteToken: parsed.data.inviteToken,
+        userId: user.id,
+        userEmail: user.email,
+        onboardingStep: "workspace_ready",
+        sessionId: out.workspaceSessionId,
       });
-      const user = await storage.getUser(req.userId);
-      if (parsed.data.inviteToken && user) {
-        await applyInviteContextToUser({
-          inviteToken: parsed.data.inviteToken,
-          userId: user.id,
-          userEmail: user.email,
-          onboardingStep: "workspace_ready",
-          sessionId: out.workspaceSessionId,
-        });
-      }
-      if (user) {
-        await sendOnboardingFollowUpEmail({
-          userId: user.id,
-          recipientEmail: user.email,
-          recipientFirstName: user.firstName,
-        });
-      }
-      res.json(out);
-    } catch (e: unknown) {
-      console.error("[onboarding/graduate]", e);
-      res.status(500).json({ message: "Failed to graduate chat session" });
     }
+    if (user) {
+      await sendOnboardingFollowUpEmail({
+        userId: user.id,
+        recipientEmail: user.email,
+        recipientFirstName: user.firstName,
+      });
+    }
+    res.json(out);
   });
 
   app.get("/api/onboarding/bootstrap", async (req: Request, res: Response) => {
@@ -327,15 +318,8 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!parsed.success) {
       return res.status(400).json({ message: "Valid url is required" });
     }
-    try {
-      const profile = await buildProfileFromPublicUrl(parsed.data.url);
-      res.json({ profile });
-    } catch (e: unknown) {
-      const err = e as { message?: string };
-      const msg = err.message ?? "Could not build profile from link";
-      console.error("[onboarding/profile-from-link]", e);
-      res.status(502).json({ message: msg });
-    }
+    const profile = await buildProfileFromPublicUrl(parsed.data.url);
+    res.json({ profile });
   });
 
   app.post("/api/onboarding/cv/extract", async (req: Request, res: Response) => {
@@ -343,13 +327,8 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    try {
-      const out = await extractCvText(parsed.data);
-      res.json(out);
-    } catch (e) {
-      const msg = (e as Error).message ?? "Failed to extract CV text";
-      res.status(400).json({ message: msg });
-    }
+    const out = await extractCvText(parsed.data);
+    res.json(out);
   });
 
   app.get("/api/invites/:token/validate", async (req: Request, res: Response) => {
@@ -366,10 +345,14 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!parsed.success) return res.status(400).json({ message: parsed.error.flatten() });
     const inviter = await storage.getUser(req.userId);
     if (!inviter) return res.status(401).json({ message: "User not found" });
+    const organizationId = parsed.data.organizationId || null;
+    if (organizationId && !(await mayInviteInto(inviter, organizationId))) {
+      return res.status(403).json({ message: "You can invite people into organizations you belong to." });
+    }
 
     const invite = await createInvite({
       creatorUserId: req.userId,
-      organizationId: parsed.data.organizationId ?? null,
+      organizationId,
       inviterRelationshipLabel: parsed.data.inviterRelationshipLabel ?? null,
       inviterContextSummary: parsed.data.inviterContextSummary ?? null,
       firstName: parsed.data.firstName ?? null,
@@ -471,23 +454,14 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    try {
-      const token = normalizeInviteToken(parsed.data.inviteToken ?? null);
-      const invite = await getInviteByToken(token);
-      const message = await completeOnboardingReply(
-        invite,
-        parsed.data.messages,
-        parsed.data.entryOpeningLine,
-      );
-      res.json({ message });
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      const status = err.status ?? 500;
-      console.error("[onboarding/chat]", e);
-      res.status(status).json({
-        message: err.message ?? "Chat request failed",
-      });
-    }
+    const token = normalizeInviteToken(parsed.data.inviteToken ?? null);
+    const invite = await getInviteByToken(token);
+    const message = await completeOnboardingReply(
+      invite,
+      parsed.data.messages,
+      parsed.data.entryOpeningLine,
+    );
+    res.json({ message });
   });
 
   app.get("/api/onboarding/context", async (req: Request, res: Response) => {
@@ -580,17 +554,12 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    try {
-      const out = await sendWorkspaceMessage({
-        userId: req.userId,
-        sessionId: parsed.data.sessionId,
-        content: parsed.data.content,
-      });
-      res.json(out);
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      res.status(err.status ?? 500).json({ message: err.message ?? "Workspace chat failed" });
-    }
+    const out = await sendWorkspaceMessage({
+      userId: req.userId,
+      sessionId: parsed.data.sessionId,
+      content: parsed.data.content,
+    });
+    res.json(out);
   });
 
   app.post("/api/tasks/extract", async (req: Request, res: Response) => {
@@ -647,43 +616,34 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    try {
-      const row = await createTaskFromDraft({
-        ownerUserId: req.userId,
-        title: parsed.data.title,
-        description: parsed.data.description,
-        rawSourceDoc: parsed.data.rawSourceDoc ?? null,
-        sourceSessionId: parsed.data.sourceSessionId ?? null,
-        organizationId: parsed.data.organizationId ?? null,
-        deliveryChannels: parsed.data.deliveryChannels,
-      });
-      res.status(201).json({
-        task: {
-          id: row.id,
-          title: row.title,
-          description: row.description,
-          status: row.status,
-          organizationId: row.organizationId ?? null,
-          ownerUserId: row.ownerUserId,
-          assigneeUserId: row.assigneeUserId ?? null,
-          sourceSessionId: row.sourceSessionId ?? null,
-          rawSourceDoc: row.rawSourceDoc ?? null,
-          extractedBy: row.extractedBy ?? null,
-          deliveryChannels: row.deliveryChannels ?? [],
-          externalRefs: row.externalRefs ?? [],
-          history: visibleTaskHistory(row.history),
-          createdAt: row.createdAt.toISOString(),
-          updatedAt: row.updatedAt.toISOString(),
-        },
-      });
-    } catch (e: unknown) {
-      console.error("[tasks/create]", e);
-      const err = e as { status?: number; message?: string };
-      if (typeof err.status === "number") {
-        return res.status(err.status).json({ message: err.message ?? "Error" });
-      }
-      res.status(500).json({ message: "Failed to create task" });
-    }
+    const row = await createTaskFromDraft({
+      ownerUserId: req.userId,
+      title: parsed.data.title,
+      description: parsed.data.description,
+      rawSourceDoc: parsed.data.rawSourceDoc ?? null,
+      sourceSessionId: parsed.data.sourceSessionId ?? null,
+      organizationId: parsed.data.organizationId ?? null,
+      deliveryChannels: parsed.data.deliveryChannels,
+    });
+    res.status(201).json({
+      task: {
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        status: row.status,
+        organizationId: row.organizationId ?? null,
+        ownerUserId: row.ownerUserId,
+        assigneeUserId: row.assigneeUserId ?? null,
+        sourceSessionId: row.sourceSessionId ?? null,
+        rawSourceDoc: row.rawSourceDoc ?? null,
+        extractedBy: row.extractedBy ?? null,
+        deliveryChannels: row.deliveryChannels ?? [],
+        externalRefs: row.externalRefs ?? [],
+        history: visibleTaskHistory(row.history),
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      },
+    });
   });
 
   app.put("/api/tasks/:id", async (req: Request, res: Response) => {
@@ -703,13 +663,8 @@ export async function registerRoutes(app: Express): Promise<void> {
     const existing = existingRows[0];
     if (!existing) return res.status(404).json({ message: "Task not found" });
 
-    try {
-      if (parsed.data.organizationId) {
-        await assertUserOrganizationMember(req.userId, parsed.data.organizationId);
-      }
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      return res.status(err.status ?? 403).json({ message: err.message ?? "Forbidden" });
+    if (parsed.data.organizationId) {
+      await assertUserOrganizationMember(req.userId, parsed.data.organizationId);
     }
 
     const setPayload: {
@@ -738,7 +693,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       await sendTaskHandoffEmailIfNeeded({ task: row, previousStatus: existing.status });
       await sendConnectorHandoffsIfNeeded({ task: row, previousStatus: existing.status });
     } catch (e) {
-      console.error("[task-handoff]", e);
+      logFailure("task-handoff", e);
     }
 
     res.json({
