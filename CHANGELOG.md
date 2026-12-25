@@ -16,6 +16,14 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - The copy is dropped after a day, when you log out, when you start over, and when you move on to your workspace. It never shows for a different account or under a different invite.
 - Logging out, or starting over, now clears the conversation on screen too.
 
+## December 25, 2026 · A kinder page when a link goes nowhere
+
+**Where it came from.** Josh Tan asked for a round of improvements to Sourceful, and looking around the site turned up a leftover. If you mistyped an address, we asked, "Did you forget to add the page to the router?" That was a note for a developer, and visitors were the ones reading it.
+
+**What we weighed.** Invitations and task offers reach people as long links in email, and those can get cut off along the way. So the page says what to do about that, as well as pointing home. We thought about having the server itself reply "not found", but it would need its own list of our pages, and the two lists could drift apart. We ask search engines to skip the page instead.
+
+**What changed.** An address that doesn't exist now gets a plain page in Sourceful's own style. It says we couldn't find the page, suggests opening the link from the original message again, and takes you home, or to your dashboard if you're signed in.
+
 ## December 25, 2026 · Your answer is yours to give
 
 **Where it came from.** When we find a task that might suit you, the email has a link to accept and a link to decline. While looking after that path for Josh Tan, we noticed the page answered the moment it opened. A stray tap was enough, and some mail programs open links by themselves to check them.
