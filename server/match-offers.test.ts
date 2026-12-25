@@ -66,8 +66,8 @@ const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
 const {
-  emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, organizationMembers,
-  organizations, users,
+  communicationEvents, emailEvents, matchmakingProposals, matchmakingRuns, networkTasks,
+  organizationMembers, organizations, users,
 } = await import("@shared/schema");
 
 const db = getDb()!;
@@ -168,7 +168,7 @@ before(async () => {
   ]).returning({ id: users.id, email: users.email });
   for (const r of rows) ids[r.email.split("-")[0]!] = r.id;
   await db.insert(organizations).values({ id: orgId, name: orgId });
-  await db.insert(organizationMembers).values({ organizationId: orgId, userId: ids.owner! });
+  await db.insert(organizationMembers).values({ organizationId: orgId, userId: ids.owner!, role: "coordinator" });
 
   const app = await createApp();
   server = app.listen(0, "127.0.0.1");
@@ -208,7 +208,6 @@ test("submitting a task offers it to the best match, once", async () => {
   const r = await submit(taskId);
   assert.equal(r.status, 200);
   assert.equal(r.json.decision, "propose");
-  assert.equal(r.json.matchmaking.pendingProposal.candidateUserId, ids.first);
   assert.equal(r.json.matchmaking.latestRun.id, r.json.runId);
   assert.equal(r.json.matchmaking.lastOffer, null, "it isn't over yet");
   assert.deepEqual((await matching(taskId)).json.matchmaking, r.json.matchmaking);
@@ -363,7 +362,8 @@ test("the owner hears that an offer ran out or was turned down", async () => {
   // A no sends the task on to the next person, and that offer is open.
   assert.equal((await decline(again.token)).status, 200);
   const passedOn = (await matching(taskId)).json.matchmaking;
-  assert.equal(passedOn.pendingProposal.candidateUserId, ids.second);
+  assert.ok(passedOn.pendingProposal);
+  assert.equal((await newestOffer(taskId)).to, address("second"));
   assert.equal(passedOn.lastOffer, null);
 
   // When they say no too, nobody is left to ask, and nothing here says who was.
@@ -374,6 +374,90 @@ test("the owner hears that an offer ran out or was turned down", async () => {
   for (const name of ["first", "second"]) {
     assert.ok(!r.text.includes(ids[name]!) && !r.text.includes(address(name)), name);
   }
+});
+
+test("a task's owner is sent what the page shows, and who it is once someone says yes", async () => {
+  const taskId = await newTask();
+  const names = ["first", "second"];
+  /** Everything the owner can load about the task and its matching. */
+  const ownerSees = async () => {
+    const [status, tasks, dashboard, events] = await Promise.all([
+      matching(taskId),
+      call("GET", "/api/tasks", cookies.owner),
+      call("GET", "/api/dashboard", cookies.owner),
+      call("GET", `/api/org/${orgId}/network-events`, cookies.owner),
+    ]);
+    for (const r of [status, tasks, dashboard, events]) assert.equal(r.status, 200);
+    const mine = (r: typeof tasks) => r.json.tasks.find((t: { id: string }) => t.id === taskId);
+    assert.deepEqual(mine(dashboard), mine(tasks));
+    return {
+      matchmaking: status.json.matchmaking,
+      task: mine(tasks),
+      events: events.json.events.filter((e: { taskId: string }) => e.taskId === taskId),
+    };
+  };
+  const namesNobody = (seen: unknown, when: string) => {
+    const text = JSON.stringify(seen);
+    for (const name of names) {
+      for (const hint of [ids[name]!, address(name), `${name} ${run}`]) assert.ok(!text.includes(hint), when);
+    }
+  };
+  /** What goes in the organization's log when an offer is really emailed. */
+  const logged = async () => {
+    const { to, token } = await newestOffer(taskId);
+    const link = `https://example.org/match/offer/${token}`;
+    const id = randomBytes(8).toString("hex");
+    await db.insert(communicationEvents).values({
+      organizationId: orgId, traceId: `match-offer-${id}`, dedupeKey: `test:match_offer:${id}`,
+      direction: "outbound", channel: "email", threadKey: `match-offer:${id}`, taskId,
+      actorExternalHandle: to, body: "Match offer", payload: { provider: "test", offerPage: link, acceptPage: link },
+      occurredAt: new Date(),
+    });
+    return token;
+  };
+
+  const submitted = await submit(taskId);
+  namesNobody(submitted.json, "submitted");
+  const firstToken = await logged();
+  const waiting = await ownerSees();
+  namesNobody(waiting, "waiting");
+  assert.ok(waiting.matchmaking.pendingProposal);
+  assert.equal(waiting.events.length, 1);
+  assert.equal(waiting.events[0].body, "Match offer");
+
+  await runOut(firstToken);
+  const over = await ownerSees();
+  namesNobody(over, "ran out");
+  assert.equal(over.matchmaking.lastOffer, "expired");
+
+  namesNobody((await submit(taskId)).json, "submitted again");
+  assert.equal((await decline(await logged())).status, 200);
+  const passedOn = await ownerSees();
+  namesNobody(passedOn, "turned down");
+  assert.deepEqual(passedOn.task.history.map((h: { kind: string }) => h.kind), ["match_declined"]);
+
+  const lastToken = await logged();
+  assert.equal((await accept(lastToken)).status, 200);
+  const accepted = await ownerSees();
+  assert.equal(accepted.task.assigneeUserId, ids.second);
+  assert.equal(accepted.task.history.at(-1).candidateUserId, ids.second);
+  names.splice(1);
+  namesNobody(accepted, "someone else said yes");
+  for (const token of [firstToken, lastToken]) assert.ok(!JSON.stringify(accepted).includes(token));
+
+  // Admins still see who was asked.
+  const runs = await call("GET", "/api/admin/matchmaking/runs?limit=200", cookies.admin);
+  const asked = runs.json.runs.filter((r: { taskId: string }) => r.taskId === taskId);
+  assert.ok(asked.some((r: { proposedUserId: string }) => r.proposedUserId === ids.first));
+});
+
+test("while no match is found, the owner sees why", async () => {
+  const { taskId, token } = await offeredTask();
+  await decline(token);
+  await decline((await newestOffer(taskId)).token);
+  const { latestRun } = (await matching(taskId)).json.matchmaking;
+  assert.equal(latestRun.reasons.length, 1);
+  assert.match(latestRun.reasons[0], /below threshold|No eligible/);
 });
 
 test("a late yes or no gets a kind answer and changes nothing", async () => {
@@ -394,7 +478,8 @@ test("a late yes or no gets a kind answer and changes nothing", async () => {
   assert.equal((await submit(taskId)).json.decision, "propose");
   const again = await newestOffer(taskId);
   await answerLate();
-  assert.equal((await matching(taskId)).json.matchmaking.pendingProposal.candidateUserId, ids.first);
+  assert.ok((await matching(taskId)).json.matchmaking.pendingProposal);
+  assert.equal((await newestOffer(taskId)).token, again.token);
 
   assert.equal((await accept(again.token)).status, 200);
   await answerLate();

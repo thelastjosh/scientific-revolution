@@ -209,163 +209,128 @@ export function registerNetworkRoutes(app: Express): void {
   });
 
   app.get("/api/admin/network/agents", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const rows = await listAllAgents();
-      res.json({
-        agents: rows.map((a) => ({
-          id: a.id,
-          organizationId: a.organizationId,
-          runtimeKind: a.runtimeKind,
-          baseUrl: a.baseUrl,
-          status: a.status,
-          managedBy: a.managedBy,
-          networkApiLevel: a.networkApiLevel,
-          capabilityManifest: a.capabilityManifest,
-          lastHeartbeatAt: a.lastHeartbeatAt?.toISOString() ?? null,
-          signingSecretPreview: maskSigningSecret(a.signingSecret),
-          createdAt: a.createdAt.toISOString(),
-        })),
-      });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
-    }
+    const rows = await listAllAgents();
+    res.json({
+      agents: rows.map((a) => ({
+        id: a.id,
+        organizationId: a.organizationId,
+        runtimeKind: a.runtimeKind,
+        baseUrl: a.baseUrl,
+        status: a.status,
+        managedBy: a.managedBy,
+        networkApiLevel: a.networkApiLevel,
+        capabilityManifest: a.capabilityManifest,
+        lastHeartbeatAt: a.lastHeartbeatAt?.toISOString() ?? null,
+        signingSecretPreview: maskSigningSecret(a.signingSecret),
+        createdAt: a.createdAt.toISOString(),
+      })),
+    });
   });
 
   app.post("/api/admin/network/agents", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const parsed = adminCreateAgentSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ message: parsed.error.flatten() });
-      }
-      const status = parsed.data.activate ? "active" : "pending";
-      const row = await recordChange(
-        {
-          actorUserId: req.userId,
-          eventType: "agent_create",
-          targetType: "organization",
-          targetId: parsed.data.organizationId,
-          payload: { runtimeKind: parsed.data.runtimeKind, status },
-        },
-        () => createOrganizationAgent({
-          organizationId: parsed.data.organizationId,
-          runtimeKind: parsed.data.runtimeKind,
-          baseUrl: parsed.data.baseUrl,
-          capabilityManifest: parsed.data.capabilityManifest,
-          managedBy: parsed.data.managedBy,
-          status,
-        }),
-      );
-      return res.status(201).json({
-        agent: {
-          id: row.id,
-          organizationId: row.organizationId,
-          runtimeKind: row.runtimeKind,
-          baseUrl: row.baseUrl,
-          status: row.status,
-          signingSecret: row.signingSecret,
-        },
-      });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
+    const parsed = adminCreateAgentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.flatten() });
     }
+    const status = parsed.data.activate ? "active" : "pending";
+    const row = await recordChange(
+      {
+        actorUserId: req.userId,
+        eventType: "agent_create",
+        targetType: "organization",
+        targetId: parsed.data.organizationId,
+        payload: { runtimeKind: parsed.data.runtimeKind, status },
+      },
+      () => createOrganizationAgent({
+        organizationId: parsed.data.organizationId,
+        runtimeKind: parsed.data.runtimeKind,
+        baseUrl: parsed.data.baseUrl,
+        capabilityManifest: parsed.data.capabilityManifest,
+        managedBy: parsed.data.managedBy,
+        status,
+      }),
+    );
+    return res.status(201).json({
+      agent: {
+        id: row.id,
+        organizationId: row.organizationId,
+        runtimeKind: row.runtimeKind,
+        baseUrl: row.baseUrl,
+        status: row.status,
+        signingSecret: row.signingSecret,
+      },
+    });
   });
 
   app.post("/api/admin/network/agents/:organizationId/rotate-secret", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const { organizationId } = req.params;
-      const row = await recordChange(
-        { actorUserId: req.userId, eventType: "agent_secret_rotate", targetType: "organization", targetId: organizationId },
-        () => rotateSigningSecret(organizationId),
-      );
-      return res.json({
-        organizationId: row.organizationId,
-        signingSecret: row.signingSecret,
-      });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
-    }
+    const { organizationId } = req.params;
+    const row = await recordChange(
+      { actorUserId: req.userId, eventType: "agent_secret_rotate", targetType: "organization", targetId: organizationId },
+      () => rotateSigningSecret(organizationId),
+    );
+    return res.json({
+      organizationId: row.organizationId,
+      signingSecret: row.signingSecret,
+    });
   });
 
   app.post("/api/admin/network/agents/:organizationId/ping", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const { organizationId } = req.params;
-      const result = await recordChange(
-        { actorUserId: req.userId, eventType: "agent_ping", targetType: "organization", targetId: organizationId },
-        () => pingOrgAgent(organizationId),
-      );
-      return res.json(result);
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
-    }
+    const { organizationId } = req.params;
+    const result = await recordChange(
+      { actorUserId: req.userId, eventType: "agent_ping", targetType: "organization", targetId: organizationId },
+      () => pingOrgAgent(organizationId),
+    );
+    return res.json(result);
   });
 
   app.patch("/api/admin/network/agents/:id/status", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const statusSchema = z.object({ status: z.enum(["pending", "active", "degraded", "disabled"]) });
-      const parsed = statusSchema.safeParse(req.body);
-      if (!parsed.success) return res.status(400).json({ message: parsed.error.flatten() });
-      const { status } = parsed.data;
-      const row = await recordChange(
-        {
-          actorUserId: req.userId,
-          eventType: "agent_status_change",
-          targetType: "agent",
-          targetId: req.params.id,
-          payload: { status },
-        },
-        () => updateAgentStatus(req.params.id, status),
-      );
-      if (!row) return res.status(404).json({ message: "Agent not found" });
-      return res.json({ agent: { id: row.id, status: row.status } });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
-    }
+    const statusSchema = z.object({ status: z.enum(["pending", "active", "degraded", "disabled"]) });
+    const parsed = statusSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.flatten() });
+    const { status } = parsed.data;
+    const row = await recordChange(
+      {
+        actorUserId: req.userId,
+        eventType: "agent_status_change",
+        targetType: "agent",
+        targetId: req.params.id,
+        payload: { status },
+      },
+      () => updateAgentStatus(req.params.id, status),
+    );
+    if (!row) return res.status(404).json({ message: "Agent not found" });
+    return res.json({ agent: { id: row.id, status: row.status } });
   });
 
   app.get("/api/admin/network/approvals", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const org =
-        typeof req.query.organizationId === "string" ? req.query.organizationId : undefined;
-      const rows = await listPendingApprovals(org);
-      await recordRead(req.userId, "approval_list_read");
-      res.json({ approvals: rows });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
-    }
+    const org =
+      typeof req.query.organizationId === "string" ? req.query.organizationId : undefined;
+    const rows = await listPendingApprovals(org);
+    await recordRead(req.userId, "approval_list_read");
+    res.json({ approvals: rows });
   });
 
   app.post("/api/admin/network/approvals/:id/resolve", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      if (!req.userId) return res.status(401).json({ message: "Sign in required" });
-      const bodySchema = z.object({
-        status: z.enum(["approved", "rejected"]),
-        resolutionNote: z.string().max(2000).nullable().optional(),
-      });
-      const parsed = bodySchema.safeParse(req.body);
-      if (!parsed.success) return res.status(400).json({ message: parsed.error.flatten() });
-      const actorUserId = req.userId;
-      const { status, resolutionNote } = parsed.data;
-      const row = await recordChange(
-        {
-          actorUserId,
-          eventType: "approval_resolve",
-          targetType: "approval",
-          targetId: req.params.id,
-          payload: { status },
-        },
-        () => resolveApproval({ id: req.params.id, actorUserId, status, resolutionNote }),
-      );
-      return res.json({ approval: row });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
-    }
+    if (!req.userId) return res.status(401).json({ message: "Sign in required" });
+    const bodySchema = z.object({
+      status: z.enum(["approved", "rejected"]),
+      resolutionNote: z.string().max(2000).nullable().optional(),
+    });
+    const parsed = bodySchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.flatten() });
+    const actorUserId = req.userId;
+    const { status, resolutionNote } = parsed.data;
+    const row = await recordChange(
+      {
+        actorUserId,
+        eventType: "approval_resolve",
+        targetType: "approval",
+        targetId: req.params.id,
+        payload: { status },
+      },
+      () => resolveApproval({ id: req.params.id, actorUserId, status, resolutionNote }),
+    );
+    return res.json({ approval: row });
   });
 
   const adminTestAppendSchema = z.object({
@@ -382,39 +347,34 @@ export function registerNetworkRoutes(app: Express): void {
 
   /** Dev / P1: append a canonical event without agent HMAC (e.g. simulate Telegram ingest). Admin only. */
   app.post("/api/admin/network/test-append-event", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const parsed = adminTestAppendSchema.safeParse(req.body);
-      if (!parsed.success) return res.status(400).json({ message: parsed.error.flatten() });
-      const b = parsed.data;
-      const out = await recordChange(
-        {
-          actorUserId: req.userId,
-          eventType: "network_test_event",
-          targetType: "organization",
-          targetId: b.organizationId,
-          payload: { channel: b.channel, direction: b.direction },
-        },
-        () => appendCommunicationEvent({
-          organizationId: b.organizationId,
-          traceId: b.traceId,
-          dedupeKey: b.dedupeKey,
-          direction: b.direction,
-          channel: b.channel,
-          threadKey: b.threadKey,
-          taskId: b.taskId ?? null,
-          actorExternalHandle: b.actorExternalHandle ?? null,
-          body: b.body,
-          payload: { source: "admin_test_append" },
-        }),
-      );
-      return res.status(out.duplicate ? 200 : 201).json({
-        id: out.event.id,
-        duplicate: out.duplicate,
-      });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
-    }
+    const parsed = adminTestAppendSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.flatten() });
+    const b = parsed.data;
+    const out = await recordChange(
+      {
+        actorUserId: req.userId,
+        eventType: "network_test_event",
+        targetType: "organization",
+        targetId: b.organizationId,
+        payload: { channel: b.channel, direction: b.direction },
+      },
+      () => appendCommunicationEvent({
+        organizationId: b.organizationId,
+        traceId: b.traceId,
+        dedupeKey: b.dedupeKey,
+        direction: b.direction,
+        channel: b.channel,
+        threadKey: b.threadKey,
+        taskId: b.taskId ?? null,
+        actorExternalHandle: b.actorExternalHandle ?? null,
+        body: b.body,
+        payload: { source: "admin_test_append" },
+      }),
+    );
+    return res.status(out.duplicate ? 200 : 201).json({
+      id: out.event.id,
+      duplicate: out.duplicate,
+    });
   });
 
   app.get("/api/org/:organizationId/network-agent", async (req: Request, res: Response) => {

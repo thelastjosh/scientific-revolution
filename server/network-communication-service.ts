@@ -54,12 +54,16 @@ export async function appendCommunicationEvent(input: {
 export async function listCommunicationEventsForOrg(organizationId: string, limit = 100) {
   const db = getDb();
   if (!db) return [];
-  return db
+  const events = await db
     .select()
     .from(communicationEvents)
     .where(eq(communicationEvents.organizationId, organizationId))
     .orderBy(desc(communicationEvents.occurredAt))
     .limit(limit);
+  // A match offer is between us and the person who gets it. The log shows that one went out.
+  return events.map((e) =>
+    e.threadKey.startsWith("match-offer:") ? { ...e, actorExternalHandle: null, payload: {} } : e,
+  );
 }
 
 export async function syncTaskExternalRefs(input: {
