@@ -15,6 +15,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Messages you've already read appear at once, instead of typing themselves out again.
 - The copy is dropped after a day, when you log out, when you start over, and when you move on to your workspace. It never shows for a different account or under a different invite.
 - Logging out, or starting over, now clears the conversation on screen too.
+
 ## December 25, 2026 · Your answer is yours to give
 
 **Where it came from.** When we find a task that might suit you, the email has a link to accept and a link to decline. While looking after that path for Josh Tan, we noticed the page answered the moment it opened. A stray tap was enough, and some mail programs open links by themselves to check them.
