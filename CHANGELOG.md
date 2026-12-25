@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · A kinder page when a link goes nowhere
+
+**Where it came from.** Josh Tan asked for a round of improvements to Sourceful, and looking around the site turned up a leftover. If you mistyped an address, we asked, "Did you forget to add the page to the router?" That was a note for a developer, and visitors were the ones reading it.
+
+**What we weighed.** Invitations and task offers reach people as long links in email, and those can get cut off along the way. So the page says what to do about that, as well as pointing home. We thought about having the server itself reply "not found", but it would need its own list of our pages, and the two lists could drift apart. We ask search engines to skip the page instead.
+
+**What changed.** An address that doesn't exist now gets a plain page in Sourceful's own style. It says we couldn't find the page, suggests opening the link from the original message again, and takes you home, or to your dashboard if you're signed in.
+
 ## December 25, 2026 · Your details stay with you
 
 **Where it came from.** Josh Tan asked for a fresh look at Sourceful as more people join. It showed that we were sharing more about members than anyone needs to see.
