@@ -29,7 +29,8 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - The practice accounts that come with the code work on a developer's own computer only.
 - A task's history says what happened, without showing anyone's address.
 - Our request logs keep less about people.
-- New tests check who can see what on every change.
+- Shared invites, like the fellowship's, are looked after by admins. Your own invites are still yours to revoke.
+- New tests check who can see and change what.
 
 ## December 24, 2026 · Automatic checks, and a working branch
 
