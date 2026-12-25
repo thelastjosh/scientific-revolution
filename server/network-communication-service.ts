@@ -51,6 +51,14 @@ export async function appendCommunicationEvent(input: {
   }
 }
 
+/** People quote what they answer, so a message can hold addresses too, including a task's own (`reply-…`). */
+function withoutAddresses(text: string): string {
+  return text
+    // A task's address is long, and mail programs wrap it. It always starts with the same few letters.
+    .replace(/reply-eyJ(?:[\w.\-=>\s]{0,600}?(?:@|%40)[\w.-]*|[\w.-]*)/gi, "[address]")
+    .replace(/[\w.!#$&'*+/=?^`{|}~%-]{1,64}(?:@|%40)[\w-]+(?:\.[\w-]+)*/g, "[address]");
+}
+
 export async function listCommunicationEventsForOrg(organizationId: string, limit = 100) {
   const db = getDb();
   if (!db) return [];
@@ -60,10 +68,20 @@ export async function listCommunicationEventsForOrg(organizationId: string, limi
     .where(eq(communicationEvents.organizationId, organizationId))
     .orderBy(desc(communicationEvents.occurredAt))
     .limit(limit);
-  // A match offer is between us and the person who gets it. The log shows that one went out.
-  return events.map((e) =>
-    e.threadKey.startsWith("match-offer:") ? { ...e, actorExternalHandle: null, payload: {} } : e,
-  );
+  // The log says what happened. How to reach someone stays between us and them, whoever saved the row.
+  return events.map((e) => {
+    const key = (text: string) =>
+      withoutAddresses(e.actorExternalHandle ? text.replaceAll(e.actorExternalHandle, "[address]") : text);
+    return {
+      ...e,
+      traceId: key(e.traceId),
+      dedupeKey: key(e.dedupeKey),
+      threadKey: key(e.threadKey),
+      actorExternalHandle: null,
+      body: withoutAddresses(e.body),
+      payload: {},
+    };
+  });
 }
 
 export async function syncTaskExternalRefs(input: {

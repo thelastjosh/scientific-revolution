@@ -406,6 +406,63 @@ test("a dispatch goes to that organization's own agent, signed", async () => {
   assert.equal(ourAgent.got.length, 2);
 });
 
+test("an organization's message log says what happened, and leaves out how to reach people", async () => {
+  const org = await newOrg();
+  const [volunteer, colleague, chatId] = [address("volunteer"), address("colleague"), `${Date.now()}`];
+  const token = encodeTaskEmailRouteToken({
+    taskId: org.taskId, ownerUserId: userIds.coordinator!, exp: Date.now() + minute,
+  });
+  const replyTo = `reply-${token}@example.org`;
+  // The rows as a sent email, a sent chat message and an organization's own agent save them.
+  const row = { organizationId: org.id, taskId: org.taskId, direction: "outbound", occurredAt: new Date() };
+  await db.insert(communicationEvents).values([
+    {
+      ...row, traceId: `handoff-${unique()}`, dedupeKey: `resend:handoff:${unique()}`, channel: "email",
+      threadKey: `email:task-${org.taskId}@example.org`, actorExternalHandle: volunteer, body: "Handoff: Task",
+      payload: { provider: "resend", replyTo },
+    },
+    {
+      ...row, traceId: `handoff-${unique()}`, dedupeKey: `telegram:handoff:${unique()}`, channel: "telegram",
+      threadKey: `telegram:${chatId}:7`, actorExternalHandle: chatId, body: "Handoff: Task by chat",
+      payload: { provider: "telegram", externalId: "7" },
+    },
+    {
+      ...row, direction: "inbound", traceId: unique(), dedupeKey: `email:${colleague}:${unique()}`, channel: "email",
+      threadKey: `email:${colleague}`, actorExternalHandle: colleague, body: "From the agent",
+      payload: { from: colleague },
+    },
+  ]);
+  // People quote what they answer, and mail programs wrap long lines or turn addresses into links.
+  const wrapped = `${replyTo.slice(0, 70)}\n> ${replyTo.slice(70)}`;
+  assert.equal((await applyInboundTaskEmailReply({
+    provider: "resend", externalEmailId: unique(), from: `Vol Unteer <${volunteer}>`, subject: `Re: ${replyTo}`,
+    bodyText: [
+      "I can start on Monday @ 9.", `Ask ${colleague}, too.`, `> To: ${replyTo}`, `> To: ${wrapped}`,
+      `> <mailto:${encodeURIComponent(replyTo)}>`, "See you then!",
+    ].join("\n"),
+    bodyHtml: null, messageIdForThread: `<${unique()}@example.org>`, recipientAddresses: [replyTo],
+  })).routed, true);
+
+  const r = await call("GET", `/api/org/${org.id}/network-events`, coordinator);
+  assert.equal(r.status, 200);
+  const [payloadPart, signature] = token.split(".") as [string, string];
+  for (const hidden of [volunteer, colleague, chatId, payloadPart.slice(0, 40), payloadPart.slice(-20), signature]) {
+    assert.ok(!r.body.includes(hidden));
+  }
+  const { events } = JSON.parse(r.body);
+  assert.equal(events.length, 4);
+  for (const e of events) {
+    assert.equal(e.taskId, org.taskId);
+    assert.equal(e.actorExternalHandle, null);
+    assert.deepEqual(e.payload, {});
+  }
+  const bodies = events.map((e: { body: string }) => e.body);
+  for (const body of ["Handoff: Task", "Handoff: Task by chat", "From the agent"]) assert.ok(bodies.includes(body));
+  const reply = bodies.find((b: string) => b.startsWith("I can start"));
+  assert.ok(reply.startsWith("I can start on Monday @ 9.\nAsk [address], too.\n"));
+  assert.ok(reply.endsWith("See you then!"));
+});
+
 test("the reference agent takes our dispatch, and refuses a wrong secret", async () => {
   const org = await newOrg();
   const baseUrl = await startReferenceAgent(org.secret);
