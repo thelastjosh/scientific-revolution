@@ -16,6 +16,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - We also note when an admin or reviewer opens a page or list with other people's details: the fellowship list, the member summary, the lists of accounts and profiles, an admin's own dashboard, and requests waiting for approval.
 - The record leaves out phone numbers, what messages say and secret keys.
 - The admin summary brings the newest 200 records instead of all of them.
+
 ## December 25, 2026 · Checking the moment you say yes
 
 **Where it came from.** Saying yes or no to a task is the moment Sourceful exists for, so it should work every time. Until now we only checked how tasks are matched to people, not what happens when someone answers.
