@@ -848,6 +848,67 @@ long day today`,
       { title: "Renew passport", who: null, lines: [11] },
     ],
   },
+  {
+    name: "three levels of bullets from Word",
+    text: `Next steps
+·\tVenue
+\to\tBo to ring the hall
+\t\t§\tAsk about parking
+\t\t§\tPay the deposit
+·\tPosters
+\to\tCheck the date with Cy`,
+    tasks: [
+      { title: "Ring the hall", who: "Bo", lines: [3] },
+      { title: "Ask about parking", lines: [4] },
+      { title: "Pay the deposit", lines: [5] },
+      { title: "Check the date with Cy", lines: [7] },
+    ],
+  },
+  {
+    name: "minutes with a blank line after every line",
+    text: `Next steps:
+
+Book hall
+
+https://hall.example.org/book
+
+12 January, 7pm
+
+Spare keys
+
+Any other business
+
+The gate squeaks
+
+Bo to fix the gate
+
+Date of next meeting
+
+12 January
+
+Village hall
+
+Kind regards
+
+Hana`,
+    tasks: [
+      { title: "Book hall", lines: [3] },
+      { title: "Spare keys", lines: [9], sure: "low" },
+      { title: "Fix the gate", who: "Bo", lines: [15] },
+    ],
+  },
+  {
+    name: "long lines in small letters",
+    text: `to do
+ring the hall about the broken heater in the small room upstairs
+ask the printers whether they can do the posters by next week too
+find out who has the keys to the cupboard at the back of the hall`,
+    tasks: [
+      { title: "Ring the hall about the broken heater in the small room upstairs", lines: [2] },
+      { title: "Ask the printers whether they can do the posters by next week too", due: "next week", lines: [3] },
+      { title: "Find out who has the keys to the cupboard at the back of the hall", lines: [4] },
+    ],
+  },
 ];
 
 for (const sample of SAMPLES) {
@@ -940,10 +1001,38 @@ test("leaves out what isn't a task", () => {
     "Ana: I'll let you know.\nBo: Thanks!\nAna: Bye.",
     "Order the food ✅",
     "- Order the food for\n  the party ✅",
+    "Order the food ✔️",
+    "- Order the food [x]\n- Order the cake [X]\nOrder the wine [x].",
+    "- Order the food (✅)\n- Order the cake ✅.\n- Order the wine. ✅\n- Order the tea. Done ✅",
+    "- Order the food; order the cake ✅",
+    "Next steps\n- 12 January\n- https://example.org/form",
     "Next steps\n\nWe were all a bit tired by the end so nothing much was decided but it was a good conversation",
     "   \n\t\n",
     "",
   ]) assert.deepEqual(extractTasks(text).tasks, [], text);
+});
+
+test("a tick at the end only ticks off its own sentence", () => {
+  for (const [text, title] of [
+    ["Please send the form to Lou today. Everything else is done ✅", "Send the form to Lou today"],
+    ["Hall is booked. Bo to print the posters by Friday. Flyers done ✅", "Print the posters by Friday"],
+    ["- Send invites to Bo by Friday. Hall booked ✅", "Send invites to Bo by Friday"],
+    ["- Hall booked ✅. Please send invites to Bo", "Send invites to Bo"],
+    ["[09:12] ana: Bo, please call Cy. Thanks ✔️\n[09:13] bo: ok", "Call Cy"],
+  ]) assert.equal(only(text!).title, title);
+});
+
+test("a to-do list ends where the message or that part of the minutes ends", () => {
+  for (const end of [
+    "Kind regards\n\nHana", "Thanks, Hana", "Sent from my iPhone", "AOB\n\nThe gate squeaks", "## Any other business\n\nThe gate squeaks",
+    "Date and time of next meeting\n\nVillage hall", "Apologies: Cy\n\nThe gate squeaks", "Attendees\n\nCy",
+  ]) assert.equal(only(`Next steps\n\nBook hall\n\n${end}`).title, "Book hall");
+  assert.equal(extractTasks("Next steps\n- Spare keys\nThanks!\n- New sign").tasks.length, 2, "thanks halfway");
+});
+
+test("knows the other bullets and boxes people paste", () => {
+  for (const mark of ["§ ", "► ", "▸ ", "→ ", "►"]) assert.equal(only(`Next steps\n${mark}Spare keys`).confidence, "medium", mark);
+  for (const box of ["🔲", "◻️"]) assert.match(only(`${box} Spare keys`).reason, /unticked checkbox/, box);
 });
 
 test("the same task twice is one, the same words for two people or two projects are two", () => {
@@ -998,6 +1087,8 @@ test("50,000 awkward characters stay quick, whatever they are", (t) => {
     "[09:12] ", "[09:12] a: b\n", "12/12/2026, 09:14 - ", "aa  9:12\n", "<a> ", "From a to b ", "today at ", "Aa/", "[Aa] ",
     "the meeting on Monday ", "aed by a on Monday ", "be a aed on Monday ", "after a on Monday ", "next week's ", "Action items: a\n- b\n",
     "would you mind ", "would you mind aing ", "any chance you could ", "can we get a ", "let a ", "at 3. ", "· a\n", "a ✅\n", "✓ a\n", "\ufe0f",
+    "a. a ✅ ", "a; ", "a; a ✅\n", "a [x] ", "- a. ✅\n", "🔲", "§ a\n", "→", "Next steps\nAOB\n", "Next steps\n\nThanks, Aa\n\n",
+    "https://a\n", "date a, ", "1/1/1 1:11 ",
     "A\n\n", `${"Aa ".repeat(20)}\n`, `${"a ".repeat(30)}\n`, "todo - a\nb\n",
     "next steps - ", "- Agenda\n  - a\n", "✅ Tasks\n", "please could a ", "agreed Aa would ",
   ];

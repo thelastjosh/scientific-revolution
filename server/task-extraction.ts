@@ -158,27 +158,37 @@ const CHAT_SPEAKER = /^(?:from )?(?:<([^<>]{1,40})>|([^:<>]{1,40}?)(?: to [^:]{1
 /** "Priya Shah  0:32" or "maya [9:12 AM]" on a line of its own, the way call recorders and chat apps write it. */
 const SPEAKER_LINE = new RegExp(`^(${NAME}|\\p{Ll}[\\p{L}\\d_.-]{0,30}),?(?: [-–—|])? [[(]?((?:${STAMP_DATE},?(?: at)? )?${CLOCK})[\\])]?$`, "u");
 const ONLY_NAME = new RegExp(`^${NAME}$`, "u");
-/** Word and Outlook paste their bullets as "·", a lone "o", or a sign from a font that isn't there (U+F0B7 and its neighbours). */
-const BULLET = /^(?:[•◦▪●‣·∙⁃■○➢\uF000-\uF0FF] ?|(?:[-*+–—o]|\(?(?:\d{1,3}|[a-z])[.)])(?: |$))/;
+/** Word and Outlook paste their bullets as "·", a lone "o" or "§", or a sign from a font that isn't there (U+F0B7 and its neighbours). */
+const BULLET = /^(?:[•◦▪●‣·∙⁃■○➢►▸→\uF000-\uF0FF] ?|(?:[-*+–—o§]|\(?(?:\d{1,3}|[a-z])[.)])(?: |$))/;
 const NUMBERED = /^\(?(?:\d{1,3}|[a-z])[.)](?: |$)/;
-const CHECKBOX = /^(?:\[[ xX✓✔]?\](?: |$)|[☐□⬜☑☒✅✔✓] ?)/;
-const UNTICKED = /^(?:\[ ?\]|[☐□⬜])/;
+const CHECKBOX = /^(?:\[[ xX✓✔]?\](?: |$)|(?:🔲|[☐□◻⬜☑☒✅✔✓]) ?)/;
+const UNTICKED = /^(?:\[ ?\]|🔲|[☐□◻⬜])/;
 const LABEL_WORDS = String.raw`action(?: items?| points?| needed| required)?|actions|to-?dos?|to do|task|next steps?|follow-?ups?`;
 const LABEL = new RegExp(`^(${LABEL_WORDS})(?: ?[([]([^()[\\]]{1,40})[)\\]]| (@?\\p{L}[\\p{L}'’.-]{0,30}(?: \\p{L}[\\p{L}'’.-]{0,30})?))? ?(?::|[-–—] )`, "iu");
 /** These name a list rather than one task, so "Next steps: website" above some bullets is their title. */
 const LIST_LABEL = /^(?:action (?:items|points)|actions|to-dos|to do|tasks|next steps|follow-?ups)(?: ?:| [-–—]) /i;
 const LOUD_LABEL = /^(TODO|ACTION|FOLLOWUP)(?= )/;
 const DONE = /^(?:done|completed|cancelled|canceled|dropped)(?: ?[:–—.,;!-]|$)|(?:[([]| [-–—] ?)(?:done|completed|cancelled|canceled)[)\]]?[.!]?$/i;
-/** "Order food ✅" */
-const TICKED_OFF = /[✅☑✔✓]$/;
+/** "Order food ✅", "Order food (✅)", "Order food [x]" */
+const TICKED_OFF = /(?:[✅☑✔✓]|(?:^| )\[[xX✓✔]\])\)?[.!]?$/;
+/** "Order food. ✅" or "Order food. Done ✅": this ticks off the sentence before it. */
+const ONLY_A_TICK = /^(?:done )?\(?(?:[✅☑✔✓]|\[[xX✓✔]\])\)?[.!]?$/i;
 const NOTHING = /^(?:none|n\/a|nothing|tbd|tbc|no actions?|no tasks?)(?: .{0,30})?[.!]?$/i;
 /** Tables, sentences and remarks, among the lines of a to-do list without bullets. */
 const NOT_AN_ITEM = /^\||^(?:[Ii]|[Ww]e|[Ii]t|[Tt]hey|[Hh]e|[Ss]he|[Tt]here)['’ ]|[.!?:,;]$/;
+/** Under a to-do heading these are still only news: the next meeting, or a date or a web address with nothing else. */
 const NEXT_MEETING = /^(?:date of )?next (?:meeting|call|session|catch-?up)\b/i;
+const ONLY_DATE_OR_LINK = new RegExp(`^(?:<?(?:https?://|www\\.)\\S+|(?:by )?(?:${WHEN}|${STAMP_DATE})(?:,? (?:at )?(?:${CLOCK}|\\d{1,2} ?[ap]m))?[.!]?)$`, "iu");
 const MAIL_HEADER = /^(from|to|cc|bcc|sent|date|subject|reply-to)\s?:/i;
 const WROTE = /^On .{1,300} wrote:$/;
-const SIGN_OFF =
-  /^(?:many thanks|thanks(?: so much| again| a lot)?|thank you|best|all the best|best regards|best wishes|(?:kind|warm|warmest) regards|regards|cheers|sincerely|warmly|yours|talk soon|take care) ?[,!.]?$/i;
+const GOODBYE =
+  "(?:many thanks|thanks(?: so much| again| a lot)?|thank you|best|all the best|best regards|best wishes|(?:kind|warm|warmest) regards|regards|cheers|sincerely|warmly|yours|talk soon|take care)";
+const SIGN_OFF = new RegExp(`^${GOODBYE} ?[,!.]?$`, "i");
+/** The end of a message on one line: "Thanks, Hana", "Thanks all!", "Sent from my iPhone". */
+const LAST_LINE = new RegExp(`^(?:${GOODBYE}(?:,? (?:all|everyone|team)|, \\p{L}[\\p{L}'’-]{0,30}) ?[,!.]?|sent from my .{1,40})$`, "iu");
+/** Where a list of actions is over in most minutes, even without a blank line or a mark that says it's a heading. */
+const MINUTES_HEADING =
+  /^#{0,6} ?(?:(?:(?:any )?other business(?: \(aob\))?|a\.?o\.?b\.?|date[a-z, ]{0,25} of (?:the )?next meeting|apologies(?: for absence)?|attendees|present|participants|absent|in attendance) ?(?::|$)|(?:next meeting|matters arising|discussion) ?:?$)/i;
 const PEOPLE_LINE = /^[*#\s]{0,6}(?:attendees|present|participants|attending|in attendance|on the call)(?: \([^()]{0,30}\))?[*\s]{0,3}(?::|- |$)[*\s]{0,3}/i;
 const GREETING = new RegExp(`^(?:hi|hello|hey|dear) (${NAME})[,!:]?$`, "iu");
 
@@ -747,6 +757,17 @@ function sentences(text: string): Array<{ text: string; at: number }> {
   return out;
 }
 
+/** Which sentences are ticked off? A tick says nothing about the sentences before its own. */
+function ticks(parts: Array<{ text: string }>): boolean[] {
+  const ticked: boolean[] = [];
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const { text } = parts[i]!;
+    // "Book the band; pay the drummer ✅" is one sentence.
+    ticked[i] = TICKED_OFF.test(text) || ONLY_A_TICK.test(parts[i + 1]?.text ?? "") || (text.endsWith(";") && ticked[i + 1] === true);
+  }
+  return ticked;
+}
+
 const sameWords = (s: string) => s.toLowerCase().replace(PUNCTUATION, " ").trim();
 const cut = (s: string, max: number) => {
   if (s.length <= max) return s;
@@ -824,6 +845,8 @@ function carriesOn(previous: string, line: string, wrapped: boolean, loose: bool
   if (/[.!?:;]$/.test(previous)) return false;
   return (CONNECTORS.has(last) && !(loose && own())) || (wrapped && !own());
 }
+
+const allTicked = (text: string) => TICKED_OFF.test(text) && ticks(sentences(text)).every(Boolean);
 
 const withoutMarks = (line: string) => line.replace(/\*\*|`/g, "");
 
@@ -915,6 +938,17 @@ function toBlocks(lines: string[], people: People): Block[] {
     const turn = readTurn(text, (lines[i - 1] ?? "").trim());
     if (signature && !turn.stamped) continue;
     signature = false;
+    // These end a to-do list too, even when its lines have blank lines between them. "Thanks!" between two bullets doesn't.
+    const newPart = section.kind === "task" && MINUTES_HEADING.test(text);
+    const goodbye = section.kind === "task" && (SIGN_OFF.test(text) || LAST_LINE.test(text)) && !isItem(following[i]!);
+    if (newPart || goodbye) {
+      section = plain();
+      group = null;
+      owner = null;
+      bulletHeading = null;
+      current = null;
+      if (LAST_LINE.test(text)) continue;
+    }
     if (SIGN_OFF.test(text) || text === "--") {
       const name = (lines[i + 1] ?? "").trim();
       signature = text === "--" ? !BULLET.test(name) : NAME_LINE.test(name);
@@ -959,7 +993,7 @@ function toBlocks(lines: string[], people: People): Block[] {
       start(body, i + 1, {
         item: true, indent, parent,
         checkbox: box !== null,
-        done: ticked || struck || DONE.test(body) || TICKED_OFF.test(body) || (box === null && (parent?.done ?? false)),
+        done: ticked || struck || DONE.test(body) || allTicked(body) || (box === null && (parent?.done ?? false)),
       });
       // Someone ticking lines off in a list without bullets leaves the rest of the lines as they were.
       if (!bullet && ticked && section.kind === "task") section.hasLines = true;
@@ -1008,7 +1042,8 @@ function toBlocks(lines: string[], people: People): Block[] {
       enter(text, 8, "task");
       continue;
     }
-    const heading = labelled && !text.endsWith(":") && headingKind(text) === "neutral" ? null : readHeading(full.trim(), (lines[i + 1] ?? "").trim());
+    const heading = labelled && !text.endsWith(":") && headingKind(text) === "neutral" ? null
+      : readHeading(full.trim(), (lines[i + 1] ?? "").trim()) ?? (newPart && !text.includes(":") ? { name: text, level: 7 } : null);
     if (heading) {
       bulletHeading = null;
       enter(withoutMarks(heading.name), heading.level);
@@ -1090,13 +1125,16 @@ function ownerAtEnd(text: string, people: People): string | null {
 
 function judgeBlock(block: Block, people: People): Found[] {
   const { section } = block;
-  if (block.done || TICKED_OFF.test(block.text) || section.kind === "closed") return [];
+  if (block.done || section.kind === "closed") return [];
   if (NOTHING.test(block.text)) return [];
   const listed = section.kind === "task";
   const out: Found[] = [];
   let lineAt = 0;
 
-  sentences(block.text).forEach((sentence, n) => {
+  const parts = sentences(block.text);
+  const ticked = ticks(parts);
+  parts.forEach((sentence, n) => {
+    if (ticked[n]) return;
     const { text } = sentence;
     const endAt = sentence.at + text.length;
     while (block.starts[lineAt + 1] && block.starts[lineAt + 1]!.at <= sentence.at) lineAt += 1;
@@ -1122,7 +1160,7 @@ function judgeBlock(block: Block, people: People): Found[] {
         signals = signals.map((s) => ({ ...s, confidence: "high", reason: "It's an unticked checkbox." }));
       } else if (isGroup) {
         signals = [];
-      } else if (signals.length === 0 && !block.parent?.task && section.kind !== "quiet" && !NEXT_MEETING.test(text)) {
+      } else if (signals.length === 0 && !block.parent?.task && section.kind !== "quiet" && !NEXT_MEETING.test(text) && !ONLY_DATE_OR_LINK.test(text)) {
         // "The site is down", "Booked the hall".
         const tokens = tokenize(text);
         const statement = tokens.some((t) => STATEMENT.has(t.lower)) || (/[^e]ed$/.test(tokens[0]?.lower ?? "") && (ARTICLES.has(tokens[1]?.lower ?? "") || tokens[1]?.lower.endsWith("ing")));
@@ -1134,7 +1172,7 @@ function judgeBlock(block: Block, people: People): Found[] {
       } else if (listed) {
         signals = signals.map((s) => ({ ...s, confidence: "high", reason: s.who ? s.reason : `It's listed under “${section.name}”.` }));
       }
-    } else if (block.listLine && n === 0 && signals.length === 0 && !NEXT_MEETING.test(block.text)) {
+    } else if (block.listLine && n === 0 && signals.length === 0 && !NEXT_MEETING.test(block.text) && !ONLY_DATE_OR_LINK.test(text)) {
       signals = [{ title: text, who: null, confidence: "low", reason: `It's listed under “${section.name}”, but it could be a note.`, firm: false }];
     } else if (listed && !block.item) {
       signals = signals.map((s) => ({

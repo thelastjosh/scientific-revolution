@@ -12,7 +12,7 @@ To keep ourselves honest we wrote ten short made-up documents (meeting notes, em
 
 A careful second reading then found plenty we still lost: chats copied from a phone, headings with a date in them, lists without bullets, "Please could you ...". So we wrote ten more documents like those, and fixed the rules until all 94 of their tasks were found. We tuned the rules on nearly all twenty, so expect real notes to be harder. The tests count this on every run, and the gaps we know about are listed in `TODOS.md`.
 
-Another careful reading tried 22 new notes, and the rules found 72 of their 87 tasks and got 5 wrong. The losses had patterns: bullets pasted from Outlook and Word, things ticked off with an emoji, a blank line between items, and long lines without bullets. We fixed those, and wrote fifteen more notes to check. The rules as they stood found 33 of the 52 tasks in those and got 3 wrong. Now they find 49 and get none wrong, but by then we had learned from those notes too.
+Two more careful readings, on fresh notes, found losses with patterns: bullets pasted from Outlook and Word, things ticked off with an emoji, a blank line between items, and long lines without bullets. Some of our first fixes went too far. One ✅ at the end of a paragraph hid open tasks before it, and a list with blank lines ran on into the sign-off. Now a tick only counts for its own sentence, and a list ends at "Kind regards" or "Any other business". Each of these has its own test.
 
 **What changed.**
 
