@@ -1,6 +1,7 @@
 import { getAgentMailClient, getAgentMailInboxId } from "./agentmail-client";
 import { getEmailProvider, emailNotConfiguredReason, type EmailProviderId } from "./email-provider";
 import { getOutboundFromEmail } from "./from-address";
+import { oneLine } from "./html";
 import { getResendClient } from "./resend-client";
 
 export type SendAppEmailInput = {
@@ -72,7 +73,8 @@ async function sendViaAgentMail(input: SendAppEmailInput): Promise<SendAppEmailR
   }
 }
 
-export async function sendAppEmail(input: SendAppEmailInput): Promise<SendAppEmailResult> {
+export async function sendAppEmail(email: SendAppEmailInput): Promise<SendAppEmailResult> {
+  const input = { ...email, subject: oneLine(email.subject) };
   const provider = getEmailProvider();
   if (!provider) {
     return { ok: false, provider: null, reason: emailNotConfiguredReason() };

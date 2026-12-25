@@ -129,28 +129,23 @@ export function registerNetworkRoutes(app: Express): void {
     if (!agent) {
       return res.status(401).json({ message: "Invalid or missing agent signature" });
     }
-    try {
-      const out = await appendCommunicationEvent({
-        organizationId: body.organizationId,
-        traceId: body.traceId,
-        dedupeKey: body.dedupeKey,
-        direction: body.direction,
-        channel: body.channel,
-        threadKey: body.threadKey,
-        taskId: body.taskId ?? null,
-        actorExternalHandle: body.actorExternalHandle ?? null,
-        body: body.body,
-        payload: body.payload,
-        occurredAt: body.occurredAtIso ? new Date(body.occurredAtIso) : undefined,
-      });
-      return res.status(out.duplicate ? 200 : 201).json({
-        id: out.event.id,
-        duplicate: out.duplicate,
-      });
-    } catch (e) {
-      console.error("[internal/network/append-event]", e);
-      return res.status(500).json({ message: "Failed to append event" });
-    }
+    const out = await appendCommunicationEvent({
+      organizationId: body.organizationId,
+      traceId: body.traceId,
+      dedupeKey: body.dedupeKey,
+      direction: body.direction,
+      channel: body.channel,
+      threadKey: body.threadKey,
+      taskId: body.taskId ?? null,
+      actorExternalHandle: body.actorExternalHandle ?? null,
+      body: body.body,
+      payload: body.payload,
+      occurredAt: body.occurredAtIso ? new Date(body.occurredAtIso) : undefined,
+    });
+    return res.status(out.duplicate ? 200 : 201).json({
+      id: out.event.id,
+      duplicate: out.duplicate,
+    });
   });
 
   app.post("/internal/network/task-sync", async (req: Request, res: Response) => {
@@ -163,17 +158,12 @@ export function registerNetworkRoutes(app: Express): void {
     if (!agent) {
       return res.status(401).json({ message: "Invalid or missing agent signature" });
     }
-    try {
-      const out = await syncTaskExternalRefs({
-        organizationId: body.organizationId,
-        taskId: body.taskId,
-        externalRefs: body.externalRefs,
-      });
-      return res.json(out);
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      return res.status(status).json({ message: (e as Error).message });
-    }
+    const out = await syncTaskExternalRefs({
+      organizationId: body.organizationId,
+      taskId: body.taskId,
+      externalRefs: body.externalRefs,
+    });
+    return res.json(out);
   });
 
   app.post("/internal/network/heartbeat", async (req: Request, res: Response) => {
@@ -220,18 +210,13 @@ export function registerNetworkRoutes(app: Express): void {
     if (!agent) {
       return res.status(401).json({ message: "Invalid or missing agent signature" });
     }
-    try {
-      const row = await createApprovalRequest({
-        organizationId: body.organizationId,
-        traceId: body.traceId,
-        requestKind: body.requestKind,
-        payload: body.payload,
-      });
-      return res.status(201).json({ id: row.id, status: row.status });
-    } catch (e) {
-      console.error("[internal/network/approval-requests]", e);
-      return res.status(500).json({ message: "Failed to record approval request" });
-    }
+    const row = await createApprovalRequest({
+      organizationId: body.organizationId,
+      traceId: body.traceId,
+      requestKind: body.requestKind,
+      payload: body.payload,
+    });
+    return res.status(201).json({ id: row.id, status: row.status });
   });
 
   app.get("/api/admin/network/agents", async (req: Request, res: Response) => {
@@ -407,88 +392,73 @@ export function registerNetworkRoutes(app: Express): void {
   });
 
   app.get("/api/org/:organizationId/network-agent", async (req: Request, res: Response) => {
-    try {
-      await assertOrgCoordinator(req, req.params.organizationId);
-      const agent = await getAgentByOrganizationId(req.params.organizationId);
-      if (!agent) {
-        return res.json({ registered: false });
-      }
-      return res.json({
-        registered: true,
-        id: agent.id,
-        runtimeKind: agent.runtimeKind,
-        baseUrl: agent.baseUrl,
-        status: agent.status,
-        managedBy: agent.managedBy,
-        networkApiLevel: agent.networkApiLevel,
-        capabilityManifest: agent.capabilityManifest,
-        lastHeartbeatAt: agent.lastHeartbeatAt?.toISOString() ?? null,
-        signingSecretPreview: maskSigningSecret(agent.signingSecret),
-      });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
+    await assertOrgCoordinator(req, req.params.organizationId);
+    const agent = await getAgentByOrganizationId(req.params.organizationId);
+    if (!agent) {
+      return res.json({ registered: false });
     }
+    return res.json({
+      registered: true,
+      id: agent.id,
+      runtimeKind: agent.runtimeKind,
+      baseUrl: agent.baseUrl,
+      status: agent.status,
+      managedBy: agent.managedBy,
+      networkApiLevel: agent.networkApiLevel,
+      capabilityManifest: agent.capabilityManifest,
+      lastHeartbeatAt: agent.lastHeartbeatAt?.toISOString() ?? null,
+      signingSecretPreview: maskSigningSecret(agent.signingSecret),
+    });
   });
 
   app.put("/api/org/:organizationId/network-agent", async (req: Request, res: Response) => {
-    try {
-      await assertOrgCoordinator(req, req.params.organizationId);
-      const parsed = orgRegisterSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ message: parsed.error.flatten() });
-      }
-      const out = await upsertOrganizationAgent({
-        organizationId: req.params.organizationId,
-        runtimeKind: parsed.data.runtimeKind,
-        baseUrl: parsed.data.baseUrl,
-        capabilityManifest: parsed.data.capabilityManifest,
-        managedBy: parsed.data.managedBy,
-      });
-      return res.json({
-        agent: {
-          id: out.agent.id,
-          organizationId: out.agent.organizationId,
-          runtimeKind: out.agent.runtimeKind,
-          baseUrl: out.agent.baseUrl,
-          status: out.agent.status,
-          managedBy: out.agent.managedBy,
-        },
-        signingSecret: out.signingSecret,
-        signingSecretNote:
-          out.signingSecret === null
-            ? "Unchanged. Use admin rotate-secret to issue a new secret."
-            : "Store this secret with your agent; it is not shown again.",
-      });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
+    await assertOrgCoordinator(req, req.params.organizationId);
+    const parsed = orgRegisterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.flatten() });
     }
+    const out = await upsertOrganizationAgent({
+      organizationId: req.params.organizationId,
+      runtimeKind: parsed.data.runtimeKind,
+      baseUrl: parsed.data.baseUrl,
+      capabilityManifest: parsed.data.capabilityManifest,
+      managedBy: parsed.data.managedBy,
+    });
+    return res.json({
+      agent: {
+        id: out.agent.id,
+        organizationId: out.agent.organizationId,
+        runtimeKind: out.agent.runtimeKind,
+        baseUrl: out.agent.baseUrl,
+        status: out.agent.status,
+        managedBy: out.agent.managedBy,
+      },
+      signingSecret: out.signingSecret,
+      signingSecretNote:
+        out.signingSecret === null
+          ? "Unchanged. Use admin rotate-secret to issue a new secret."
+          : "Store this secret with your agent; it is not shown again.",
+    });
   });
 
   app.get("/api/org/:organizationId/network-events", async (req: Request, res: Response) => {
-    try {
-      await assertOrgCoordinator(req, req.params.organizationId);
-      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
-      const events = await listCommunicationEventsForOrg(req.params.organizationId, limit);
-      res.json({
-        events: events.map((e) => ({
-          id: e.id,
-          traceId: e.traceId,
-          dedupeKey: e.dedupeKey,
-          direction: e.direction,
-          channel: e.channel,
-          threadKey: e.threadKey,
-          taskId: e.taskId,
-          actorExternalHandle: e.actorExternalHandle,
-          body: e.body,
-          payload: e.payload,
-          occurredAt: e.occurredAt.toISOString(),
-        })),
-      });
-    } catch (e: unknown) {
-      const status = (e as { status?: number }).status ?? 500;
-      res.status(status).json({ message: (e as Error).message });
-    }
+    await assertOrgCoordinator(req, req.params.organizationId);
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+    const events = await listCommunicationEventsForOrg(req.params.organizationId, limit);
+    res.json({
+      events: events.map((e) => ({
+        id: e.id,
+        traceId: e.traceId,
+        dedupeKey: e.dedupeKey,
+        direction: e.direction,
+        channel: e.channel,
+        threadKey: e.threadKey,
+        taskId: e.taskId,
+        actorExternalHandle: e.actorExternalHandle,
+        body: e.body,
+        payload: e.payload,
+        occurredAt: e.occurredAt.toISOString(),
+      })),
+    });
   });
 }

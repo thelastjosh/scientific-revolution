@@ -1,7 +1,7 @@
 import type { MatchmakingInput, MatchmakingOutput } from "@shared/matchmaking";
 
 export const RULES_V01_ID = "rules-v0.1";
-export const RULES_V01_VERSION = "0.1.0";
+export const RULES_V01_VERSION = "0.1.1";
 
 const MIN_SCORE = 0.12;
 const MIN_MARGIN = 0.03;
@@ -112,7 +112,10 @@ export function runRulesV01(input: MatchmakingInput): MatchmakingOutput {
       reasons.push(`skill overlap score ${score.toFixed(2)}`);
     }
 
+    // Sharing an organization strengthens a match but never makes one: on its own
+    // the boost is above MIN_SCORE, and would propose someone with a blank profile.
     if (
+      score > 0 &&
       input.task.organizationId &&
       candidate.organizationIds.includes(input.task.organizationId)
     ) {

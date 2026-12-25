@@ -64,6 +64,7 @@ export default function DashboardPage() {
   const tasks = dashboardQuery.data?.tasks ?? [];
   const people = dashboardQuery.data?.people ?? [];
   const organizations = dashboardQuery.data?.organizations ?? [];
+  const invitableOrganizations = organizations.filter((o) => o.canInvite);
 
   useEffect(() => {
     if (organizations.length > 0 && !newTaskOrgId) {
@@ -72,10 +73,10 @@ export default function DashboardPage() {
   }, [organizations, newTaskOrgId]);
 
   useEffect(() => {
-    if (activePane === "invites" && organizations.length > 0 && !inviteOrgId) {
-      setInviteOrgId(organizations[0]!.id);
+    if (activePane === "invites" && invitableOrganizations.length > 0 && !inviteOrgId) {
+      setInviteOrgId(invitableOrganizations[0]!.id);
     }
-  }, [activePane, organizations, inviteOrgId]);
+  }, [activePane, invitableOrganizations, inviteOrgId]);
   const workspaceSession = dashboardQuery.data?.workspaceSession ?? null;
   const messages = dashboardQuery.data?.workspaceMessages ?? [];
   const isAdmin = dashboardQuery.data?.isAdmin ?? false;
@@ -611,7 +612,7 @@ export default function DashboardPage() {
                   placeholder="Invitee email (optional)"
                   className="w-full border border-border bg-transparent px-2 py-2 text-xs"
                 />
-                {organizations.length > 0 ? (
+                {invitableOrganizations.length > 0 ? (
                   <label className="block space-y-1">
                     <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
                       Organization
@@ -622,21 +623,14 @@ export default function DashboardPage() {
                       className="w-full border border-border bg-transparent px-2 py-2 text-xs"
                     >
                       <option value="">(none)</option>
-                      {organizations.map((o) => (
+                      {invitableOrganizations.map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.name}
                         </option>
                       ))}
                     </select>
                   </label>
-                ) : (
-                  <input
-                    value={inviteOrgId}
-                    onChange={(e) => setInviteOrgId(e.target.value)}
-                    placeholder="Organization ID (optional)"
-                    className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                  />
-                )}
+                ) : null}
                 <input
                   value={inviteMaxUses}
                   onChange={(e) => setInviteMaxUses(e.target.value)}
