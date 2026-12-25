@@ -219,6 +219,41 @@ test("notes that changed anywhere don't make the same tasks twice", async () => 
   }
 });
 
+test("a task we already know is recognized when the notes give it another title", async () => {
+  const notes = "Next steps\n- Ana: chairs\n- Bo: leaflets\n- Book the hall";
+  for (const answer of ["lost after", "ok"] as const) {
+    const run = page(notes, () => answer);
+    await run.create();
+    assert.equal(run.server.length, 3);
+    run.answer = () => "ok";
+    run.find(`Attendees: Ana, Bo\n\n${notes}`);
+    const again = run.choices.items.filter((item) => !item.unsure);
+    assert.deepEqual(again.map((item) => [item.title, item.kept]), [["Chairs", false], ["Leaflets", false], ["Book the hall", false]]);
+    await run.create();
+    assert.equal(run.server.length, 3, answer);
+  }
+});
+
+test("one created under another title says so, and stays known after clearing the list", async () => {
+  const run = page(NOTES);
+  run.do({ type: "edit", id: run.item("Book").id, title: "Reserve the village room" });
+  await run.create();
+  run.do({ type: "clear" });
+  run.find(NOTES);
+  const again = run.item("Book");
+  assert.equal(again.kept, false);
+  assert.match(again.problem!, /already created this as “Reserve the village room”/);
+  assert.equal(hasWorkToLose(run.choices), false, "nothing touched yet");
+  run.find(NOTES.replace("Book the hall", "Reserve the village room"));
+  assert.match(run.item("Reserve").problem!, /already created this,/);
+
+  const lost = page(NOTES, () => "lost after");
+  await lost.create();
+  lost.do({ type: "clear" });
+  lost.find(NOTES);
+  assert.equal(lost.item("Book").kept, false, "it may exist");
+});
+
 test("we know what a new list would throw away", async () => {
   const run = page(NOTES);
   const { id, title, kept: ticked } = run.item("Book");
