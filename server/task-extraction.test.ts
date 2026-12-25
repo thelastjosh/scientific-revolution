@@ -710,6 +710,144 @@ Next meeting: 12 January 2027, 7pm`,
       { title: "Write to the choir next week", who: "Lucía", due: "next week", lines: [24] },
     ],
   },
+  {
+    name: "pasted from Outlook and Word",
+    text: `Quick notes from this morning about the residential.
+
+·         Fatima to ring the activity centre by Friday
+·         Coach is booked, 7:45 from the lower gate
+\uF0B7\tBo to book the room
+o\tCy to order the badges
+•Chase the caterer
+
+Owen, could you also let the kitchen know we need 48 lunches?`,
+    tasks: [
+      { title: "Ring the activity centre by Friday", who: "Fatima", due: "Friday", lines: [3] },
+      { title: "Book the room", who: "Bo", lines: [5] },
+      { title: "Order the badges", who: "Cy", lines: [6] },
+      { title: "Chase the caterer", who: null, lines: [7] },
+      { title: "Let the kitchen know we need 48 lunches", who: "Owen", lines: [9] },
+    ],
+  },
+  {
+    name: "ticked off in every way",
+    text: `✅ Action items
+- ☑️ Email Bo
+- ✓ Call Ana
+- ✔️ Post the keys
+- Order food ✅
+- ☐ Pay Cy
+- ⬜ Print the map
+
+To do
+
+Passport photos
+Ring Mum about Sunday
+☑️ Pay the council
+Birthday card for Theo ✅
+New bike lock`,
+    tasks: [
+      { title: "Pay Cy", lines: [6], sure: "high" },
+      { title: "Print the map", lines: [7], sure: "high" },
+      { title: "Passport photos", lines: [11], sure: "low" },
+      { title: "Ring Mum about Sunday", lines: [12] },
+      { title: "New bike lock", lines: [15], sure: "low" },
+    ],
+  },
+  {
+    name: "a blank line below the heading, or between the items",
+    text: `Next steps
+
+Projector for room 2
+Bo to book the van
+
+Other news
+The hall looks great
+
+## Next steps
+
+Skip for the old shed
+
+Bola to price up water butts
+
+Emails to the waiting list
+
+Ask the council about the hedge
+
+It was good to see everyone and we hope the rain stays away
+
+Members present
+Ana`,
+    tasks: [
+      { title: "Projector for room 2", who: null, lines: [3], sure: "low" },
+      { title: "Book the van", who: "Bo", lines: [4] },
+      { title: "Skip for the old shed", who: null, lines: [11], sure: "low" },
+      { title: "Price up water butts", who: "Bola", lines: [13] },
+      { title: "Emails to the waiting list", who: null, lines: [15], sure: "low" },
+      { title: "Ask the council about the hedge", who: null, lines: [17] },
+    ],
+  },
+  {
+    name: "long lines without bullets",
+    text: `Next steps
+Ana to send the revised budget to the whole committee
+Projector for room 2
+Spare keys for the two new caretakers and the hall team
+Rework the pricing page so the free tier is the first thing people see, and drop the comparison table
+Excavate the old scripts from the shared drive and see which of them still run on the new version of the site
+Chat with legal about the new terms`,
+    tasks: [
+      { title: "Send the revised budget to the whole committee", who: "Ana", lines: [2] },
+      { title: "Projector for room 2", lines: [3], sure: "low" },
+      { title: "Spare keys for the two new caretakers and the hall team", lines: [4], sure: "low" },
+      { title: "Rework the pricing page so the free tier is the first thing people see, and drop the comparison table", lines: [5] },
+      { title: "Excavate the old scripts from the shared drive and see which of them still run on the new version of the site", lines: [6], sure: "low" },
+      { title: "Chat with legal about the new terms", lines: [7] },
+    ],
+  },
+  {
+    name: "wrapped lines without bullets",
+    text: `Thanks for coming on Tuesday. It was good to see so many of you there and
+to hear how the garden has been going since the summer. We covered a lot
+of ground.
+
+Next steps
+
+We will send the first draft of the lease to the landlord and copy in Mr
+Okonkwo and the two trustees who looked at it last time.
+Bola to ask the nursery whether they can spare any raised beds for the
+Tuesday group, and to say when we could collect them.
+Water butts`,
+    tasks: [
+      { title: "Send the first draft of the lease to the landlord and copy in Mr Okonkwo and the two trustees who looked at it last time", lines: [7, 8] },
+      { title: "Ask the nursery whether they can spare any raised beds for the Tuesday group, and to say when we could collect them", who: "Bola", lines: [9, 10] },
+      { title: "Water butts", lines: [11] },
+    ],
+  },
+  {
+    name: "other ways to ask, in a chat",
+    text: `rob — Today at 9:14 AM
+morning all, the demo is Thursday at 3. Would someone be able to test the projector?
+dex — Today at 9:16 AM
+would you mind sending me the new address?
+any chance you could post the timetable too?
+rob — Today at 9:21 AM
+i'll turn off the old bot
+can we get a rule about spoilers? can we get started?
+
+Grateful if you could water the plants.
+todo - renew passport
+long day today`,
+    tasks: [
+      { title: "Test the projector", who: null, lines: [2] },
+      { title: "Send me the new address", who: null, lines: [4] },
+      { title: "Post the timetable too", who: null, lines: [5] },
+      { title: "Turn off the old bot", who: "rob", lines: [7] },
+      { title: "Get a rule about spoilers", who: null, lines: [8], sure: "low" },
+      { title: "Water the plants", who: null, lines: [10] },
+      { title: "Renew passport", who: null, lines: [11] },
+    ],
+  },
 ];
 
 for (const sample of SAMPLES) {
@@ -796,6 +934,13 @@ test("leaves out what isn't a task", () => {
     "Please find attached the slides.",
     "Please don't hesitate to contact us.",
     "How to join\n1. Fill in the form\n2. Send it to us",
+    "Why members love us\n✔️ Free coffee\n✔️ Open late",
+    "Can we get started? Can we help? Can we hear each other?",
+    "Let me know if I go quiet. Let the good times roll!",
+    "Ana: I'll let you know.\nBo: Thanks!\nAna: Bye.",
+    "Order the food ✅",
+    "- Order the food for\n  the party ✅",
+    "Next steps\n\nWe were all a bit tired by the end so nothing much was decided but it was a good conversation",
     "   \n\t\n",
     "",
   ]) assert.deepEqual(extractTasks(text).tasks, [], text);
@@ -852,9 +997,11 @@ test("50,000 awkward characters stay quick, whatever they are", (t) => {
     "need to ", "'", "’ll", "On a wrote:", "On ", "From: ", "Best,\n", "Attendees: Aa,", "owner: ", "\u200b", "\u00a0", "😀",
     "[09:12] ", "[09:12] a: b\n", "12/12/2026, 09:14 - ", "aa  9:12\n", "<a> ", "From a to b ", "today at ", "Aa/", "[Aa] ",
     "the meeting on Monday ", "aed by a on Monday ", "be a aed on Monday ", "after a on Monday ", "next week's ", "Action items: a\n- b\n",
+    "would you mind ", "would you mind aing ", "any chance you could ", "can we get a ", "let a ", "at 3. ", "· a\n", "a ✅\n", "✓ a\n", "\ufe0f",
+    "A\n\n", `${"Aa ".repeat(20)}\n`, `${"a ".repeat(30)}\n`, "todo - a\nb\n",
     "next steps - ", "- Agenda\n  - a\n", "✅ Tasks\n", "please could a ", "agreed Aa would ",
   ];
-  const starts = ["", "- ", "Next steps:\n", "TODO: ", "Attendees: "];
+  const starts = ["", "- ", "Next steps:\n", "Next steps\n\n", "TODO: ", "Attendees: "];
   let slowest = { ms: 0, name: "" };
   const time = (name: string, text: string) => {
     const began = performance.now();

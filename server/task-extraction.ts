@@ -46,6 +46,7 @@ const VERBS = words(`
   help inspect insert liaise lock pitch proofread promote quote rebase recommend redraft reorder resend reset
   restart restock revisit
   settle tweak warn
+  chat dig grab let pair price rework
   transfer translate triage turn unblock update upgrade upload validate verify visit vote walk work wrap write`);
 
 /** Verbs that are just as often nouns ("Review the plan" is a task, "Review went well" is not). */
@@ -57,7 +58,7 @@ const NOUNS_TOO = words(`
   research reserve review run scan schedule scope screen secure set setup ship show sign sketch sort source split
   sponsor stage start stop store supply support survey switch target test track train transfer turn update upgrade
   bump chair charge count credit export help import load lock pack paint pitch plant practice prototype quote rent return
-  ring swap text trim wash water
+  ring swap text trim wash water chat pair price
   visit vote walk work wrap complete clean clear correct double-check email finish`);
 
 /** The word after a verb that shows it really is a verb. */
@@ -101,6 +102,7 @@ const NOT_NAMES = words(`
   speakers volunteers people staff visitors guests customers users attendance doors event events workshop session
   report documents document slides deck draft step steps part section chapter item option plan data
   me urgent optional draft wip new blocked high medium low critical note fyi btw nb correction link
+  any grateful appreciate appreciated
   zoom slack google email emails invoice invoices payment payments work week month year grant grants`);
 /** On that list, but people are called this too. Somebody has to be addressed or listed by it before it counts. */
 const ALSO_NAMES = words("april may june august grant");
@@ -128,7 +130,7 @@ const NAME_LINE = new RegExp(String.raw`^\p{Lu}[^.!?:]{0,60}$`, "u");
 const MENTION = new RegExp(String.raw`^@[\p{L}\d_.-]{2,40}$`, "u");
 const HEADING_START = new RegExp(String.raw`^(?:\d{1,2}[.)] ?|[^\p{L}]{1,4})`, "u");
 const OWNER_AT_END = new RegExp(String.raw`( [-–—] |\(|\[| @|owner: ?|assigned to )(\p{L}[\p{L}'’ .-]{0,40})[)\]]?[.!]?$`, "iu");
-const ABBREVIATION = new RegExp(String.raw`^(?:\p{L}|e\.g|i\.e|a\.m|p\.m|etc|vs|dr|mr|mrs|ms|prof|st|no|approx|inc|ltd|\d{1,2})$`, "iu");
+const ABBREVIATION = new RegExp(String.raw`^(?:\p{L}|e\.g|i\.e|a\.m|p\.m|etc|vs|dr|mr|mrs|ms|prof|st|no|approx|inc|ltd)$`, "iu");
 
 const DAY = "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)";
 const MONTH =
@@ -146,7 +148,7 @@ const TIMING = new RegExp(`\\b(?:on (${DAY}(?:,? ${CALENDAR})?|${CALENDAR})|(${S
 
 const NAME = String.raw`\p{Lu}[\p{L}'’.-]{0,30}(?: \p{Lu}[\p{L}'’.-]{0,30}){0,2}`;
 const CLOCK = String.raw`\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d{1,3})?)?Z?(?: ?[AaPp][Mm])?`;
-const STAMP_DATE = String.raw`(?:(?:${DAY},? )?(?:\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?|${CALENDAR})|${DAY}|today|yesterday)`;
+const STAMP_DATE = String.raw`(?:(?:${DAY},? )?(?:\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?|${CALENDAR})|${DAY}|[Tt]oday|[Yy]esterday)`;
 const STAMP = `(?:${STAMP_DATE},?(?: at)?[ T])?${CLOCK}(?:,? ${STAMP_DATE})?`;
 /** "[09:12]", "12/12/2026, 09:14 - ", "[2026-12-12 09:14:22]": how chats and recordings mark a new message. */
 const TIMESTAMP = new RegExp(`^[[(]?${STAMP}(?:[\\])]| ?[-–|](?= )|(?= |$)) ?`, "iu");
@@ -156,15 +158,22 @@ const CHAT_SPEAKER = /^(?:from )?(?:<([^<>]{1,40})>|([^:<>]{1,40}?)(?: to [^:]{1
 /** "Priya Shah  0:32" or "maya [9:12 AM]" on a line of its own, the way call recorders and chat apps write it. */
 const SPEAKER_LINE = new RegExp(`^(${NAME}|\\p{Ll}[\\p{L}\\d_.-]{0,30}),?(?: [-–—|])? [[(]?((?:${STAMP_DATE},?(?: at)? )?${CLOCK})[\\])]?$`, "u");
 const ONLY_NAME = new RegExp(`^${NAME}$`, "u");
-const BULLET = /^(?:[-*+•◦▪●‣–—]|\(?(?:\d{1,3}|[a-z])[.)])(?: |$)/;
-const CHECKBOX = /^(?:\[([ xX✓✔]?)\]|([☐☑☒✅✔]))(?: |$)/;
+/** Word and Outlook paste their bullets as "·", a lone "o", or a sign from a font that isn't there (U+F0B7 and its neighbours). */
+const BULLET = /^(?:[•◦▪●‣·∙⁃■○➢\uF000-\uF0FF] ?|(?:[-*+–—o]|\(?(?:\d{1,3}|[a-z])[.)])(?: |$))/;
+const NUMBERED = /^\(?(?:\d{1,3}|[a-z])[.)](?: |$)/;
+const CHECKBOX = /^(?:\[[ xX✓✔]?\](?: |$)|[☐□⬜☑☒✅✔✓] ?)/;
+const UNTICKED = /^(?:\[ ?\]|[☐□⬜])/;
 const LABEL_WORDS = String.raw`action(?: items?| points?| needed| required)?|actions|to-?dos?|to do|task|next steps?|follow-?ups?`;
 const LABEL = new RegExp(`^(${LABEL_WORDS})(?: ?[([]([^()[\\]]{1,40})[)\\]]| (@?\\p{L}[\\p{L}'’.-]{0,30}(?: \\p{L}[\\p{L}'’.-]{0,30})?))? ?(?::|[-–—] )`, "iu");
 /** These name a list rather than one task, so "Next steps: website" above some bullets is their title. */
 const LIST_LABEL = /^(?:action (?:items|points)|actions|to-dos|to do|tasks|next steps|follow-?ups)(?: ?:| [-–—]) /i;
 const LOUD_LABEL = /^(TODO|ACTION|FOLLOWUP)(?= )/;
 const DONE = /^(?:done|completed|cancelled|canceled|dropped)(?: ?[:–—.,;!-]|$)|(?:[([]| [-–—] ?)(?:done|completed|cancelled|canceled)[)\]]?[.!]?$/i;
+/** "Order food ✅" */
+const TICKED_OFF = /[✅☑✔✓]$/;
 const NOTHING = /^(?:none|n\/a|nothing|tbd|tbc|no actions?|no tasks?)(?: .{0,30})?[.!]?$/i;
+/** Tables, sentences and remarks, among the lines of a to-do list without bullets. */
+const NOT_AN_ITEM = /^\||^(?:[Ii]|[Ww]e|[Ii]t|[Tt]hey|[Hh]e|[Ss]he|[Tt]here)['’ ]|[.!?:,;]$/;
 const NEXT_MEETING = /^(?:date of )?next (?:meeting|call|session|catch-?up)\b/i;
 const MAIL_HEADER = /^(from|to|cc|bcc|sent|date|subject|reply-to)\s?:/i;
 const WROTE = /^On .{1,300} wrote:$/;
@@ -174,14 +183,14 @@ const PEOPLE_LINE = /^[*#\s]{0,6}(?:attendees|present|participants|attending|in 
 const GREETING = new RegExp(`^(?:hi|hello|hey|dear) (${NAME})[,!:]?$`, "iu");
 
 const TASK_HEADING =
-  /^(?:(?:key|our|my|open|immediate|agreed|proposed|remaining|outstanding|your) )?(?:actions?(?: items?| points?| steps?)?|next (?:steps?|actions?)|to-?dos?(?: list)?|to do(?: list)?|tasks?(?: list)?|follow-?ups?|things to do|what's next|homework|assignments)(?: (?:and|for|from|before|by|this|next|agreed|required|outstanding|arising|&).{0,80}| \([^()]{0,80}\))?$/;
+  /^(?:(?:key|our|my|open|immediate|agreed|proposed|remaining|outstanding|still|your) )?(?:actions?(?: items?| points?| steps?)?|next (?:steps?|actions?)|to-?dos?(?: list)?|to do(?: list)?|tasks?(?: list)?|follow-?ups?|things to do|what's next|homework|assignments)(?: (?:and|for|from|before|by|this|next|agreed|required|outstanding|arising|&).{0,80}| \([^()]{0,80}\))?$/;
 const CLOSED_HEADING =
   /^(?:attendees|present|participants|apologies|absent|attending|invited|on the call|accomplishments|what we did|references|links|resources|release notes|changelog|fixed|added|changed|removed)(?: (?:this|last|so|since|and|&|in|for|\().{0,40})?$/;
 /** Closed too, even as a bullet halfway down a list of actions. */
 const FINISHED_HEADING =
   /^(?:done|completed|finished|already done|shipped|out of scope|not doing|parking lot|cancelled|dropped)(?: (?:this|last|so|since|and|&|in|for|\().{0,40})?$/;
 const QUIET_HEADING =
-  /^(?:agenda|topics|decisions?(?: made)?|background|overview|context|goals?|objectives?|aims|values|principles|(?:open )?questions?|faq|ingredients|risks|(?:about|how to|how we|why|what is|who we are).{0,60})$/;
+  /^(?:agenda|topics|decisions?(?: made)?|background|overview|context|goals?|objectives?|aims|values|principles|(?:open )?questions?|faq|ingredients|risks|strengths|weaknesses|concerns|pros|cons|highlights|(?:about|how to|how we|why|what is|who we are).{0,60})$/;
 
 /** What can follow a date that says when to do it. "Next year's budget" and "end of year report" only name a thing. */
 const AFTER_A_DATE = new RegExp(
@@ -221,7 +230,7 @@ interface Block {
   /** Where each source line starts inside `text`. */
   starts: Array<{ at: number; line: number }>;
   item: boolean;
-  /** A short line in a to-do list without bullets. */
+  /** A line in a to-do list without bullets. */
   listLine: boolean;
   indent: number;
   checkbox: boolean;
@@ -242,6 +251,10 @@ interface Section {
   hasItems: boolean;
   /** Has lines without bullets that belong to it. */
   hasLines: boolean;
+  /** Those lines have a blank line between them. */
+  spaced: boolean;
+  /** Something else came after those lines. */
+  ended: boolean;
   grouped: boolean;
 }
 
@@ -339,7 +352,7 @@ interface Turn {
 /** Splits "[09:12] maya: can you ...", "Maya: can you ..." or "Maya Lopes  9:12 AM" into who and what. */
 function readTurn(text: string, previous: string): Turn {
   const alone = SPEAKER_LINE.exec(text);
-  if (alone && couldBeSpeaker(alone[1]!)) return { name: alone[1]!, rest: "", said: text, stamped: true, chat: /[[(]/.test(text) };
+  if (alone && couldBeSpeaker(alone[1]!)) return { name: alone[1]!, rest: "", said: text, stamped: true, chat: /[[(]| [-–—] (?:today|yesterday) at /i.test(text) };
   // "<maya> ..." has no time, but nothing else looks like it.
   // In subtitles the time is on the line before.
   const stamp = TIMESTAMP.exec(text) ?? /^(?=<[^<>\s]{1,30}> )/.exec(text) ?? (TIMESTAMP.test(previous) && !LETTER.test(previous) ? /^/.exec(text) : null);
@@ -401,7 +414,7 @@ function findPeople(lines: string[]): People {
     if (first && inFront && isVerb(words[toDo])) addPeople(people, first.word);
     if (!turn.name || !couldBeSpeaker(turn.name) || (!turn.stamped && ALSO_NAMES.has(turn.name.toLowerCase()))) return;
     // A name with a time beside it, or a "TODO:" after it, is a speaker. Anything looser has to come up twice.
-    const plain = turn.stamped && (ONLY_NAME.test(turn.name) || ((turn.said !== body || turn.rest !== "") && !turn.name.includes(" ")));
+    const plain = turn.stamped && (ONLY_NAME.test(turn.name) || (turn.chat && turn.said === body) || ((turn.said !== body || turn.rest !== "") && !turn.name.includes(" ")));
     const labelled = LABEL.test(turn.rest) || LOUD_LABEL.test(turn.rest);
     speakers.set(turn.name, (speakers.get(turn.name) ?? 0) + (plain || labelled ? 2 : 1));
   });
@@ -572,14 +585,23 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
     .filter((signal) => !/^(?:do|get) (?:it|that|this|so)\b(?! (?:from|to|into|with)\b).{0,30}$|^meet (?:again|on|at|in|next)\b/i.test(signal.title));
 }
 
+/** "Let the kitchen know" is something to do. "Let me know" and "let the games begin" aren't, unless they're given to someone. */
+const LET_BE = /^let (?:(?:me|us|you)\b|(?!.{0,80}\bknow\b))/i;
 const NOT_REQUESTS = words("see find note do contact visit get keep go accept");
-/** "Let's get started", "let's move on". */
-const SMALL_TALK = words("get go start move see take talk stop wrap");
+const YOU = words("you someone somebody anyone everyone everybody");
+/** "Let's get started", "let's move on". "Can we get a quote" is more than that. */
+const SMALL_TALK = /^(?:(?:go|start|move|see|take|talk|stop|wrap)\b|get (?:started|going|moving|back|into|to|on|this|it|that)\b)/i;
+
+/** "sending" to "send", "making" to "make", "booking" to "book", when it's something people ask for. */
+function plainVerb(token: Token | undefined): string | null {
+  const stem = /^([a-z]{2,20})ing$/.exec(token?.lower ?? "")?.[1];
+  return stem ? [stem, `${stem}e`, stem.slice(0, -1)].find((verb) => VERBS.has(verb)) ?? null : null;
+}
 
 /** "Can you send the file?", "Please review", "Don't forget to book the room", "Let's". */
 function readRequest(text: string, tokens: Token[], people: People): Signal | null {
   for (let i = 0; i < tokens.length; i += 1) {
-    if (!startsClause(tokens, i) && !["please", "if"].includes(tokens[i]!.lower)) continue;
+    if (!startsClause(tokens, i) && !["please", "if", "any"].includes(tokens[i]!.lower)) continue;
     let j = i;
     let who: string | null = null;
     const addressed = readOwner(tokens, i, people);
@@ -592,20 +614,30 @@ function readRequest(text: string, tokens: Token[], people: People): Signal | nu
     const asked = readOwner(tokens, j + 1, people);
     let suggestion = false;
     let reason = "";
+    let plain: string | null = null;
     if (i === 0 && at(0) === "need" && at(1) === "to") [verb, reason] = [skipFillers(tokens, j + 2), "It says this needs doing, but not who will do it."];
-    else if (["can", "could", "would", "will"].includes(at(0)) && ["you", "someone", "somebody", "anyone", "everyone", "everybody"].includes(at(1))) verb = skipFillers(tokens, j + 2);
-    else if (["can", "could"].includes(at(0)) && asked?.known) [verb, who] = [skipFillers(tokens, asked.next), asked.who];
+    else if (["can", "could", "would", "will"].includes(at(0)) && YOU.has(at(1))) {
+      const ask = skipFillers(tokens, j + 2);
+      const able = tokens[ask]?.lower === "be" && tokens[ask + 1]?.lower === "able";
+      verb = able ? skipFillers(tokens, ask + 3) : ask;
+      if (tokens[ask]?.lower === "mind") {
+        verb = skipFillers(tokens, ask + 1);
+        plain = plainVerb(tokens[verb]);
+      }
+    } else if (["can", "could"].includes(at(0)) && asked?.known) [verb, who] = [skipFillers(tokens, asked.next), asked.who];
     // "Please could the finance team check ...", "I'd be grateful if you could check ...".
     else if (["can", "could"].includes(at(0)) && tokens[j - 1]?.lower === "please" && at(1) !== "i") verb = [2, 3, 4, 5].map((n) => j + n).find((n) => isVerb(tokens[n])) ?? -1;
-    else if (at(0) === "if" && at(1) === "you" && at(2) === "could") verb = skipFillers(tokens, j + 3);
+    else if (at(0) === "if" && YOU.has(at(1)) && at(2) === "could") verb = skipFillers(tokens, j + 3);
+    else if (at(0) === "any" && at(1) === "chance" && YOU.has(at(2)) && ["can", "could"].includes(at(3))) verb = skipFillers(tokens, j + 4);
     else if (at(0) === "please" && !NOT_REQUESTS.has(tokens[skipFillers(tokens, j)]?.lower ?? "")) verb = skipFillers(tokens, j);
     else if (["remember", "reminder"].includes(at(0)) && at(1) === "to") verb = skipFillers(tokens, j + 2);
     else if (["don't", "dont"].includes(at(0)) && at(1) === "forget" && at(2) === "to") verb = skipFillers(tokens, j + 3);
     else if (["make", "be"].includes(at(0)) && at(1) === "sure" && ["to", "you"].includes(at(2))) verb = skipFillers(tokens, j + 3);
     else if (at(0) === "let's" || at(0) === "lets") [verb, suggestion] = [skipFillers(tokens, j + 1), true];
-    if (verb < 0 || !isVerb(tokens[verb]) || (suggestion && SMALL_TALK.has(tokens[verb]!.lower))) continue;
+    else if (at(0) === "can" && at(1) === "we" && tokens[skipFillers(tokens, j + 2) + 1]) [verb, suggestion] = [skipFillers(tokens, j + 2), true];
+    if (verb < 0 || !(plain || isVerb(tokens[verb])) || (suggestion && SMALL_TALK.test(text.slice(tokens[verb]!.start, tokens[verb]!.start + 40)))) continue;
     return {
-      title: text.slice(tokens[verb]!.start),
+      title: plain ? plain + text.slice(tokens[verb]!.start + tokens[verb]!.word.length) : text.slice(tokens[verb]!.start),
       who,
       confidence: suggestion ? "low" : "medium",
       reason: reason || (suggestion ? "Someone suggests doing it, but it isn't settled." : who ? `It asks ${who} to do it.` : "It asks someone to do it."),
@@ -706,7 +738,9 @@ function sentences(text: string): Array<{ text: string; at: number }> {
     // Not in the middle of an aside, unless the bracket was never closed.
     if (bracket >= 0 && i - bracket < 200) continue;
     const lastWord = text.slice(Math.max(from, i - 8), i).split(/[ (]/).pop()!;
-    if (c === "." && ABBREVIATION.test(lastWord)) continue;
+    // "3. Hiring", but not "the demo is Thursday at 3. Can someone ..."
+    const listNumber = /^\d{1,2}$/.test(lastWord) && text.slice(from, i).trim() === lastWord;
+    if (c === "." && (listNumber || ABBREVIATION.test(lastWord))) continue;
     push(i + 1);
   }
   push(text.length);
@@ -795,7 +829,7 @@ const withoutMarks = (line: string) => line.replace(/\*\*|`/g, "");
 
 function toBlocks(lines: string[], people: People): Block[] {
   const blocks: Block[] = [];
-  const plain = (): Section => ({ kind: "neutral", name: null, level: 0, hasItems: false, hasLines: false, grouped: false });
+  const plain = (): Section => ({ kind: "neutral", name: null, level: 0, hasItems: false, hasLines: false, spaced: false, ended: false, grouped: false });
   let section = plain();
   let group: string | null = null;
   let owner: string | null = null;
@@ -807,6 +841,10 @@ function toBlocks(lines: string[], people: People): Block[] {
   let signature = false;
   let inChat = false;
   const width = lines.reduce((widest, line) => Math.max(widest, Math.min(line.length, 100)), 0);
+  /** Was this line full, so that the first word of the next one wouldn't have fitted? */
+  const isFull = (line: string, next: string) => line.length >= 50 && line.length + next.trimStart().split(" ", 1)[0]!.length >= width;
+  // The longest line always looks full. Only lines that carry on in small letters show the text was really wrapped.
+  const wrapsOften = lines.filter((line, i) => LOWER_START.test((lines[i + 1] ?? "").trimStart()) && isFull(line, lines[i + 1]!)).length > 1;
   /** A bullet such as "2. Next steps" that works as a heading, until the next bullet of its kind. */
   let bulletHeading: { numbered: boolean; indent: number; before: Section } | null = null;
 
@@ -827,7 +865,7 @@ function toBlocks(lines: string[], people: People): Block[] {
       section.grouped = true;
       group = label;
     } else {
-      section = { kind, name: label, level, hasItems: false, hasLines: false, grouped: false };
+      section = { kind, name: label, level, hasItems: false, hasLines: false, spaced: false, ended: false, grouped: false };
       group = null;
     }
     current = null;
@@ -851,7 +889,6 @@ function toBlocks(lines: string[], people: People): Block[] {
     if (lines[i]!.trim()) ahead = lines[i]!;
   }
   const isItem = (line: string) => BULLET.test(line.trim()) || CHECKBOX.test(line.trim());
-  const isNumbered = (text: string) => /^\(?[\da-z]/.test(text) && BULLET.test(text);
 
   for (let i = 0; i < lines.length; i += 1) {
     const full = lines[i]!;
@@ -888,13 +925,13 @@ function toBlocks(lines: string[], people: People): Block[] {
 
     const bullet = BULLET.exec(text);
     // "✅ Action items" is a title with some decoration.
-    const decorated = !bullet && /^[✅☑✔] /.test(text) && headingKind(text) === "task" && following[i]!.trim()[0] !== text[0];
+    const decorated = !bullet && /^[✅☑✔✓] /.test(text) && headingKind(text) === "task" && following[i]!.trim()[0] !== text[0];
     const box = decorated ? null : CHECKBOX.exec(bullet ? text.slice(bullet[0].length).trimStart() : text);
     if (bullet || box) {
       const indent = full.length - full.trimStart().length;
       let body = bullet ? text.slice(bullet[0].length).trimStart() : text;
       if (box) body = body.slice(box[0].length).trimStart();
-      const numbered = isNumbered(text);
+      const numbered = NUMBERED.test(text);
       if (bulletHeading && bulletHeading.numbered === numbered && indent <= bulletHeading.indent) {
         section = bulletHeading.before;
         group = null;
@@ -903,7 +940,7 @@ function toBlocks(lines: string[], people: People): Block[] {
       }
       const next = following[i]!;
       const opens = isItem(next)
-        ? next.length - next.trimStart().length > indent || (numbered && !isNumbered(next.trim()))
+        ? next.length - next.trimStart().length > indent || (numbered && !NUMBERED.test(next.trim()))
         : numbered && next !== "" && section.kind !== "task";
       const kind = titlesList(body, people) ? "task" : headingKind(body, body.endsWith(":"));
       // Under "Next steps", "Agenda" is something to write. Only "Done" and the like end the list.
@@ -917,14 +954,16 @@ function toBlocks(lines: string[], people: People): Block[] {
       while (parents.length > 0 && parents[parents.length - 1]!.indent >= indent) parents.pop();
       const parent = parents[parents.length - 1] ?? null;
       if (parent) parent.hasChildren = true;
-      const ticked = box !== null && !/^\[ ?\]|^☐/.test(box[0]);
+      const ticked = box !== null && !UNTICKED.test(box[0]);
       const struck = body.startsWith("~~") && body.endsWith("~~");
       start(body, i + 1, {
         item: true, indent, parent,
         checkbox: box !== null,
-        done: ticked || struck || DONE.test(body) || (box === null && (parent?.done ?? false)),
+        done: ticked || struck || DONE.test(body) || TICKED_OFF.test(body) || (box === null && (parent?.done ?? false)),
       });
-      section.hasItems = true;
+      // Someone ticking lines off in a list without bullets leaves the rest of the lines as they were.
+      if (!bullet && ticked && section.kind === "task") section.hasLines = true;
+      else section.hasItems = true;
       parents.push(current!);
       continue;
     }
@@ -949,15 +988,16 @@ function toBlocks(lines: string[], people: People): Block[] {
     const labelled = LABEL.test(said) || LOUD_LABEL.test(said);
     // Typescript can't see that `start` sets `current`.
     const open = current as Block | null;
-    const listed = section.kind === "task" && !open?.item;
-    // A line was wrapped if the next word wouldn't have fitted on it.
-    const before = lines[i - 1]?.length ?? 0;
-    const wrapped = before >= 50 && before + text.split(" ", 1)[0]!.length >= width;
+    const listed = section.kind === "task" && !(section.hasItems && open?.item);
+    const before = lines[i - 1] ?? "";
+    // In a to-do list, a line that starts the way its items do is probably the next item.
+    const wrapped = isFull(before, text) && (!listed || (LOWER_START.test(text) ? !LOWER_START.test(open?.text ?? "") : wrapsOften));
+    const loose = listed || inChat || (open !== null && LABEL.test(open.text));
     const own = () => judgeSentence(text, people, speaker, listed).length > 0;
     const indented = open !== null && open.item && /^\s/.test(full);
-    if (open && !labelled && !name && open.starts.length < MAX_WRAPPED_LINES && (indented || carriesOn(lastLine, text, wrapped, listed || inChat, own)) && !/^#{1,6} /.test(text)) {
+    if (open && !labelled && !name && open.starts.length < MAX_WRAPPED_LINES && (indented || carriesOn(lastLine, text, wrapped, loose, own)) && !/^#{1,6} /.test(text)) {
       // An indented remark under a finished bullet is a sentence of its own.
-      const joint = carriesOn(lastLine, text, before >= 50, false, () => false) || /[.!?:;,]$/.test(lastLine) ? " " : ". ";
+      const joint = carriesOn(lastLine, text, before.length >= 50, false, () => false) || /[.!?:;,]$/.test(lastLine) ? " " : ". ";
       open.starts.push({ at: open.text.length + joint.length, line: i + 1 });
       open.text += joint + text;
       lastLine = text;
@@ -981,16 +1021,20 @@ function toBlocks(lines: string[], people: People): Block[] {
       enter(text, 8);
       continue;
     }
+    // With a blank line between the items, the next item stands alone too.
+    const nextInList = !section.ended && (!blankBefore || !section.hasLines || (section.spaced && !lines[i + 1]?.trim()));
+    if (!nextInList) section.ended = true;
     // Prose after a finished list means we have moved on, unless it's one more next step.
-    if (blankBefore && section.level >= 7 && (section.hasItems || section.hasLines) &&
+    if (blankBefore && section.level >= 7 && (section.hasItems || !nextInList) &&
       (section.kind !== "task" || judgeSentence(text, people, speaker, false).length === 0)) {
       section = plain();
       group = null;
       owner = null;
     }
-    const listLine = section.kind === "task" && !section.hasItems && !blankBefore && text.length <= 80 && !/^\||[.!?:,;]$/.test(text);
+    const listLine = section.kind === "task" && !section.hasItems && nextInList && !NOT_AN_ITEM.test(text);
+    if (listLine && !section.hasLines) section.spaced = !lines[i + 1]?.trim();
     if (listLine || section.kind === "closed") section.hasLines = true;
-    start(labelled || turn.chat ? said : text, i + 1, { listLine, speaker: name ? null : speaker });
+    start(labelled || turn.chat ? said : text, i + 1, { listLine, done: listLine && DONE.test(text), speaker: name ? null : speaker });
     parents = [];
   }
   return blocks;
@@ -1026,7 +1070,7 @@ function readSignals(text: string, people: People, speaker: string | null, inLis
   const single = commitments.length > 0
     ? null
     : readRequest(text, tokens, people) ?? readInstruction(text, tokens, people, inList) ?? readNeed(text, tokens);
-  const found = single ? [single] : commitments;
+  const found = (single ? [single] : commitments).filter((s) => (s.who && s.who !== speaker) || !LET_BE.test(s.title));
   const unsure = tokens.some((t) => HEDGES.has(t.lower));
   return unsure
     ? found.map((s) => ({ ...s, confidence: shift(s.confidence, -1), reason: `${s.reason} It may depend on something else.` }))
@@ -1046,7 +1090,7 @@ function ownerAtEnd(text: string, people: People): string | null {
 
 function judgeBlock(block: Block, people: People): Found[] {
   const { section } = block;
-  if (block.done || section.kind === "closed") return [];
+  if (block.done || TICKED_OFF.test(block.text) || section.kind === "closed") return [];
   if (NOTHING.test(block.text)) return [];
   const listed = section.kind === "task";
   const out: Found[] = [];
@@ -1090,7 +1134,7 @@ function judgeBlock(block: Block, people: People): Found[] {
       } else if (listed) {
         signals = signals.map((s) => ({ ...s, confidence: "high", reason: s.who ? s.reason : `It's listed under “${section.name}”.` }));
       }
-    } else if (block.listLine && signals.length === 0 && !NEXT_MEETING.test(block.text)) {
+    } else if (block.listLine && n === 0 && signals.length === 0 && !NEXT_MEETING.test(block.text)) {
       signals = [{ title: text, who: null, confidence: "low", reason: `It's listed under “${section.name}”, but it could be a note.`, firm: false }];
     } else if (listed && !block.item) {
       signals = signals.map((s) => ({
@@ -1191,7 +1235,8 @@ function describe(task: Found, lines: number[]): string {
 export function extractTasks(raw: string): { tasks: ExtractedTask[]; totalFound: number } {
   const lines = raw
     .slice(0, MAX_INPUT_CHARS)
-    .replace(/[\u200B\u2060\uFEFF]/g, "")
+    // Characters you can't see, such as the one that turns ✔ into an emoji.
+    .replace(/[\u200B\u2060\uFE0E\uFE0F\uFEFF]/g, "")
     .replace(/\u00A0/g, " ")
     .split(/\r\n?|\n/)
     .map((line) => {

@@ -44,6 +44,7 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 - Show every task that was found, with its confidence, reason and source lines, and let people accept, reject or edit each one in chat and the task pane. The dashboard still shows one, the clearest.
 - Things the rules can't read yet: tables, "you need to ...", "have a look at ...", "Ana said she will ...", and tasks in languages other than English.
 - Names that only turn up once, at the end or in front of something that isn't a verb ("Leaflets (Ana)", "Ana: leaflets"). They stay in the title, because "Kitchen: tiles" looks the same.
+- Lists without bullets that are split into groups by a blank line or a heading in capitals: only the first group is read as a list. "Need a third first aider" as a plain bullet isn't read either.
 - Titles that lean on the sentence before ("Dig it out"). The description has the full text.
 - Decide whether a model should have a second look when the rules find little or are unsure.
 

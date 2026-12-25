@@ -12,10 +12,13 @@ To keep ourselves honest we wrote ten short made-up documents (meeting notes, em
 
 A careful second reading then found plenty we still lost: chats copied from a phone, headings with a date in them, lists without bullets, "Please could you ...". So we wrote ten more documents like those, and fixed the rules until all 94 of their tasks were found. We tuned the rules on nearly all twenty, so expect real notes to be harder. The tests count this on every run, and the gaps we know about are listed in `TODOS.md`.
 
+Another careful reading tried 22 new notes, and the rules found 72 of their 87 tasks and got 5 wrong. The losses had patterns: bullets pasted from Outlook and Word, things ticked off with an emoji, a blank line between items, and long lines without bullets. We fixed those, and wrote fifteen more notes to check. The rules as they stood found 33 of the 52 tasks in those and got 3 wrong. Now they find 49 and get none wrong, but by then we had learned from those notes too.
+
 **What changed.**
 
 - We now read bullets, numbered lists, checkboxes, "Action:" and "TODO:" lines, "Next steps" sections, and sentences like "Ana to book the hall by Friday" or "I'll send it tomorrow". Chats and call transcripts work too, with or without dates beside the times.
-- Things already ticked off, quoted emails, signatures, attendee lists and plain news are left out, and a task that comes up twice is listed once.
+- Lists copied from Outlook and Word work, and so do lists without bullets, with or without a blank line between the items. When such a line could be a note, we keep it and say we're unsure.
+- Things already ticked off (✔️, ✅ or [x], at either end of the line), quoted emails, signatures, attendee lists and plain news are left out, and a task that comes up twice is listed once.
 - When a line under "Action items" sounds more like news ("Website is down"), we keep it and say we're unsure.
 - A date only counts as "by when" if it says when to do the task, so "next year's budget" doesn't become a deadline.
 - Each task says who, by when, which heading it was under and which lines it came from, when the document tells us.
