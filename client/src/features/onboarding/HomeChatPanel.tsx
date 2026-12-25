@@ -95,7 +95,7 @@ export function HomeChatPanel({
   onResetHome,
 }: HomeChatPanelProps) {
   const [, navigate] = useLocation();
-  const { user, loading: authLoading, login, register, logout } = useAuth();
+  const { user, loading: authLoading, known: authKnown, login, register, logout } = useAuth();
   const userId = user?.id ?? null;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const inviteKey = inviteToken ?? "";
@@ -242,7 +242,7 @@ export function HomeChatPanel({
   useEffect(() => {
     if (authLoading || ready || bootstrapped?.inviteKey !== inviteKey) return;
     const emailed = bootstrapped.interview;
-    let saved = loadInterview(inviteToken, userId);
+    let saved = loadInterview(inviteToken, authKnown ? userId : undefined);
     if (saved && !continuesInterview(saved, emailed)) saved = null;
     const restored: ChatMessage[] = saved
       ? saved.messages.filter((m) => !(userId && m.authCardMode))
@@ -264,10 +264,11 @@ export function HomeChatPanel({
     setCvUploadState(saved?.cv ? "parsed" : "idle");
     setCvUploadError(null);
     setReadyFor(inviteKey);
-  }, [authLoading, ready, bootstrapped, inviteKey, inviteToken, userId]);
+  }, [authLoading, ready, bootstrapped, inviteKey, inviteToken, userId, authKnown]);
 
   useEffect(() => {
-    if (!ready) return;
+    // Until we know who is here, leave the saved copy exactly as it is.
+    if (!ready || !authKnown) return;
     saveInterview(inviteToken, {
       userId,
       openingLine: entryOpeningLine,
@@ -281,6 +282,7 @@ export function HomeChatPanel({
     });
   }, [
     ready,
+    authKnown,
     inviteToken,
     userId,
     entryOpeningLine,

@@ -72,9 +72,10 @@ export function saveInterview(
   }
 }
 
+/** `userId` is null when nobody is signed in, and undefined when we couldn't find out. */
 export function loadInterview(
   inviteToken: string | null,
-  userId: string | null,
+  userId: string | null | undefined,
   storage = tabStorage(),
   now = Date.now(),
 ): SavedInterview | null {
@@ -83,13 +84,13 @@ export function loadInterview(
     const raw = storage?.getItem(key);
     if (!raw) return null;
     const parsed = recordSchema.safeParse(JSON.parse(raw));
-    if (
-      !parsed.success ||
-      now - parsed.data.savedAt > KEEP_FOR_MS ||
-      // Started before signing in: still theirs. Started in an account: only that account's.
-      (parsed.data.userId !== null && parsed.data.userId !== userId)
-    ) {
+    if (!parsed.success || now - parsed.data.savedAt > KEEP_FOR_MS) {
       storage?.removeItem(key);
+      return null;
+    }
+    // Started before signing in: still theirs. Started in an account: only that account's.
+    if (parsed.data.userId !== null && parsed.data.userId !== userId) {
+      if (userId !== undefined) storage?.removeItem(key);
       return null;
     }
     const { savedAt: _savedAt, ...interview } = parsed.data;
@@ -99,14 +100,44 @@ export function loadInterview(
   }
 }
 
+/** Interviews from before signing in belong to the account from here on. */
+export function claimSavedInterviews(userId: string, storage = tabStorage()): void {
+  for (const key of savedKeys(storage)) {
+    try {
+      const parsed = recordSchema.safeParse(JSON.parse(storage?.getItem(key) ?? ""));
+      if (parsed.success && parsed.data.userId !== null) continue;
+      if (parsed.success) {
+        storage?.setItem(key, JSON.stringify({ ...parsed.data, userId }));
+        continue;
+      }
+    } catch {
+      /* unreadable, or no room to write: forget it below */
+    }
+    try {
+      storage?.removeItem(key);
+    } catch {
+      /* storage is blocked */
+    }
+  }
+}
+
 /** Forgets every interview in this tab: on logout, or when someone starts over. */
 export function clearSavedInterviews(storage = tabStorage()): void {
   try {
-    if (!storage) return;
-    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
-    for (const key of keys) if (key?.startsWith(PREFIX)) storage.removeItem(key);
+    for (const key of savedKeys(storage)) storage?.removeItem(key);
   } catch {
     /* storage is blocked */
+  }
+}
+
+function savedKeys(storage: Storage | null): string[] {
+  try {
+    if (!storage) return [];
+    return Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(
+      (key): key is string => key !== null && key.startsWith(PREFIX),
+    );
+  } catch {
+    return [];
   }
 }
 

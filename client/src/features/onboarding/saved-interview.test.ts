@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import {
+  claimSavedInterviews,
   clearSavedInterviews,
   continuesInterview,
   loadInterview,
@@ -74,6 +75,32 @@ for (const [who, userId] of [["another account", "grace"], ["someone signed out"
     assert.equal(storage.length, 0);
   });
 }
+
+test("signing in makes saved interviews the account's own", () => {
+  saveInterview(null, interview, storage);
+  saveInterview("invite-a", interview, storage);
+  saveInterview("invite-b", { ...interview, userId: "grace" }, storage);
+  claimSavedInterviews("ada", storage);
+  assert.equal(loadInterview("invite-b", "ada", storage), null);
+  assert.deepEqual(loadInterview(null, "ada", storage), { ...interview, userId: "ada" });
+  assert.equal(loadInterview(null, "grace", storage), null);
+  assert.equal(loadInterview("invite-a", null, storage), null);
+  assert.equal(storage.length, 0);
+});
+
+test("claiming keeps the day it was saved, and drops a copy it can't read", () => {
+  saveInterview(null, interview, storage, 0);
+  storage.setItem("sr_interview:broken", "{oops");
+  claimSavedInterviews("ada", storage);
+  assert.equal(storage.length, 1);
+  assert.equal(loadInterview(null, "ada", storage, 25 * HOUR), null);
+});
+
+test("an account's interview is hidden but kept while we can't tell who is here", () => {
+  saveInterview(null, { ...interview, userId: "ada" }, storage);
+  assert.equal(loadInterview(null, undefined, storage), null);
+  assert.deepEqual(loadInterview(null, "ada", storage), { ...interview, userId: "ada" });
+});
 
 test("is dropped after a day", () => {
   saveInterview(null, interview, storage, 0);
