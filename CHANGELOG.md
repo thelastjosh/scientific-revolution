@@ -2,6 +2,18 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · A task's owner gets what the page needs
+
+**Where it came from.** Reviewing "We tell you when an offer falls through", which settled that the page talks about the offer and not about the person. We went through the matching code to give it one clear answer to "what does a task's owner need?"
+
+**What we weighed.** We could have kept one full record and picked from it on the page. We chose to write down the short list the page uses, and send that. It's easier to read, and anything new has to be added on purpose.
+
+**What changed.**
+
+- For a task's owner, matching now comes down to this: whether an offer is open and until when, how the last one ended, and why there's no match yet.
+- An organization's message log notes that a match offer went out, and leaves the details between us and the person who got it.
+- Admins see the same matching numbers and runs as before. Nothing on the page looks different.
+
 ## December 25, 2026 · The same kind words on the network admin pages
 
 **Where it came from.** Tidying up after "Kinder errors, and steadier invites, offers and links". The pages where admins look after organizations' agents and approvals still had their own way of answering when something went wrong.
