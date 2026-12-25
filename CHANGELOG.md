@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · We tell you when an offer falls through
+
+**Where it came from.** The review of "Ask again when an offer runs out" noticed a gap. You could ask for a match again, but nothing told you why. The task only said "Last run: propose (module rules-v0.1)", which means something to us and nothing to you.
+
+**What we weighed.**
+
+- *An email, or a line on the task.* We chose the line. It's there when you open the task, and it doesn't add to your inbox.
+- *Saying who it was.* We don't. The line says what happened to the offer, and nothing about the person. Nobody should feel awkward about saying no, or about missing an email.
+- *After a no.* We already look for someone else straight away. If we find them, you see that an offer is out, as before. If we don't, you now see both things: the last offer was turned down, and we're still waiting for a match.
+
+**What changed.**
+
+- When the last offer ran out or was turned down, the task says so, and says you can ask for a match again.
+- The "Last run" line is gone.
+- An open offer, a task waiting for its first match and a task you haven't submitted read as they did.
+
 ## December 25, 2026 · "Local" and "free" don't make a match either
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The review of "Everyday words don't make a match" found more words that slip through, such as "local", "free", "hours" and "well". If you wrote that you're free for a few hours, and your organization needed a local plumber for a couple of hours, we could email you the plumbing.

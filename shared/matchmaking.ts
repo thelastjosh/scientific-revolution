@@ -82,4 +82,6 @@ export type TaskMatchmakingStatus = {
   latestRun: MatchmakingRunSummary | null;
   pendingProposal: MatchmakingProposalSummary | null;
   waitingForMatch: boolean;
+  /** How the newest offer ended. Null while an offer is open, or if there never was one. Never says whose it was. */
+  lastOffer: Exclude<MatchmakingProposalStatus, "pending"> | null;
 };
