@@ -2,6 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · A tidier card for creating your account
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions. Reading through the interview, we found that the card for creating an account was talking to us instead of to you. It listed your invite code, and lines like "Research summary: None".
+
+**What we weighed.** We could have hidden everything that came with an invitation. But when someone, or their agent, introduces you with a few notes, you should be able to see what they said. So the notes stay, in plain words, and only the code and the empty lines are gone.
+
+**What changed.**
+
+- The card, the profile preview and the profile panel no longer show your invite code. If your invitation came with a note, you'll see it under "What came with your invitation" or "About your invitation".
+- If your invitation was sent to a particular email address, the card says why you can't change it.
+- Password managers can now recognize the fields, so they can fill in your details and offer to save a new password.
+- If something goes wrong, screen readers now read the message out.
+- When the card appears twice in a conversation, clicking a label now takes you to the field beside it, not to the one in the earlier card.
+
 ## December 25, 2026 · We suggest people for what they can do
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The new examples of who we suggest for a task, added earlier the same day, showed a mistake: we could offer someone a task only because they belonged to the same organization, even if their profile was blank.

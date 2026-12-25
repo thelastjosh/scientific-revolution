@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +34,8 @@ export function OnboardingAuthCard({
   onLogin,
   onRegister,
 }: OnboardingAuthCardProps) {
+  // The chat can hold several of these cards at once, so ids must differ per card.
+  const formId = useId();
   const [tab, setTab] = useState<"login" | "register">(mode);
   const [pending, setPending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -89,6 +91,9 @@ export function OnboardingAuthCard({
     }
   }
 
+  const inviteDescription = inviteProfile?.description?.trim();
+  const inviteNotes = inviteProfile?.researchSummary?.trim();
+
   return (
     <div className="border border-border bg-card/40 p-4 space-y-4">
       <p className="text-xs uppercase tracking-widest text-muted-foreground">
@@ -102,9 +107,11 @@ export function OnboardingAuthCard({
         <TabsContent value="login" className="pt-3">
           <form className="space-y-3" onSubmit={submitLogin}>
             <div className="space-y-1.5">
-              <Label htmlFor="onboard-login-email">Email</Label>
+              <Label htmlFor={`${formId}-login-email`}>Email</Label>
               <Input
-                id="onboard-login-email"
+                id={`${formId}-login-email`}
+                name="email"
+                autoComplete="email"
                 type="email"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
@@ -112,9 +119,11 @@ export function OnboardingAuthCard({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="onboard-login-password">Password</Label>
+              <Label htmlFor={`${formId}-login-password`}>Password</Label>
               <Input
-                id="onboard-login-password"
+                id={`${formId}-login-password`}
+                name="password"
+                autoComplete="current-password"
                 type="password"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
@@ -130,18 +139,22 @@ export function OnboardingAuthCard({
           <form className="space-y-3" onSubmit={submitRegister}>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="onboard-first-name">First name</Label>
+                <Label htmlFor={`${formId}-first-name`}>First name</Label>
                 <Input
-                  id="onboard-first-name"
+                  id={`${formId}-first-name`}
+                  name="firstName"
+                  autoComplete="given-name"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="onboard-last-name">Last name</Label>
+                <Label htmlFor={`${formId}-last-name`}>Last name</Label>
                 <Input
-                  id="onboard-last-name"
+                  id={`${formId}-last-name`}
+                  name="lastName"
+                  autoComplete="family-name"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   required
@@ -149,20 +162,35 @@ export function OnboardingAuthCard({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="onboard-register-email">Email</Label>
+              <Label htmlFor={`${formId}-register-email`}>Email</Label>
               <Input
-                id="onboard-register-email"
+                id={`${formId}-register-email`}
+                name="email"
+                autoComplete="email"
                 type="email"
                 value={registerEmail}
                 onChange={(e) => setRegisterEmail(e.target.value)}
                 readOnly={isInviteEmailLocked}
+                aria-describedby={
+                  isInviteEmailLocked ? `${formId}-register-email-note` : undefined
+                }
                 required
               />
+              {isInviteEmailLocked ? (
+                <p
+                  id={`${formId}-register-email-note`}
+                  className="text-xs text-muted-foreground"
+                >
+                  Your invitation is for this address, so it stays as it is.
+                </p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="onboard-register-password">Password</Label>
+              <Label htmlFor={`${formId}-register-password`}>Password</Label>
               <Input
-                id="onboard-register-password"
+                id={`${formId}-register-password`}
+                name="password"
+                autoComplete="new-password"
                 type="password"
                 minLength={8}
                 value={registerPassword}
@@ -174,33 +202,29 @@ export function OnboardingAuthCard({
               {pending ? "Creating..." : "Create account"}
             </Button>
           </form>
-          {inviteProfile ? (
+          {inviteDescription || inviteNotes ? (
             <div className="rounded border border-border bg-background/60 p-3 space-y-2 text-xs">
               <p className="uppercase tracking-widest text-muted-foreground">
-                Account preview
+                What came with your invitation
               </p>
-              <p>
-                <span className="text-muted-foreground">Invite token:</span>{" "}
-                {inviteProfile.token}
-              </p>
-              <p>
-                <span className="text-muted-foreground">Invite email:</span>{" "}
-                {inviteProfile.email ?? "Unknown"} (read-only)
-              </p>
-              <p>
-                <span className="text-muted-foreground">Description:</span>{" "}
-                {inviteProfile.description ?? "None"}
-              </p>
-              <p>
-                <span className="text-muted-foreground">Research summary:</span>{" "}
-                {inviteProfile.researchSummary ?? "None"}
-              </p>
+              {inviteDescription ? (
+                <p className="whitespace-pre-line break-words">{inviteDescription}</p>
+              ) : null}
+              {inviteNotes ? (
+                <div className="space-y-1">
+                  <p className="text-muted-foreground">Notes about you</p>
+                  <p className="whitespace-pre-line break-words">{inviteNotes}</p>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </TabsContent>
       </Tabs>
       {submitError ? (
-        <p className="text-xs text-destructive border border-destructive/40 bg-destructive/10 px-2 py-1.5">
+        <p
+          role="alert"
+          className="text-xs text-destructive border border-destructive/40 bg-destructive/10 px-2 py-1.5"
+        >
           {submitError}
         </p>
       ) : null}
