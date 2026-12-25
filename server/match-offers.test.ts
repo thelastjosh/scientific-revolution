@@ -1,0 +1,395 @@
+/** Saying yes or no to a task from the link in an offer. Needs a migrated, throwaway Postgres on this machine. */
+import assert from "node:assert/strict";
+import net, { type AddressInfo } from "node:net";
+import type { Server } from "node:http";
+import { randomBytes } from "node:crypto";
+import { after, afterEach, before, test } from "node:test";
+import { and, desc, eq, inArray } from "drizzle-orm";
+
+const database = new URL(process.env.POSTGRES_URL ?? "postgres://unset");
+const local = ["localhost", "127.0.0.1"];
+assert.ok(local.includes(database.hostname), "Run this against a local database only.");
+
+const run = randomBytes(4).toString("hex");
+const address = (name: string) => `${name}-${run}@example.org`;
+const password = randomBytes(12).toString("hex");
+const orgId = `org-offers-${run}`;
+
+// The matcher weighs everyone in the database by the words they share with a task.
+// These words exist only in this run, so nobody else can come first, or close.
+const words = ["kelp", "tides", "maps", "boats"].map((w) => w + run);
+
+const ownerPrivate = {
+  email: address("owner"),
+  firstName: `Ownerfirst${run}`,
+  lastName: `Ownerlast${run}`,
+  bio: `Owner bio ${run}`,
+  profileMarkdown: `Owner profile ${run}`,
+  relationshipMarkdown: `Owner relationships ${run}`,
+  phoneNumber: "+1 555 0142",
+};
+const taskPrivate = {
+  rawSourceDoc: `Notes to self ${run}`,
+  deliveryChannels: [{ kind: "email", address: address("contact") }],
+};
+
+const mailSettings = [
+  "EMAIL_PROVIDER", "RESEND_API_KEY", "AGENTMAIL_API_KEY", "AGENTMAIL_INBOX_ID",
+];
+for (const name of [...mailSettings, "MATCHMAKER_MODULE_ID", "MATCHMAKER_RERUN_ON_DECLINE"]) {
+  delete process.env[name];
+}
+Object.assign(process.env, {
+  SESSION_SECRET: randomBytes(32).toString("hex"),
+  APP_BASE_URL: "https://example.org",
+  MATCHMAKER_SKIP_EMAIL: "true",
+});
+
+// Only the database and the app under test can be reached. Anything else is stopped and noted.
+const allowedPorts = new Set([Number(database.port || 5432)]);
+const outbound: string[] = [];
+const realConnect = net.Socket.prototype.connect;
+net.Socket.prototype.connect = function (this: net.Socket, ...args: unknown[]) {
+  const first = Array.isArray(args[0]) ? args[0][0] : args[0];
+  const to = typeof first === "object" ? first : { port: first, host: args[1] };
+  const host = to.host ?? "localhost";
+  if (local.includes(host) && allowedPorts.has(Number(to.port))) {
+    return Reflect.apply(realConnect, this, args);
+  }
+  outbound.push(host);
+  process.nextTick(() => this.destroy(new Error(`Tests stay on this machine, not ${host}`)));
+  return this;
+} as typeof realConnect;
+
+const { createApp } = await import("./app");
+const { getDb } = await import("./db");
+const { hashPassword } = await import("./auth");
+const {
+  emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, organizationMembers,
+  organizations, users,
+} = await import("@shared/schema");
+
+const db = getDb()!;
+let server: Server;
+let base: string;
+const ids: Record<string, string> = {};
+const cookies: Record<string, string> = {};
+const realLog = console.log;
+
+async function call(method: string, path: string, cookie = "", body?: unknown) {
+  const r = await fetch(base + path, {
+    method,
+    headers: { "Content-Type": "application/json", cookie },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await r.text();
+  return {
+    status: r.status,
+    text,
+    json: JSON.parse(text),
+    cookie: (r.headers.get("set-cookie") ?? "").split(";")[0]!,
+  };
+}
+
+let made = 0;
+async function newTask(): Promise<string> {
+  const id = `T${++made}-${run}`;
+  await db.insert(networkTasks).values({
+    id, ownerUserId: ids.owner!, organizationId: orgId,
+    title: words.slice(0, 2).join(" "), description: words.slice(2).join(" "),
+    ...taskPrivate,
+  });
+  return id;
+}
+
+const submit = (taskId: string, who = "owner") =>
+  call("POST", `/api/tasks/${taskId}/submit-for-matching`, cookies[who]);
+const matching = (taskId: string, who = "owner") =>
+  call("GET", `/api/tasks/${taskId}/matchmaking`, cookies[who]);
+// People answer from their email, so none of these are signed in.
+const read = (token: string) => call("GET", `/api/matchmaking/offer/${token}`);
+const accept = (token: string) => call("POST", `/api/matchmaking/offer/${token}/accept`);
+const decline = (token: string) => call("POST", `/api/matchmaking/offer/${token}/decline`);
+
+/** The email a task's newest offer would have gone out in. */
+async function newestOffer(taskId: string) {
+  const [proposal] = await db.select().from(matchmakingProposals)
+    .where(eq(matchmakingProposals.taskId, taskId))
+    .orderBy(desc(matchmakingProposals.createdAt)).limit(1);
+  const mails = await db.select().from(emailEvents)
+    .where(and(eq(emailEvents.emailType, "task_match_offer"), eq(emailEvents.userId, proposal!.candidateUserId)));
+  const mail = mails.find((m) => m.payload?.proposalId === proposal!.id)!;
+  const link = new URL(String(mail.payload!.offerPage));
+  assert.equal(link.origin, "https://example.org");
+  assert.match(link.pathname, /^\/match\/offer\/[0-9a-f]{64}$/);
+  return { to: mail.recipient, mailStatus: mail.status, token: link.pathname.split("/").pop()! };
+}
+
+/** A task that is out with the best match. */
+async function offeredTask() {
+  const taskId = await newTask();
+  const r = await submit(taskId);
+  assert.equal(r.status, 200);
+  assert.equal(r.json.decision, "propose");
+  const { to, token } = await newestOffer(taskId);
+  assert.equal(to, address("first"));
+  return { taskId, token };
+}
+
+/** Everything an answer to an offer can change. */
+async function saved(taskId: string) {
+  const [task] = await db.select().from(networkTasks).where(eq(networkTasks.id, taskId));
+  const offers = await db.select().from(matchmakingProposals)
+    .where(eq(matchmakingProposals.taskId, taskId)).orderBy(matchmakingProposals.createdAt);
+  const runs = await db.select().from(matchmakingRuns).where(eq(matchmakingRuns.taskId, taskId));
+  return {
+    status: task!.status,
+    assignee: task!.assigneeUserId,
+    history: task!.history.map((h) => [h.kind, h.candidateUserId]),
+    offers: offers.map((o) => [o.candidateUserId, o.status]),
+    runs: runs.length,
+  };
+}
+
+before(async () => {
+  console.log = () => {};
+  const passwordHash = await hashPassword(password);
+  const person = (name: string, more = {}) => ({
+    email: address(name), passwordHash, firstName: name, lastName: run, ...more,
+  });
+  const rows = await db.insert(users).values([
+    // The owner fits their own task perfectly, and still must never be offered it.
+    person("owner", { ...ownerPrivate, skillMarkdown: words.join(" ") }),
+    person("first", { skillMarkdown: words.join(" ") }),
+    person("second", { bio: words.slice(0, 2).join(" ") }),
+    person("outsider"),
+    person("admin", { role: "admin" }),
+  ]).returning({ id: users.id, email: users.email });
+  for (const r of rows) ids[r.email.split("-")[0]!] = r.id;
+  await db.insert(organizations).values({ id: orgId, name: orgId });
+  await db.insert(organizationMembers).values({ organizationId: orgId, userId: ids.owner! });
+
+  const app = await createApp();
+  server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  const { port } = server.address() as AddressInfo;
+  allowedPorts.add(port);
+  base = `http://127.0.0.1:${port}`;
+  for (const name of Object.keys(ids)) {
+    const r = await call("POST", "/api/auth/login", "", { email: address(name), password });
+    assert.equal(r.status, 200);
+    cookies[name] = r.cookie;
+  }
+});
+
+afterEach(() => {
+  assert.deepEqual(outbound.splice(0), [], "nothing leaves this machine");
+});
+
+after(async () => {
+  console.log = realLog;
+  server?.close();
+  server?.closeAllConnections();
+  // Tasks, runs, offers and sessions go with the people. The email log stays unless we clear it.
+  await db.delete(emailEvents).where(inArray(emailEvents.recipient, Object.keys(ids).map(address)));
+  await db.delete(organizations).where(eq(organizations.id, orgId));
+  await db.delete(users).where(inArray(users.id, Object.values(ids)));
+  await (db.$client as unknown as { end(): Promise<void> }).end();
+  net.Socket.prototype.connect = realConnect;
+});
+
+test("submitting a task offers it to the best match, once", async () => {
+  const taskId = await newTask();
+  assert.deepEqual((await matching(taskId)).json.matchmaking, {
+    latestRun: null, pendingProposal: null, waitingForMatch: false,
+  });
+
+  const r = await submit(taskId);
+  assert.equal(r.status, 200);
+  assert.equal(r.json.decision, "propose");
+  assert.equal(r.json.matchmaking.pendingProposal.candidateUserId, ids.first);
+  assert.equal(r.json.matchmaking.latestRun.id, r.json.runId);
+  assert.deepEqual((await matching(taskId)).json.matchmaking, r.json.matchmaking);
+  const days = (Date.parse(r.json.matchmaking.pendingProposal.expiresAt) - Date.now()) / 86_400_000;
+  assert.ok(days > 6.9 && days <= 7, "an offer is open for a week");
+
+  const { to, token } = await newestOffer(taskId);
+  assert.equal(to, address("first"));
+  assert.ok(!r.text.includes(token), "the owner can't answer for them");
+
+  const offered = await saved(taskId);
+  assert.deepEqual(offered, {
+    status: "draft", assignee: null, history: [], offers: [[ids.first, "pending"]], runs: 1,
+  });
+  assert.equal((await submit(taskId)).status, 409);
+  assert.deepEqual(await saved(taskId), offered);
+});
+
+test("only a task's owner can submit it or see how matching is going", async () => {
+  const untouched = await newTask();
+  const { taskId } = await offeredTask();
+  // Not even an admin, or the person who has the offer.
+  for (const who of ["signed out", "outsider", "first", "admin"]) {
+    const expected = who === "signed out" ? 401 : 404;
+    assert.equal((await submit(untouched, who)).status, expected, who);
+    for (const id of [untouched, taskId]) {
+      const r = await matching(id, who);
+      assert.equal(r.status, expected, who);
+      assert.deepEqual(Object.keys(r.json), ["message"], who);
+    }
+  }
+  assert.deepEqual(await saved(untouched), {
+    status: "draft", assignee: null, history: [], offers: [], runs: 0,
+  });
+});
+
+test("the offer page shows the task and nothing about its owner", async () => {
+  const { taskId, token } = await offeredTask();
+  const secrets = [
+    ids.owner!, ...Object.values(ownerPrivate),
+    taskPrivate.rawSourceDoc, taskPrivate.deliveryChannels[0]!.address,
+  ];
+  for (const status of ["pending", "accepted"]) {
+    const r = await read(token);
+    assert.equal(r.status, 200);
+    const { offer } = r.json;
+    assert.deepEqual(Object.keys(offer).sort(), ["candidate", "proposal", "reasons", "task"]);
+    assert.deepEqual(offer.task, {
+      id: taskId, title: words.slice(0, 2).join(" "), description: words.slice(2).join(" "),
+      organizationId: orgId,
+    });
+    assert.deepEqual(offer.candidate, { firstName: "first", lastName: run });
+    assert.equal(offer.proposal.status, status);
+    assert.ok(Date.parse(offer.proposal.expiresAt) > Date.now());
+    assert.ok(offer.reasons.length > 0);
+    for (const secret of secrets) assert.ok(!r.text.includes(secret), secret);
+
+    if (status === "pending") {
+      assert.deepEqual((await saved(taskId)).offers, [[ids.first, "pending"]], "looking is not answering");
+      const answer = await accept(token);
+      for (const secret of secrets) assert.ok(!answer.text.includes(secret), secret);
+    }
+  }
+});
+
+test("saying yes gives you the task", async () => {
+  const { taskId, token } = await offeredTask();
+  const r = await accept(token);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json, { ok: true, taskId });
+  assert.deepEqual(await saved(taskId), {
+    status: "open", assignee: ids.first, history: [["match_accepted", ids.first]],
+    offers: [[ids.first, "accepted"]], runs: 1,
+  });
+  assert.equal((await matching(taskId)).json.matchmaking.pendingProposal, null);
+});
+
+test("saying no passes the task to the next person, and then it waits", async () => {
+  const { taskId, token } = await offeredTask();
+  const r = await decline(token);
+  assert.equal(r.status, 200);
+  assert.equal(r.json.ok, true);
+  assert.deepEqual(await saved(taskId), {
+    status: "draft", assignee: null, history: [["match_declined", ids.first]],
+    offers: [[ids.first, "declined"], [ids.second, "pending"]], runs: 2,
+  });
+
+  const next = await newestOffer(taskId);
+  assert.equal(next.to, address("second"));
+  assert.notEqual(next.token, token);
+  assert.equal((await decline(next.token)).status, 200);
+  const waiting = {
+    status: "draft", assignee: null,
+    history: [["match_declined", ids.first], ["match_declined", ids.second]],
+    offers: [[ids.first, "declined"], [ids.second, "declined"]], runs: 3,
+  };
+  assert.deepEqual(await saved(taskId), waiting);
+  assert.equal((await matching(taskId)).json.matchmaking.waitingForMatch, true);
+
+  // Trying again doesn't go back to people who said no.
+  assert.equal((await submit(taskId)).json.decision, "wait");
+  assert.deepEqual(await saved(taskId), { ...waiting, runs: 4 });
+});
+
+test("a link works once", async () => {
+  for (const [answer, status] of [[accept, "accepted"], [decline, "declined"]] as const) {
+    const { taskId, token } = await offeredTask();
+    assert.equal((await answer(token)).status, 200);
+    const settled = await saved(taskId);
+    for (const again of [accept, decline]) {
+      const r = await again(token);
+      assert.equal(r.status, 400);
+      assert.equal(r.json.message, `Offer already ${status}`);
+      assert.deepEqual(await saved(taskId), settled);
+    }
+  }
+});
+
+test("an expired offer can't be accepted, and the task can go out again", async () => {
+  const { taskId, token } = await offeredTask();
+  await db.update(matchmakingProposals).set({ expiresAt: new Date(Date.now() - 1000) })
+    .where(eq(matchmakingProposals.token, token));
+  const late = await accept(token);
+  assert.equal(late.status, 410);
+  assert.equal(late.json.message, "Offer has expired");
+  assert.deepEqual(await saved(taskId), {
+    status: "draft", assignee: null, history: [], offers: [[ids.first, "expired"]], runs: 1,
+  });
+  assert.equal((await accept(token)).status, 400);
+
+  assert.equal((await submit(taskId)).json.decision, "propose");
+  const again = await newestOffer(taskId);
+  assert.notEqual(again.token, token);
+  assert.equal((await accept(again.token)).status, 200);
+  assert.equal((await saved(taskId)).assignee, ids.first);
+});
+
+test("a link nobody was sent does nothing", async () => {
+  const { taskId } = await offeredTask();
+  const offered = await saved(taskId);
+  for (const token of [randomBytes(32).toString("hex"), taskId, "%20"]) {
+    for (const use of [read, accept, decline]) {
+      const r = await use(token);
+      assert.equal(r.status, 404);
+      assert.deepEqual(r.json, { message: "Offer not found" });
+    }
+  }
+  assert.deepEqual(await saved(taskId), offered);
+});
+
+test("a task someone has taken stays with them", async () => {
+  const { taskId, token } = await offeredTask();
+  assert.equal((await decline(token)).status, 200);
+  assert.equal((await accept((await newestOffer(taskId)).token)).status, 200);
+  const taken = await saved(taskId);
+  assert.equal(taken.status, "open");
+  assert.equal(taken.assignee, ids.second);
+
+  // The first person changes their mind, too late.
+  assert.equal((await accept(token)).status, 400);
+  // And the owner can't send it out again.
+  const r = await submit(taskId);
+  assert.equal(r.status, 400);
+  assert.equal(r.json.message, "Only draft tasks can be submitted for matching");
+  assert.deepEqual(await saved(taskId), taken);
+});
+
+test("MATCHMAKER_SKIP_EMAIL keeps offers from being sent, even with email set up", async () => {
+  // Not a real key, and the guard above stops the request before it leaves.
+  Object.assign(process.env, { EMAIL_PROVIDER: "resend", RESEND_API_KEY: "re_not_a_key" });
+  try {
+    const { taskId, token } = await offeredTask();
+    assert.equal((await newestOffer(taskId)).mailStatus, "skipped");
+    assert.equal((await decline(token)).status, 200);
+    assert.equal((await newestOffer(taskId)).mailStatus, "skipped");
+    assert.deepEqual(outbound, []);
+
+    // With the switch off the same step does reach for the network, so the guard is looking.
+    process.env.MATCHMAKER_SKIP_EMAIL = "false";
+    assert.equal((await submit(await newTask())).status, 200);
+    assert.deepEqual([...new Set(outbound.splice(0))], ["api.resend.com"]);
+  } finally {
+    process.env.MATCHMAKER_SKIP_EMAIL = "true";
+    for (const name of mailSettings) delete process.env[name];
+  }
+});
