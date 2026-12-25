@@ -12,8 +12,9 @@ const ORG_BOOST = 0.15;
  * Leave out any word that can name a skill or a kind of work, even if it is often
  * filler: "support", "volunteer", "organizing", "running", "writing". Less obvious
  * ones: "minutes" (taking them), "early" (early years), "patient" (patient care), "end"
- * (front end). A word that only describes a skill can go in: "local history" still
- * matches on "history". Words of one or two letters never count, so they aren't listed.
+ * (front end), "lived" (lived experience). A word that only describes a skill can go in:
+ * "local history" still matches on "history". Words of one or two letters never count,
+ * so they aren't listed.
  */
 const FILLER_WORDS = new Set(
   `
@@ -54,7 +55,7 @@ const FILLER_WORDS = new Set(
   starting include includes including based
 
   local locally nearby area areas place places somewhere anywhere everywhere wherever remote remotely
-  live lives lived away down far close
+  live lives away down far close
 
   free freely full spare extra flexible hour hours morning mornings afternoon afternoons evening
   evenings tonight tomorrow yesterday weekday weekdays weekend weekends daily weekly monthly

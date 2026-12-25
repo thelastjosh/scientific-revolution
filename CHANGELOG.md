@@ -6,13 +6,13 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The review of "Everyday words don't make a match" found more words that slip through, such as "local", "free", "hours" and "well". If you wrote that you're free for a few hours, and your organization needed a local plumber for a couple of hours, we could email you the plumbing.
 
-**What we weighed.** Each new word had to pass one question: can it name a skill, or a kind of work? If so, it still counts. That kept out some words that look harmless, such as "minutes" (somebody has to take them), "early" (as in early years), "patient" and "end" (as in front end). Words that only describe a skill could go: "local history" still matches on "history".
+**What we weighed.** Each new word had to pass one question: can it name a skill, or a kind of work? If so, it still counts. That kept out some words that look harmless, such as "minutes" (somebody has to take them), "early" (as in early years), "patient" and "end" (as in front end). A second reading also saved "lived", because some tasks ask for lived experience. Words that only describe a skill could go: "local history" still matches on "history".
 
 **What changed.**
 
 - Words about when you're free, where you are and how friendly you are no longer count when we compare a task with your profile. This still covers English only.
 - One shared word that names a skill is still enough.
-- Three new examples check this: two tasks that shouldn't be offered on everyday words alone, and one that should be, on "history". Sourceful gets 20 of 23 right, and the other three are the same known misses as before.
+- Four new examples check this: two tasks that shouldn't be offered on everyday words alone, and two that should be, on "history" and on "lived". Sourceful gets 21 of 24 right, and the other three are the same known misses as before.
 
 ## December 25, 2026 · You choose which tasks to keep
 

@@ -135,5 +135,16 @@
     "organizationIds": [
       "quorvane-library"
     ]
+  },
+  {
+    "userId": "user-lived-experience",
+    "email": "lived-experience@example.com",
+    "firstName": "Ottoline",
+    "lastName": "Fennimarsh",
+    "bio": "I have lived experience of hearing loss.",
+    "skillMarkdown": null,
+    "organizationIds": [
+      "quorvane-library"
+    ]
   }
 ]
