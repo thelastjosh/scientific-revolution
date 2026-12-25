@@ -11,9 +11,19 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What changed.**
 
 - For a task's owner, matching now comes down to this: whether an offer is open and until when, how the last one ended, and why there's no match yet.
-- When someone says yes, you see who it is, as before.
 - An organization's message log notes that a match offer went out, and leaves the details between us and the person who got it.
 - Admins see the same matching numbers and runs as before. Nothing on the page looks different.
+
+## December 25, 2026 · The same kind words on the network admin pages
+
+**Where it came from.** Tidying up after "Kinder errors, and steadier invites, offers and links". The pages where admins look after organizations' agents and approvals still had their own way of answering when something went wrong.
+
+**What we weighed.** We could have reworded each page's answer, but then there would be eight answers to keep in step. We removed the separate handling instead, so these pages rely on the shared reply like the rest of Sourceful.
+
+**What changed.**
+
+- When something breaks on our side, the network admin pages say so in the same words as everywhere else, and ask you to try again in a moment.
+- Answers that help you fix something, such as "Organization not found" or "Approval not found or already resolved", read as before.
 
 ## December 25, 2026 · Give someone a role from the admin page
 
