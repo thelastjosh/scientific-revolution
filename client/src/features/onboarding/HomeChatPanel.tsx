@@ -8,6 +8,7 @@ import { ProfileSummaryDrawer } from "./ProfileSummaryDrawer";
 import { InlineProfilePreview } from "./InlineProfilePreview";
 import { ProfilePreviewFollowUp } from "./ProfilePreviewFollowUp";
 import { shouldShowOnboardingBlock } from "./onboarding-intent";
+import { CV_ACCEPT, cvFileProblem } from "@shared/cv-file";
 import { shouldShowInChatProfilePreview } from "@shared/onboarding-interview-end";
 import {
   clearSavedInterviews,
@@ -150,8 +151,6 @@ export function HomeChatPanel({
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const cvFileRef = useRef<HTMLInputElement>(null);
-  const imageFileRef = useRef<HTMLInputElement>(null);
-  const genericFileRef = useRef<HTMLInputElement>(null);
   const inChatProfilePreviewShownRef = useRef(false);
   const scrollRaf = useRef<number>(0);
   /** Messages that were already here when the page loaded: shown at once, not typed out. */
@@ -522,21 +521,35 @@ export function HomeChatPanel({
 
   const uploadCvFromFile = async (file: File) => {
     const conversation = conversationRef.current;
-    setCvFileName(file.name);
+    const showProblem = (message: string) => {
+      setCvUploadState("error");
+      setCvUploadError(`${file.name}: ${message}`);
+      toast({
+        title: `Couldn't add ${file.name}`,
+        description: message,
+        variant: "destructive",
+      });
+    };
+    const problem = cvFileProblem(file);
+    if (problem) {
+      showProblem(problem);
+      return;
+    }
     setCvUploadState("uploading");
     setCvUploadError(null);
-    const bytes = await file.arrayBuffer();
-    let binary = "";
-    const chunk = new Uint8Array(bytes);
-    for (let i = 0; i < chunk.length; i += 1) binary += String.fromCharCode(chunk[i]!);
-    const contentBase64 = btoa(binary);
     try {
+      const bytes = await file.arrayBuffer();
+      let binary = "";
+      const chunk = new Uint8Array(bytes);
+      for (let i = 0; i < chunk.length; i += 1) binary += String.fromCharCode(chunk[i]!);
+      const contentBase64 = btoa(binary);
       const out = await extractCvFromUpload({
         filename: file.name,
         mimeType: file.type || "application/octet-stream",
         contentBase64,
       });
       if (conversation !== conversationRef.current) return;
+      setCvFileName(file.name);
       setCvSummary(out.summary);
       setCvManifestPreview(out.manifestAppendBlock);
       setCvUploadState("parsed");
@@ -551,14 +564,7 @@ export function HomeChatPanel({
       ]);
     } catch (e) {
       if (conversation !== conversationRef.current) return;
-      const message = (e as Error).message;
-      setCvUploadState("error");
-      setCvUploadError(message);
-      toast({
-        title: "CV upload failed",
-        description: message,
-        variant: "destructive",
-      });
+      showProblem((e as Error).message);
     }
   };
 
@@ -903,42 +909,11 @@ export function HomeChatPanel({
             ref={cvFileRef}
             type="file"
             className="sr-only"
-            accept=".pdf,.doc,.docx,.txt,.md"
+            accept={CV_ACCEPT}
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) {
                 void uploadCvFromFile(f);
-              }
-              e.target.value = "";
-            }}
-          />
-          <input
-            ref={imageFileRef}
-            type="file"
-            className="sr-only"
-            accept="image/*"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) {
-                toast({
-                  title: "Image selected",
-                  description: f.name,
-                });
-              }
-              e.target.value = "";
-            }}
-          />
-          <input
-            ref={genericFileRef}
-            type="file"
-            className="sr-only"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) {
-                toast({
-                  title: "File selected",
-                  description: f.name,
-                });
               }
               e.target.value = "";
             }}
@@ -973,20 +948,6 @@ export function HomeChatPanel({
                 }}
               >
                 Website
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  imageFileRef.current?.click();
-                }}
-              >
-                Image
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  genericFileRef.current?.click();
-                }}
-              >
-                File
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

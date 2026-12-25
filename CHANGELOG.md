@@ -27,6 +27,84 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.** We could have tested each piece alone. Instead the tests run the whole path the way a real agent would, including our small reference agent in a process of its own. They sign their messages separately from Sourceful's own code, so a mistake there can't hide itself.
 
 **What changed.** Nothing you will see. On every change, new tests check that a message only counts when it is freshly signed by an agent that is switched on, that an agent can't act with its own key for another organization, that a message sent twice is kept once, that Sourceful's messages go to the right agent, and that an agent's key is shown once, when it is made, and never in our logs.
+## December 25, 2026 · The way in, checked on every change
+
+**Where it came from.** Josh Tan is having Sourceful built with more automatic checks, so changes can move faster without costing anyone their application. People apply to the Public AI Policy Fellowship by following an invite and signing up, and nothing was checking that path from start to finish.
+
+**What we weighed.** We test the path the way a person walks it, through the site and into a real, throwaway database, and look at what is there afterwards. Checking each piece alone would run faster, but could miss the moment where someone's application goes astray.
+
+**What changed.** Nothing you'll notice on the site. On every change, new tests make sure that:
+
+- An invite link says correctly whether it still works, whether it's for one person or for everyone who has it.
+- Signing up or signing in with an invite brings its context along, counts once, and joins you to the organization as a member.
+- If your invite has expired, been used up, been withdrawn or never existed, you still get your account.
+- Someone who applies to the fellowship shows up for its reviewers.
+
+## December 25, 2026 · A kind word when we can't answer
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving between working sessions, starting with the first conversation people have here. An AI model asks the questions in that conversation. When the service behind it couldn't answer, people were shown its own error text, written for developers.
+
+**What we weighed.** We could have explained each kind of trouble separately. But whether the service is busy or the connection dropped, you can only do one thing: try again later. So there is one message, and the reason goes in our own log, without what you wrote. We also thought about suggesting an account in the message, and left it out: one next step is easier to follow than two.
+
+**What changed.**
+
+- If we can't reply, we say so plainly: it's on our side, your message is in the box, and you can try again in a few minutes. The chat in your workspace says the same.
+- We stop waiting after about 50 seconds, so you get that message rather than silence.
+- If you add a link to your profile while the service is down, you still get a simple profile made from the page itself.
+
+## December 25, 2026 · If you can attach it, we read it
+
+**Where it came from.** Josh Tan asked us to keep improving the first conversation people have here. Trying each way to attach something turned up a broken promise. You could add an image or a file, we would say "selected", and then it went nowhere.
+
+**What we weighed.** We could have taught the interview to look at pictures and any kind of file. That's a bigger piece of work, so for now it's more honest to offer only what we can read. We thought about opening older Word files too, but saving one as a PDF or .docx takes a moment and works everywhere.
+
+**What changed.**
+
+- The + menu in the interview now offers a CV or a website, and both reach us.
+- You can send a CV as a PDF, a Word .docx, or a .txt or .md file, up to 3 MB. The file picker shows only those.
+- If a file is too big, empty, the wrong kind or won't open, we say so in plain words and suggest what to try.
+- A scanned CV with no text in it used to be marked as read. Now we tell you we couldn't find any words, and leave your profile alone.
+- A file that only looks like text, such as a PDF renamed to .txt, gets the same kind of answer. Text files saved by older Windows programs now keep their accents.
+- If a second upload doesn't work, the CV you added first stays, under its own name.
+
+## December 25, 2026 · Everyday words don't make a match
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. A review of an earlier change that day, "We suggest people for what they can do", found a gap: sharing one everyday word with a task, plus being at the same organization, was still enough for us to offer it to you. Someone who wrote "I work with spreadsheets" could be asked to do carpentry, because the task said "someone who can work with us".
+
+**What we weighed.** We could have asked for at least two words in common. But one word is sometimes all it takes, when that word is "spreadsheets". So we look at which word it is instead. Words that can also name a skill still count, such as "writing", "support" or "running", even though people use them in passing too.
+
+**What changed.**
+
+- Everyday words such as "work", "help", "someone" and "really" no longer count when we compare a task with your profile. This covers English only for now.
+- One shared word that names a skill still counts.
+- Two new examples check both sides of this. An older one now comes out right as well, though only just: a task that mentions a finished dashboard in passing, and needs someone for community events. Sourceful gets 17 of 20 right, and the other three are still listed as known misses.
+
+## December 25, 2026 · A lighter first visit
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions. Opening any page downloaded the whole site first, including the charts on the admin page, which almost nobody sees. On a slow phone, that kept people waiting before we could even say hello.
+
+**What we weighed.** We could have split every page out. We kept the first conversation and the sign-in and sign-up pages together, because most visits start there and a second wait would undo the gain. Splitting pages also brings a new way to fail: if we update Sourceful while you have it open, the page you ask for next may have moved. Reloading fixes that, but with no connection a reload would only leave you with your browser's error page. So we check for a new version first.
+
+**What changed.**
+
+- A first visit downloads 158 kB of code instead of 290 kB. On a simulated slow connection, the first words appeared in about 1.3 seconds instead of 2.
+- Your dashboard, profiles, task offers and the other pages arrive when you open them, with a "Loading…" note if that takes a moment.
+- If we've updated Sourceful since you opened it, the page you asked for loads in the new version by itself.
+- If your connection drops, we say so and offer a "Try again" button.
+
+## December 25, 2026 · Profile pages show the real person
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions, and reading through the site turned up two pages left over from an early sketch. If you opened someone's profile from the fellowship list, you saw invented skills, activity and praise, the same for everybody. Another page, `/profile`, said "Profile Saved" when nothing had been saved.
+
+**What we weighed.** We could have opened profiles up so members can read about each other. That's a choice about people's privacy, not a repair, so we left today's rules alone. When you can't see something, the page says so. We also thought about making the form on `/profile` work, but your dashboard already has one that does.
+
+**What changed.**
+
+- A profile page now shows what that person really told us, and only to those who could already see it. Fellowship reviewers and admins see the same details as before, you see all of your own, and other members see a name.
+- If you're signed out, the link is wrong, or something breaks on our side, the page tells you which.
+- `/profile` takes you to your dashboard, where your profile can be edited and saved.
+- The made-up skills, badges, counts and portraits are gone.
+
 ## December 25, 2026 · A tidier card for creating your account
 
 **Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions. Reading through the interview, we found that the card for creating an account was talking to us instead of to you. It listed your invite code, and lines like "Research summary: None".
@@ -103,6 +181,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.** We could have sent everyone to one plain page and dropped the two links. We kept them, because your choice in the email is a good place to start. We also skipped a pop-up asking "are you sure?": one clear button is enough.
 
 **What changed.** The link now opens the task and asks you to confirm. Nothing is sent until you press the button, and you can still change your mind there. If you've already answered, or the offer has run out, the page says so.
+
 ## December 25, 2026 · Kinder errors, and steadier invites, offers and links
 
 **Where it came from.** The first round of automatic tests on Sourceful. While adding them we read closely through sign-up, invites, task offers and email, and fixed what we found along the way.

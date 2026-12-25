@@ -6,20 +6,34 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Analytics } from "@vercel/analytics/react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
-import Dashboard from "@/pages/dashboard";
-import Dossier from "@/pages/dossier";
 import Profile from "@/pages/profile";
-import PublicProfile from "@/pages/public-profile";
-import Admin from "@/pages/admin";
-import MatchOffer from "@/pages/match-offer";
 import Fellowship from "@/pages/fellowship";
-import FellowshipReview from "@/pages/fellowship-review";
-import Agents from "@/pages/agents";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
 import { UiExperimentsProvider } from "@/features/experiments/ui-experiments-context";
 import { AuthProvider } from "@/features/auth/auth-context";
 import { RequireAuth } from "@/features/auth/RequireAuth";
+import { lazyPage, PageLoader } from "@/lib/lazy-page";
+
+// The first conversation and signing in come with the first download. Everything else is fetched
+// when someone opens it.
+const Dashboard = lazyPage(() => import("@/pages/dashboard"));
+const Dossier = lazyPage(() => import("@/pages/dossier"));
+const PublicProfile = lazyPage(() => import("@/pages/public-profile"));
+const Admin = lazyPage(() => import("@/pages/admin"));
+const MatchOffer = lazyPage(() => import("@/pages/match-offer"));
+const FellowshipReview = lazyPage(() => import("@/pages/fellowship-review"));
+const Agents = lazyPage(() => import("@/pages/agents"));
+
+function DashboardRoute() {
+  // Fetch the page while we check who is signed in, instead of afterwards.
+  Dashboard.preload();
+  return (
+    <RequireAuth>
+      <Dashboard />
+    </RequireAuth>
+  );
+}
 
 function Router() {
   return (
@@ -27,11 +41,7 @@ function Router() {
       <Route path="/"><Home /></Route>
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
-      <Route path="/dashboard">
-        <RequireAuth>
-          <Dashboard />
-        </RequireAuth>
-      </Route>
+      <Route path="/dashboard" component={DashboardRoute} />
       <Route path="/dossier" component={Dossier} />
       <Route path="/profile" component={Profile} />
       <Route path="/node/:id" component={PublicProfile} />
@@ -52,7 +62,9 @@ function App() {
         <AuthProvider>
           <TooltipProvider delayDuration={100}>
             <Toaster />
-            <Router />
+            <PageLoader>
+              <Router />
+            </PageLoader>
             <Analytics />
           </TooltipProvider>
         </AuthProvider>
