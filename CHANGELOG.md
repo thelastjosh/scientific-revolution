@@ -10,6 +10,33 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What changed.** When you move to one of our shared buttons with the Tab key, such as Sign in, it gets a thicker outline with a clear gap around it. It also shows for people who use a high-contrast mode on their computer. Nothing changes if you use a mouse or a finger.
 
+## December 25, 2026 · Your interview is still there when you come back
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions, starting with the first conversation people have here. If the page reloaded partway through, everything you had told us was gone, and you had to begin again.
+
+**What we weighed.** We could have saved unfinished interviews on our side, so you could pick them up on any device. But that means holding on to words from people who haven't decided to join yet. We chose to keep them in your own browser tab instead. That needs no account, and closing the tab forgets it. If you'd like to carry on somewhere else, creating an account is still the way.
+
+**What changed.**
+
+- Reload the page, or wander off and come back in the same tab, and your conversation is waiting. So are your CV summary, a link you added, and anything you had typed but not sent.
+- If the page reloaded before we could answer, your message goes back in the box, ready to send again.
+- Messages you've already read appear at once, instead of typing themselves out again.
+- The copy is dropped after a day, when you log out, when you start over, and when you move on to your workspace. It never shows for a different account or under a different invite.
+- Logging out, or starting over, now clears the conversation on screen too.
+
+## December 25, 2026 · More ways to check who we suggest
+
+**Where it came from.** When you share a task on Sourceful, we suggest someone who might like to take it on. Josh Tan asked for the project to keep improving through the holidays, and this was a thin spot: only three examples checked whether those suggestions made sense.
+
+**What we weighed.** The quick way is to write down whatever Sourceful says today and call it right. That would hide its mistakes. So we wrote down what a thoughtful person would answer first, and then ran the examples.
+
+**What changed.**
+
+- There are now 16 examples, with invented people and organizations. They include a task whose owner is the best person for it, a first choice who already said no, two people who fit equally well, and a task written in Spanish.
+- Sourceful gets 11 of them right. The other five are listed as known misses, each with the wrong answer it gives today, so a new mistake still shows up. It overlooks someone when a task describes their work in everyday words, when the notes are long, when another skill is mentioned in passing, or when a skill's name is as short as "R". It can also suggest someone only because they belong to the same organization.
+- We haven't changed how suggestions are made. These examples will show whether a later change helps.
+- A short guide in `benchmark/matchmaking/README.md` explains how to add an example.
+
 ## December 25, 2026 · A kinder page when a link goes nowhere
 
 **Where it came from.** Josh Tan asked for a round of improvements to Sourceful, and looking around the site turned up a leftover. If you mistyped an address, we asked, "Did you forget to add the page to the router?" That was a note for a developer, and visitors were the ones reading it.
