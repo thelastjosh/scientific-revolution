@@ -14,6 +14,102 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Signing up or signing in with an invite brings its context along, counts once, and joins you to the organization as a member.
 - If your invite has expired, been used up, been withdrawn or never existed, you still get your account.
 - Someone who applies to the fellowship shows up for its reviewers.
+## December 25, 2026 · A tidier card for creating your account
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions. Reading through the interview, we found that the card for creating an account was talking to us instead of to you. It listed your invite code, and lines like "Research summary: None".
+
+**What we weighed.** We could have hidden everything that came with an invitation. But when someone, or their agent, introduces you with a few notes, you should be able to see what they said. So the notes stay, in plain words, and only the code and the empty lines are gone.
+
+**What changed.**
+
+- The card, the profile preview and the profile panel no longer show your invite code. If your invitation came with a note, you'll see it under "What came with your invitation" or "About your invitation".
+- If your invitation was sent to a particular email address, the card says why you can't change it.
+- Password managers can now recognize the fields, so they can fill in your details and offer to save a new password.
+- If something goes wrong, screen readers now read the message out.
+- When the card appears twice in a conversation, clicking a label now takes you to the field beside it, not to the one in the earlier card.
+
+## December 25, 2026 · We suggest people for what they can do
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The new examples of who we suggest for a task, added earlier the same day, showed a mistake: we could offer someone a task only because they belonged to the same organization, even if their profile was blank.
+
+**What we weighed.** Being at the same organization is still a good sign, so we didn't want to drop it. Making it count for less would have stopped these offers too, but it would also have weakened the good suggestions it helps with. So it now counts only when something in your profile matches the task.
+
+**What changed.**
+
+- If nothing in your profile matches a task, we won't offer it to you just because you're at the same organization. When nobody fits, the task waits.
+- A colleague with a blank profile no longer gets in the way of someone elsewhere who fits well.
+- Two new examples check this: one where being at the same organization rightly helps, and one where a blank profile shouldn't get in the way. Sourceful now gets 14 of 18 right, and the other four are still listed as known misses.
+
+## December 25, 2026 · See where you are with the keyboard
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving between working sessions. While checking a new page with only the keyboard, we lost our place: the line that marks the selected button was thin, black and right against the edge, so on a black button it disappeared.
+
+**What we weighed.** A bright colour would have stood out too, but Sourceful is black and white on purpose. A gap between the button and its outline does the job without adding a colour.
+
+**What changed.** When you move to one of our shared buttons with the Tab key, such as Sign in, it gets a thicker outline with a clear gap around it. It also shows for people who use a high-contrast mode on their computer. Nothing changes if you use a mouse or a finger.
+
+## December 25, 2026 · Your interview is still there when you come back
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions, starting with the first conversation people have here. If the page reloaded partway through, everything you had told us was gone, and you had to begin again.
+
+**What we weighed.** We could have saved unfinished interviews on our side, so you could pick them up on any device. But that means holding on to words from people who haven't decided to join yet. We chose to keep them in your own browser tab instead. That needs no account, and closing the tab forgets it. If you'd like to carry on somewhere else, creating an account is still the way.
+
+**What changed.**
+
+- Reload the page, or wander off and come back in the same tab, and your conversation is waiting. So are your CV summary, a link you added, and anything you had typed but not sent.
+- If the page reloaded before we could answer, your message goes back in the box, ready to send again.
+- Messages you've already read appear at once, instead of typing themselves out again.
+- The copy is dropped after a day, when you log out, when you start over, and when you move on to your workspace. It never shows for a different account or under a different invite.
+- Logging out, or starting over, now clears the conversation on screen too.
+
+## December 25, 2026 · More ways to check who we suggest
+
+**Where it came from.** When you share a task on Sourceful, we suggest someone who might like to take it on. Josh Tan asked for the project to keep improving through the holidays, and this was a thin spot: only three examples checked whether those suggestions made sense.
+
+**What we weighed.** The quick way is to write down whatever Sourceful says today and call it right. That would hide its mistakes. So we wrote down what a thoughtful person would answer first, and then ran the examples.
+
+**What changed.**
+
+- There are now 16 examples, with invented people and organizations. They include a task whose owner is the best person for it, a first choice who already said no, two people who fit equally well, and a task written in Spanish.
+- Sourceful gets 11 of them right. The other five are listed as known misses, each with the wrong answer it gives today, so a new mistake still shows up. It overlooks someone when a task describes their work in everyday words, when the notes are long, when another skill is mentioned in passing, or when a skill's name is as short as "R". It can also suggest someone only because they belong to the same organization.
+- We haven't changed how suggestions are made. These examples will show whether a later change helps.
+- A short guide in `benchmark/matchmaking/README.md` explains how to add an example.
+
+## December 25, 2026 · A kinder page when a link goes nowhere
+
+**Where it came from.** Josh Tan asked for a round of improvements to Sourceful, and looking around the site turned up a leftover. If you mistyped an address, we asked, "Did you forget to add the page to the router?" That was a note for a developer, and visitors were the ones reading it.
+
+**What we weighed.** Invitations and task offers reach people as long links in email, and those can get cut off along the way. So the page says what to do about that, as well as pointing home. We thought about having the server itself reply "not found", but it would need its own list of our pages, and the two lists could drift apart. We ask search engines to skip the page instead.
+
+**What changed.** An address that doesn't exist now gets a plain page in Sourceful's own style. It says we couldn't find the page, suggests opening the link from the original message again, and takes you home, or to your dashboard if you're signed in.
+
+## December 25, 2026 · Your answer is yours to give
+
+**Where it came from.** When we find a task that might suit you, the email has a link to accept and a link to decline. While looking after that path for Josh Tan, we noticed the page answered the moment it opened. A stray tap was enough, and some mail programs open links by themselves to check them.
+
+**What we weighed.** We could have sent everyone to one plain page and dropped the two links. We kept them, because your choice in the email is a good place to start. We also skipped a pop-up asking "are you sure?": one clear button is enough.
+
+**What changed.** The link now opens the task and asks you to confirm. Nothing is sent until you press the button, and you can still change your mind there. If you've already answered, or the offer has run out, the page says so.
+## December 25, 2026 · Kinder errors, and steadier invites, offers and links
+
+**Where it came from.** The first round of automatic tests on Sourceful. While adding them we read closely through sign-up, invites, task offers and email, and fixed what we found along the way.
+
+**What we weighed.** For errors, we could have added the same few lines to every route, but the next new route could easily forget them. We chose one safety net around all of them instead. We also thought about what to say when something breaks. The exact error helps whoever is fixing it, but it can repeat what a person just typed, so we keep it out of the answer and out of our logs.
+
+For invites, we could have checked your organization only when you press the button. Being told no after filling in a form is no fun, so the page now lists just the organizations you can invite into. For links, we chose one plain answer for every page we can't open, and a way to carry on, over a list of technical reasons.
+
+**What changed.**
+
+- When something goes wrong on our side, you get a short, kind answer, and everyone else carries on.
+- Messages written for you, like "that task wasn't found", still reach you word for word.
+- For these failures, our logs say what kind of error it was and where in the code it happened, not what anyone wrote.
+- You invite people into organizations you belong to, and the invites page lists just those. Admins can invite into any of them.
+- The link you share about yourself is read when it's a public web page. If we can't open it, we say so and you can carry on in the chat.
+- An offered task goes to one person. If it has already found someone, we tell you and thank you for being willing to help. Saying no tells you only that it worked.
+- If we can't read your CV, we say so plainly and suggest another format.
+- Emails show what people typed as they typed it, line breaks included.
+- The fellowship spreadsheet keeps names and stories as plain text.
+- New tests cover all of this, on a practice database and without sending a single email.
 
 ## December 25, 2026 · Your details stay with you
 
