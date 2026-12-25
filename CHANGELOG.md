@@ -9,6 +9,18 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.** We could have tested each step by itself. We follow the whole path instead, from a task's owner asking for a match to someone answering from the link in their email, because that's how people meet it. No email is sent along the way, and the tests stop if anything tries to reach another service.
 
 **What changed.** Nothing you'll see. New tests check that a yes gives you the task, a no passes it to the next person, and a link works once. They also cover a yes that comes too late, links nobody was sent, a change of mind after someone else has said yes, and that the offer page says nothing about the task's owner.
+## December 25, 2026 · The way in, checked on every change
+
+**Where it came from.** Josh Tan is having Sourceful built with more automatic checks, so changes can move faster without costing anyone their application. People apply to the Public AI Policy Fellowship by following an invite and signing up, and nothing was checking that path from start to finish.
+
+**What we weighed.** We test the path the way a person walks it, through the site and into a real, throwaway database, and look at what is there afterwards. Checking each piece alone would run faster, but could miss the moment where someone's application goes astray.
+
+**What changed.** Nothing you'll notice on the site. On every change, new tests make sure that:
+
+- An invite link says correctly whether it still works, whether it's for one person or for everyone who has it.
+- Signing up or signing in with an invite brings its context along, counts once, and joins you to the organization as a member.
+- If your invite has expired, been used up, been withdrawn or never existed, you still get your account.
+- Someone who applies to the fellowship shows up for its reviewers.
 
 ## December 25, 2026 · Your details stay with you
 
