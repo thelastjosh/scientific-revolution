@@ -325,7 +325,7 @@ test("a link works once", async () => {
   }
 });
 
-test("an expired offer can't be accepted, and the task can go out again", async () => {
+test("a late yes is turned away, and then the task can go out again", async () => {
   const { taskId, token } = await offeredTask();
   await db.update(matchmakingProposals).set({ expiresAt: new Date(Date.now() - 1000) })
     .where(eq(matchmakingProposals.token, token));
@@ -357,7 +357,7 @@ test("a link nobody was sent does nothing", async () => {
   assert.deepEqual(await saved(taskId), offered);
 });
 
-test("a task someone has taken stays with them", async () => {
+test("after someone else says yes, a used link and a second submit change nothing", async () => {
   const { taskId, token } = await offeredTask();
   assert.equal((await decline(token)).status, 200);
   assert.equal((await accept((await newestOffer(taskId)).token)).status, 200);
@@ -366,7 +366,9 @@ test("a task someone has taken stays with them", async () => {
   assert.equal(taken.assignee, ids.second);
 
   // The first person changes their mind, too late.
-  assert.equal((await accept(token)).status, 400);
+  const late = await accept(token);
+  assert.equal(late.status, 400);
+  assert.equal(late.json.message, "Offer already declined");
   // And the owner can't send it out again.
   const r = await submit(taskId);
   assert.equal(r.status, 400);

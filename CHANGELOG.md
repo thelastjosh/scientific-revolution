@@ -8,7 +8,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What we weighed.** We could have tested each step by itself. We follow the whole path instead, from a task's owner asking for a match to someone answering from the link in their email, because that's how people meet it. No email is sent along the way, and the tests stop if anything tries to reach another service.
 
-**What changed.** Nothing you'll see. New tests check that a yes gives you the task, a no passes it to the next person, and a link works once. They also cover offers that have expired, links nobody was sent, tasks someone has already taken, and that the offer page says nothing about the task's owner.
+**What changed.** Nothing you'll see. New tests check that a yes gives you the task, a no passes it to the next person, and a link works once. They also cover a yes that comes too late, links nobody was sent, a change of mind after someone else has said yes, and that the offer page says nothing about the task's owner.
 
 ## December 25, 2026 · Your details stay with you
 
