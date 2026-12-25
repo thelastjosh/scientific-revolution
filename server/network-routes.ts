@@ -41,7 +41,7 @@ function rawBodyUtf8(req: Request): string {
   return JSON.stringify(req.body ?? {});
 }
 
-async function verifyAgentForOrganization(req: Request, organizationId: string) {
+export async function verifyAgentForOrganization(req: Request, organizationId: string) {
   const agent = await getAgentByOrganizationId(organizationId);
   if (!agent || agent.status === "disabled") return null;
   const ts = req.get("x-sail-timestamp") ?? "";

@@ -24,6 +24,7 @@ import {
   listMyInvites,
   revokeInvite,
 } from "@/lib/onboarding-api";
+import { AgentOfferPanel } from "./AgentOfferPanel";
 import { ConnectorsPane } from "./ConnectorsPane";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
 
@@ -568,6 +569,9 @@ export default function DashboardPage() {
                 ))}
               </div>
 
+              {selectedTask ? (
+                <AgentOfferPanel key={selectedTask.id} task={selectedTask} actionButtonClass={DASH_BTN} />
+              ) : null}
               {selectedTask ? (
                 <TaskEditor
                   task={selectedTask}
