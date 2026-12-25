@@ -5,6 +5,7 @@ import { escapeHtml, escapeLines } from "./html";
 import { getEmailProvider } from "./email-provider";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getDb } from "../db";
+import { reasonsForCandidate } from "../matchmaking/why-you";
 import { resolveOrganizationIdForTask } from "../task-organization";
 
 function appBaseUrl(): string {
@@ -101,9 +102,10 @@ export async function sendTaskMatchOfferEmail(input: {
     ? `<p>Organization: <b>${escapeHtml(organizationDisplayName)}</b></p>`
     : "";
 
+  const whyYou = reasonsForCandidate(reasons);
   const reasonsHtml =
-    reasons.length > 0
-      ? `<ul>${reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
+    whyYou.length > 0
+      ? `<ul>${whyYou.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
       : "";
 
   const html = `

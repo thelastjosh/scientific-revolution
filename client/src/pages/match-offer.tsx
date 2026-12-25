@@ -130,11 +130,14 @@ export default function MatchOfferPage() {
             {offer.task.description}
           </p>
           {offer.reasons.length > 0 ? (
-            <ul className="text-xs list-disc pl-4 space-y-1">
-              {offer.reasons.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
+            <div className="text-xs space-y-1">
+              <p>Why you:</p>
+              <ul className="list-disc pl-4 space-y-1">
+                {offer.reasons.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </div>
           ) : null}
           <p className="text-[10px] text-muted-foreground uppercase tracking-widest">
             Status: {status} · expires {offer.proposal.expiresAt.slice(0, 10)}

@@ -27,6 +27,7 @@ import { AgentOfferPanel } from "./AgentOfferPanel";
 import { ConnectorsPane } from "./ConnectorsPane";
 import { TaskChoicesList } from "./TaskChoicesList";
 import { NO_CHOICES, hasWorkToLose, startingOrganization, taskChoices } from "./task-choices";
+import { waitingText } from "./waiting-text";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
 
 /** Shared motion for dashboard controls: lift on hover, press on click. */
@@ -914,8 +915,8 @@ function ManifestEditorBlock({
 
 /** What an owner reads when their newest offer is over. */
 const LAST_OFFER_TEXT = {
-  expired: "The last offer ran out before we got an answer. You can ask for a match again.",
-  declined: "The last offer was turned down. You can ask for a match again.",
+  expired: "The last offer ran out before we got an answer.",
+  declined: "The last offer was turned down.",
   accepted: "Someone said yes to the last offer.",
 };
 
@@ -1028,16 +1029,19 @@ function TaskEditor({
       {task.status === "draft" && matchmaking ? (
         <div className="border border-border bg-secondary/20 px-3 py-2 text-[10px] space-y-1">
           {matchmaking.lastOffer ? (
-            <p className="text-foreground">{LAST_OFFER_TEXT[matchmaking.lastOffer]}</p>
+            <p className="text-foreground">
+              {LAST_OFFER_TEXT[matchmaking.lastOffer]}
+              {/* While it waits, the line below says what to do next. */}
+              {matchmaking.lastOffer !== "accepted" && !matchmaking.waitingForMatch
+                ? " You can ask for a match again."
+                : null}
+            </p>
           ) : null}
           {matchmaking.pendingProposal ? (
             <p className="text-foreground">Match offer pending — waiting for candidate response.</p>
           ) : matchmaking.waitingForMatch ? (
             <p className="text-muted-foreground">
-              Waiting for a match
-              {matchmaking.latestRun?.reasons?.[0]
-                ? `: ${matchmaking.latestRun.reasons[0]}`
-                : ""}
+              {waitingText(matchmaking.latestRun?.reasons[0], matchmaking.lastOffer)}
             </p>
           ) : matchmaking.lastOffer ? null : matchmaking.latestRun ? (
             <p className="text-muted-foreground">
