@@ -38,12 +38,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import type { UiExperimentVariant } from "@shared/schema";
 import MatchmakingTab from "@/features/admin/MatchmakingTab";
+import RolesTab from "@/features/admin/RolesTab";
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [tab, setTab] = useState<
-    "accounts" | "tasks" | "credentials" | "surveys" | "context" | "experiments" | "matchmaking"
+    "accounts" | "roles" | "tasks" | "credentials" | "surveys" | "context" | "experiments" | "matchmaking"
   >("accounts");
   const [phoneContactUser, setPhoneContactUser] = useState<AdminAccount | null>(null);
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -131,7 +132,7 @@ export default function AdminPage() {
               Admin control center
             </h1>
             <p className="text-sm text-muted-foreground mt-2 max-w-xl">
-              Manage accounts, tasks, credentials, context, surveys, and experiments. Test
+              Manage accounts, roles, tasks, credentials, context, surveys, and experiments. Test
               outbound email and workspace messages from the accounts tab.
             </p>
           </div>
@@ -146,6 +147,7 @@ export default function AdminPage() {
           {(
             [
               "accounts",
+              "roles",
               "tasks",
               "credentials",
               "surveys",
@@ -428,6 +430,8 @@ export default function AdminPage() {
             </Table>
           </div>
         ) : null}
+
+        {tab === "roles" ? <RolesTab /> : null}
 
         {tab === "matchmaking" ? <MatchmakingTab /> : null}
       </div>

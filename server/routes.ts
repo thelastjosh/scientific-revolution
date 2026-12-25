@@ -60,6 +60,7 @@ import { registerNetworkRoutes } from "./network-routes";
 import { registerAgentOfferRoutes } from "./agent-offer-routes";
 import { stopOfferIfOver } from "./agent-offer-service";
 import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
+import { registerRoleRoutes } from "./routes/role-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
 import { registerAgentRoutes } from "./routes/agent-routes";
 import { registerHumanCheckRoutes } from "./human-check";
@@ -873,6 +874,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     res.json({ experiment: updated });
   }));
 
+  registerRoleRoutes(app);
   registerConnectorRoutes(app);
   registerNetworkRoutes(app);
   registerAgentOfferRoutes(app);

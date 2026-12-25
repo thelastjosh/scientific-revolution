@@ -42,7 +42,7 @@ globalThis.fetch = async (input, init) => {
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
-const { requireRole } = await import("./admin-access");
+const { listedAccess, requireRole } = await import("./admin-access");
 const {
   adminEvents, channelCredentials, chatSessions, networkSensitiveApprovals, onboardingInvites, organizationAgents,
   organizationMembers, organizations, uiExperiments, users,
@@ -85,7 +85,7 @@ before(async () => {
   const passwordHash = await hashPassword(password);
   const roles = {
     member: "member", reviewer: "reviewer", listed: "member", admin: "admin", unrecorded: "admin", reader: "admin",
-    helper: "admin", lead: "admin",
+    helper: "admin", lead: "admin", ann: "admin", ben: "admin", cleo: "admin", newcomer: "member", odd: "something else",
   };
   const rows = await db.insert(users).values(
     Object.entries(roles).map(([name, role]) => ({
@@ -149,7 +149,7 @@ test("every admin route turns away visitors, members and reviewers", async () =>
   // Routes behind an express.Router() wouldn't be in our list. Extend the list if you add one.
   assert.equal(nestedRouters, 0);
   const guarded = routes.filter(forAdmins);
-  for (const known of ["/api/admin/summary", "/api/admin/network/agents", "/api/admin/matchmaking/demo",
+  for (const known of ["/api/admin/summary", "/api/admin/roles", "/api/admin/members/:userId/role", "/api/admin/network/agents", "/api/admin/matchmaking/demo",
     "/api/ui-experiments/:key", "/api/users", "/api/profiles"]) {
     assert.ok(guarded.some((r) => r.path === known), `found ${known}`);
   }
@@ -209,6 +209,147 @@ test("nobody can give themselves a role", async () => {
   assert.deepEqual(rows.map((r) => r.role), ["member", "member", "member"]);
 });
 
+/** Everyone back to the role they need for a test. */
+async function setRoles(roles: Record<string, string>) {
+  for (const [name, role] of Object.entries(roles)) {
+    await db.update(users).set({ role }).where(eq(users.id, ids[name]!));
+  }
+}
+async function rolesOf(...names: string[]) {
+  const rows = await db.select({ id: users.id, role: users.role }).from(users)
+    .where(inArray(users.id, names.map((n) => ids[n]!)));
+  return names.map((n) => rows.find((r) => r.id === ids[n])!.role);
+}
+const giveRole = (actor: string, target: string, from: string, role: string) =>
+  call("PUT", `/api/admin/members/${ids[target]}/role`, actor, { from, role });
+
+test("an admin can make someone a reviewer, an admin and a member again, and it counts right away", async () => {
+  const already = (await recordOf("ann")).length;
+  const opens = async () => [
+    (await call("GET", "/api/fellowship/people", "newcomer")).status,
+    (await call("GET", "/api/admin/roles", "newcomer")).status,
+  ];
+  assert.deepEqual(await opens(), [403, 403]);
+  for (const [from, role, expected] of [
+    ["member", "reviewer", [200, 403]], ["reviewer", "admin", [200, 200]], ["admin", "member", [403, 403]],
+  ] as const) {
+    const r = await giveRole("ann", "newcomer", from, role);
+    assert.equal(r.status, 200, r.body);
+    assert.deepEqual(JSON.parse(r.body), { role });
+    assert.deepEqual(await opens(), expected, role);
+  }
+  assert.deepEqual((await recordOf("ann")).slice(already), [["member", "reviewer"], ["reviewer", "admin"], ["admin", "member"]]
+    .map(([from, to]) => ({
+      eventType: "member_role_change", targetType: "user", targetId: ids.newcomer, payload: { from, to },
+    })));
+});
+
+test("only admins can change a role, and not their own", async () => {
+  const everyone = Object.keys(ids).filter((n) => cookies[n]);
+  const before = await rolesOf(...everyone);
+  const already = (await recordOf("ann")).length;
+  for (const [actor, target, status] of [
+    ["visitor", "member", 401], ["member", "member", 403], ["member", "ben", 403],
+    ["reviewer", "reviewer", 403], ["reviewer", "member", 403], ["listed", "listed", 403],
+  ] as const) {
+    for (const role of ["member", "reviewer", "admin"]) {
+      assert.equal((await giveRole(actor, target, "member", role)).status, status, `${actor} ${target} ${role}`);
+    }
+  }
+  for (const role of ["member", "reviewer", "admin"]) {
+    const own = await giveRole("ann", "ann", "admin", role);
+    assert.equal(own.status, 403);
+    assert.match(JSON.parse(own.body).message, /your own role/);
+  }
+  assert.deepEqual(await rolesOf(...everyone), before);
+  assert.equal((await recordOf("ann")).length, already);
+});
+
+test("a role change that makes no sense, or comes too late, changes and records nothing", async () => {
+  await setRoles({ newcomer: "admin" });
+  const already = (await recordOf("ann")).length;
+  const late = await giveRole("ann", "newcomer", "member", "reviewer");
+  assert.equal(late.status, 409);
+  assert.match(JSON.parse(late.body).message, /to admin/);
+  assert.equal((await giveRole("ann", "newcomer", "member", "admin")).status, 200, "it already is");
+  for (const body of [{}, { role: "member" }, { from: "admin", role: "owner" }, { from: "admin", role: ["member"] }]) {
+    assert.equal((await call("PUT", `/api/admin/members/${ids.newcomer}/role`, "ann", body)).status, 400);
+  }
+  const nobody = await call("PUT", `/api/admin/members/nobody-${run}/role`, "ann", { from: "member", role: "admin" });
+  assert.equal(nobody.status, 404);
+  assert.deepEqual(await rolesOf("newcomer"), ["admin"]);
+  assert.equal((await recordOf("ann")).length, already);
+  await setRoles({ newcomer: "member" });
+});
+
+test("when admins take away each other's role at the same time, one is left", async () => {
+  for (const pairs of [[["ann", "ben"], ["ben", "ann"]], [["ann", "ben"], ["ben", "cleo"], ["cleo", "ann"]]]) {
+    await setRoles({ ann: "admin", ben: "admin", cleo: "admin" });
+    const names = pairs.map(([actor]) => actor!);
+    const already = await Promise.all(names.map(async (n) => (await recordOf(n)).length));
+    let answers: Promise<{ status: number; body: string }[]>;
+    // Hold everyone's row until all the requests are past the first check and waiting, so they really do meet.
+    await db.transaction(async (tx) => {
+      await tx.select().from(users).where(inArray(users.id, names.map((n) => ids[n]!))).for("update");
+      answers = Promise.all(pairs.map(([actor, target]) => giveRole(actor!, target!, "admin", "member")));
+      for (let i = 0; ; i++) {
+        const { rows } = await db.execute(sql`select count(*)::int as n from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock' and query like '%for no key update%'`);
+        if ((rows[0] as { n: number }).n >= pairs.length) break;
+        assert.ok(i < 200, "the requests are waiting");
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    });
+    const statuses = (await answers!).map((r) => r.status);
+    const left = (await rolesOf(...names)).filter((r) => r === "admin").length;
+    assert.ok(left >= 1, `${statuses}`);
+    const done = statuses.filter((s) => s === 200).length;
+    assert.equal(left, names.length - done);
+    assert.ok(statuses.every((s) => s === 200 || s === 403), `${statuses}`);
+    if (pairs.length === 2) assert.equal(done, 1);
+    // One line in the record for each change that was made, and none for the others.
+    for (const [i, n] of names.entries()) {
+      assert.equal((await recordOf(n)).length - already[i]!, statuses[i] === 200 ? 1 : 0, n);
+    }
+  }
+  await setRoles({ ann: "admin", ben: "admin", cleo: "admin" });
+});
+
+test("the role list says who has access through the address lists, and a role change leaves that", async () => {
+  const joshua = "joshua.z.tan@gmail.com";
+  assert.deepEqual([joshua, ` ${address("listed").toUpperCase()}`, address("ann")].map((email) => listedAccess({ email })),
+    ["admin", "reviewer", null]);
+  const list = async () => {
+    const r = await call("GET", "/api/admin/roles", "ann");
+    assert.ok(!/passwordHash|password_hash|\$2[aby]\$/.test(r.body) && !r.body.includes(words));
+    return JSON.parse(r.body).people as { id: string; role: string; listedAs: string | null; isYou: boolean }[];
+  };
+  const of = async (name: string) => {
+    const { role, listedAs, isYou } = (await list()).find((p) => p.id === ids[name])!;
+    return { role, listedAs, isYou };
+  };
+  assert.deepEqual(await of("listed"), { role: "member", listedAs: "reviewer", isYou: false });
+  assert.deepEqual(await of("ann"), { role: "admin", listedAs: null, isYou: true });
+  assert.deepEqual(await of("odd"), { role: "member", listedAs: null, isYou: false });
+  assert.equal((await giveRole("ann", "listed", "member", "reviewer")).status, 200);
+  assert.equal((await giveRole("ann", "listed", "reviewer", "member")).status, 200);
+  assert.deepEqual(await of("listed"), { role: "member", listedAs: "reviewer", isYou: false });
+  assert.equal((await call("GET", "/api/fellowship/people", "listed")).status, 200);
+});
+
+test("previews share the live database, so roles stay as they are there", async () => {
+  Object.assign(process.env, { VERCEL: "1", VERCEL_ENV: "preview" });
+  try {
+    const r = await giveRole("ann", "newcomer", "member", "admin");
+    assert.equal(r.status, 403);
+    assert.match(JSON.parse(r.body).message, /preview/);
+  } finally {
+    delete process.env.VERCEL;
+    delete process.env.VERCEL_ENV;
+  }
+  assert.deepEqual(await rolesOf("newcomer"), ["member"]);
+});
+
 test("every change made through an admin route is recorded, without anything private", async () => {
   const [approval] = await db.insert(networkSensitiveApprovals)
     .values({ organizationId: orgId, traceId: run, requestKind: "test" }).returning();
@@ -228,6 +369,14 @@ test("every change made through an admin route is recorded, without anything pri
       route: "POST /api/admin/members/:userId/notify-test", values: async () => ids.member!,
       body: { channel: "email", subject: words, body: words },
       event: { eventType: "admin_test_email", ...user, payload: null },
+    },
+    {
+      route: "PUT /api/admin/members/:userId/role", values: async () => ids.newcomer!,
+      body: { from: "member", role: "reviewer" },
+      event: {
+        eventType: "member_role_change", targetType: "user", targetId: ids.newcomer,
+        payload: { from: "member", to: "reviewer" },
+      },
     },
     {
       route: "PUT /api/ui-experiments/:key", values: async () => experimentKey,
@@ -409,6 +558,7 @@ test("reading people's details is recorded, once each time", async () => {
     "/api/users": "user_list_read",
     "/api/profiles": "profile_list_read",
     "/api/admin/summary": "member_summary_read",
+    "/api/admin/roles": "role_list_read",
     "/api/admin/network/approvals": "approval_list_read",
   });
   // Being turned away isn't a read, and neither is a member's own dashboard.
@@ -445,6 +595,7 @@ test("if it can't be recorded, a change isn't made and a read goes on", async ()
     outside = [];
     const refused = [
       await call("PATCH", `/api/admin/members/${ids.listed}/contact`, "unrecorded", { phoneNumber: phone }),
+      await call("PUT", `/api/admin/members/${ids.listed}/role`, "unrecorded", { from: "member", role: "admin" }),
       await call("PUT", `/api/ui-experiments/${experimentKey}`, "unrecorded", { variant: "control" }),
       await call("POST", "/api/admin/network/test-append-event", "unrecorded", {
         organizationId: orgId, traceId: run, dedupeKey: `${run}-2`, channel: "email", threadKey: run,
@@ -469,6 +620,7 @@ test("if it can't be recorded, a change isn't made and a read goes on", async ()
     assert.deepEqual(made, []);
     const [listed] = await db.select().from(users).where(eq(users.id, ids.listed!));
     assert.equal(listed!.phoneNumber, null);
+    assert.equal(listed!.role, "member");
     const [experiment] = await db.select().from(uiExperiments).where(eq(uiExperiments.key, experimentKey));
     assert.equal(experiment!.variant, "variant_b");
 
