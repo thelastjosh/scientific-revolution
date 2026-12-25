@@ -2,6 +2,18 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Why your task is still waiting
+
+**Where it came from.** The review of "We tell you when an offer falls through" noticed that a waiting task still showed our matcher's own note, such as "Top score 0.00 below threshold 0.12". That helps us tune the matching. It doesn't help you.
+
+**What we weighed.** We could have hidden the note and only said "Waiting for a match". But there are different reasons for waiting, and you can do something about most of them, so we put each one in plain words. If the matcher ever gives a reason we have no words for, you get a general line instead of the raw note.
+
+**What changed.**
+
+- A waiting task now says why: nobody we know is a good fit yet, more than one person fits about equally well, or there's nobody new to ask right now.
+- It also says what you can do, such as describing the skills the task needs and submitting it again.
+- If the last offer ran out or was turned down, you still see that first. After a no, it says nobody else we know is a good fit yet.
+- The admin page still shows the matcher's own reasons.
 ## December 25, 2026 · "Why you", in words that mean something
 
 **Where it came from.** Reading the email that offers someone a task the way a volunteer would. Under "Why you" it said things like "skill overlap score 0.21". Those are the matcher's notes to us. To the person reading, they explain nothing, and they sound like a grade.
