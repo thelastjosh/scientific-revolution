@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · If you can attach it, we read it
+
+**Where it came from.** Josh Tan asked us to keep improving the first conversation people have here. Trying each way to attach something turned up a broken promise. You could add an image or a file, we would say "selected", and then it went nowhere.
+
+**What we weighed.** We could have taught the interview to look at pictures and any kind of file. That's a bigger piece of work, so for now it's more honest to offer only what we can read. We thought about opening older Word files too, but saving one as a PDF or .docx takes a moment and works everywhere.
+
+**What changed.**
+
+- The + menu in the interview now offers a CV or a website, and both reach us.
+- You can send a CV as a PDF, a Word .docx, or a .txt or .md file, up to 3 MB. The file picker shows only those.
+- If a file is too big, empty, the wrong kind or won't open, we say so in plain words and suggest what to try.
+- A scanned CV with no text in it used to be marked as read. Now we tell you we couldn't find any words, and leave your profile alone.
+- A file that only looks like text, such as a PDF renamed to .txt, gets the same kind of answer. Text files saved by older Windows programs now keep their accents.
+- If a second upload doesn't work, the CV you added first stays, under its own name.
+
 ## December 25, 2026 · Everyday words don't make a match
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. A review of an earlier change that day, "We suggest people for what they can do", found a gap: sharing one everyday word with a task, plus being at the same organization, was still enough for us to offer it to you. Someone who wrote "I work with spreadsheets" could be asked to do carpentry, because the task said "someone who can work with us".
