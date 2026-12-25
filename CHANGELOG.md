@@ -2,6 +2,19 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · We say when an organization already has an agent
+
+**Where it came from.** The review of "Error messages on the admin side" (the network pages) tried to register a second agent for an organization. The answer was "Please try again in a moment", which would never have worked.
+
+**What we weighed.** We could have let the second registration replace the first. But then an agent that's hard at work would lose its secret without anyone meaning it to. So the first one stays as it is, and we say what you can do with it.
+
+**What changed.**
+
+- Registering a second agent now tells you that the organization already has one, and that you can switch it off, give it a new secret, or ask the organization's coordinator to change its other settings.
+- If two people register an agent at the same moment, one agent is made. The other person gets that same answer.
+- If two coordinators save their agent's first settings at the same moment, both saves go through and they share one agent.
+- A test message for an organization we don't have now says "Organization not found".
+
 ## December 25, 2026 · The message log says what happened
 
 **Where it came from.** Reviewing "A task's owner gets what the page needs", which gave match offers a short entry in an organization's message log. We asked what the other entries need to say, and gave them the same treatment.

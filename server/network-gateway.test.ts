@@ -545,6 +545,53 @@ test("a signing secret is shown once, when it is made", async () => {
   assert.equal(JSON.parse(replies.events.body).events.length, 1);
 });
 
+test("an organization that has an agent keeps it, and the admin hears why", async () => {
+  const org = await newOrg();
+  const kept = await getAgent(org);
+  const register = (organizationId: string) => call("POST", "/api/admin/network/agents", admin, {
+    organizationId, runtimeKind: "second", baseUrl: "http://127.0.0.1:2", activate: true,
+  });
+  const taken = {
+    message: "This organization already has an agent. You can switch that one off or give it a new secret, "
+      + "and the organization's coordinator can change its other settings.",
+  };
+  const again = await register(org.id);
+  assert.deepEqual([again.status, JSON.parse(again.body)], [409, taken]);
+  assert.deepEqual(await getAgent(org), kept);
+  assert.equal((await send("POST /internal/network/heartbeat", org)).status, 200, "the first secret still works");
+
+  // At the same moment, one gets in and the others get that same answer.
+  await db.delete(organizationAgents).where(eq(organizationAgents.id, org.agentId));
+  const replies = await Promise.all([1, 2, 3, 4].map(() => register(org.id)));
+  const [made, ...rest] = replies.sort((a, b) => a.status - b.status);
+  assert.equal(made!.status, 201);
+  const { agent } = JSON.parse(made!.body);
+  secrets.push(agent.signingSecret);
+  for (const r of rest) assert.deepEqual([r.status, JSON.parse(r.body)], [409, taken]);
+  const saved = await db.select().from(organizationAgents).where(eq(organizationAgents.organizationId, org.id));
+  assert.deepEqual(saved.map((a) => [a.id, a.signingSecret]), [[agent.id, agent.signingSecret]]);
+});
+
+test("coordinators who save an agent's first settings at the same moment share one agent", async () => {
+  const org = await newOrg();
+  await db.delete(organizationAgents).where(eq(organizationAgents.id, org.agentId));
+  const replies = await Promise.all([1, 2, 3, 4].map(() => call("PUT", `/api/org/${org.id}/network-agent`, coordinator, {
+    runtimeKind: "test", baseUrl: "http://127.0.0.1:1",
+  })));
+  assert.deepEqual(replies.map((r) => r.status), [200, 200, 200, 200]);
+  const made = replies.map((r) => JSON.parse(r.body).signingSecret).filter(Boolean);
+  secrets.push(...made);
+  const saved = await db.select().from(organizationAgents).where(eq(organizationAgents.organizationId, org.id));
+  assert.deepEqual(saved.map((a) => a.signingSecret), made);
+});
+
+test("a test message for an organization we don't have says so", async () => {
+  const r = await call("POST", "/api/admin/network/test-append-event", admin, {
+    organizationId: `nobody-${run}`, traceId: unique(), dedupeKey: unique(), channel: "email", threadKey: "thread",
+  });
+  assert.deepEqual([r.status, JSON.parse(r.body)], [404, { message: "Organization not found" }]);
+});
+
 test("logs hold no signing secrets", async () => {
   await new Promise((resolve) => setTimeout(resolve, 50));
   const text = logged.join("\n");
