@@ -2,6 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Trying again doesn't say it twice
+
+**Where it came from.** We found it while reading our own code for the dashboard chat. When we couldn't reply, we kept your words in the box so you could send them again. But we had already saved them once, so after a second try the same message was in your conversation twice, and our next reply was written from that doubled conversation.
+
+**What we weighed.** We could have kept the first copy and looked for it when you tried again. That goes wrong as soon as you fix a typo first, because then both versions stay. Saving your message together with its reply is simpler, and it matches what we tell you: "Message not sent". The price is that if you close the page before trying again, those words aren't in your conversation when you come back.
+
+**What changed.**
+
+- A message in the dashboard chat is saved once, together with its reply, however many tries it took.
+- If you change your words before trying again, only the version we answered is kept.
+- If you mean to say the same thing twice, with an answer in between, both are still there.
+- When we can't reply, you still get the same kind note, and your words stay in the box.
+- Copies saved twice before this change stay as they are. We'd rather not delete anything from your conversations.
+
 ## December 25, 2026 · Ask again when an offer runs out
 
 **Where it came from.** Reading through how matching works, we noticed what happens when someone never answers an offer. After a week it runs out, but the task went on saying it was waiting for them, and its owner couldn't ask for anyone else. A new test showed it really was stuck.

@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { chatMessages, chatSessions, networkTasks, users } from "@shared/schema";
 import type { WorkspaceChatMessage } from "@shared/network-feed";
 import { getDb } from "./db";
@@ -102,15 +102,6 @@ export async function sendWorkspaceMessage(input: {
   const user = userRows[0];
   const userName = user ? `${user.firstName} ${user.lastName}`.trim() : "the user";
 
-  const insertedUser = await db
-    .insert(chatMessages)
-    .values({
-      sessionId: input.sessionId,
-      role: "user",
-      content: input.content,
-    })
-    .returning();
-
   const historyRows = await db
     .select()
     .from(chatMessages)
@@ -118,10 +109,13 @@ export async function sendWorkspaceMessage(input: {
     .orderBy(asc(chatMessages.createdAt));
 
   const assistantText = await completeWorkspaceReply(
-    historyRows.map((m) => ({
-      role: m.role as "user" | "assistant",
-      content: m.content,
-    })),
+    [
+      ...historyRows.map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      })),
+      { role: "user", content: input.content },
+    ],
     {
       userName,
       activeIntent: session.activeIntent,
@@ -129,27 +123,32 @@ export async function sendWorkspaceMessage(input: {
     },
   );
 
-  const insertedAssistant = await db
-    .insert(chatMessages)
-    .values({
-      sessionId: input.sessionId,
-      role: "assistant",
-      content: assistantText,
-    })
-    .returning();
+  // Both are saved only once there is a reply. Until then the words are still in the person's box,
+  // and a copy kept here would be there twice after they try again.
+  const [savedUser, savedAssistant] = await db.transaction(async (tx) => {
+    const save = async (role: "user" | "assistant", content: string) => {
+      const [row] = await tx
+        .insert(chatMessages)
+        // The default, now(), stands still inside a transaction, and messages are read in order of time.
+        .values({ sessionId: input.sessionId, role, content, createdAt: sql`clock_timestamp()` })
+        .returning();
+      return row!;
+    };
+    return [await save("user", input.content), await save("assistant", assistantText)];
+  });
 
   return {
     userMessage: {
-      id: insertedUser[0]!.id,
+      id: savedUser.id,
       role: "user",
-      content: insertedUser[0]!.content,
-      createdAt: insertedUser[0]!.createdAt.toISOString(),
+      content: savedUser.content,
+      createdAt: savedUser.createdAt.toISOString(),
     } satisfies WorkspaceChatMessage,
     assistantMessage: {
-      id: insertedAssistant[0]!.id,
+      id: savedAssistant.id,
       role: "assistant",
-      content: insertedAssistant[0]!.content,
-      createdAt: insertedAssistant[0]!.createdAt.toISOString(),
+      content: savedAssistant.content,
+      createdAt: savedAssistant.createdAt.toISOString(),
     } satisfies WorkspaceChatMessage,
   };
 }
