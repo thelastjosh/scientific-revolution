@@ -4,6 +4,12 @@ import type { Express, NextFunction, Request, Response } from "express";
 
 const SORRY = "Something went wrong on our side. Please try again in a moment.";
 
+/** Trouble on our side, with a message written for the person asking. Never put another error's text in it. */
+export class ForThePerson extends Error {
+  readonly name = "ForThePerson";
+  readonly status = 503;
+}
+
 type Listener = (...args: unknown[]) => unknown;
 
 function withCatch(fn: Listener): Listener {
@@ -102,7 +108,7 @@ export function answerError(thrown: unknown, req: Request, res: Response, _next:
     res.status(status).json({ message: "Webhook request failed" });
     return;
   }
-  // Below 500, the message was written for the person asking.
-  const forThem = status < 500 && typeof err.message === "string" && err.message;
+  // Below 500, the message was written for the person asking. Above, only when it says so.
+  const forThem = (status < 500 || err instanceof ForThePerson) && typeof err.message === "string" && err.message;
   res.status(status).json({ message: forThem || SORRY });
 }
