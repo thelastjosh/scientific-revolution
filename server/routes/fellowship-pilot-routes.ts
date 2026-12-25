@@ -5,7 +5,7 @@ import {
   FELLOWSHIP_ISSUE_AREAS,
   FELLOWSHIP_PRIMER,
 } from "@shared/fellowship-pilot";
-import { isAdminUser } from "../admin-access";
+import { isFellowshipReviewer } from "../admin-access";
 import { ensureFellowshipInvite, listFellowshipPeople } from "../fellowship-pilot/invite";
 
 type Handler = (req: Request, res: Response) => Promise<unknown>;
@@ -16,19 +16,8 @@ function safe(fn: Handler) {
   };
 }
 
-function reviewerEmails(): Set<string> {
-  return new Set(
-    (process.env.FELLOWSHIP_REVIEWER_EMAILS ?? "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean),
-  );
-}
-
 function canReview(req: Request): boolean {
-  const u = req.user;
-  if (!u) return false;
-  return isAdminUser(u) || reviewerEmails().has((u.email ?? "").trim().toLowerCase());
+  return Boolean(req.user && isFellowshipReviewer(req.user));
 }
 
 export function registerFellowshipPilotRoutes(app: Express): void {

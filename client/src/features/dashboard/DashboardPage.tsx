@@ -304,7 +304,7 @@ export default function DashboardPage() {
     if (!q) return true;
     return (
       `${p.firstName} ${p.lastName}`.toLowerCase().includes(q) ||
-      p.email.toLowerCase().includes(q)
+      (p.email ?? "").toLowerCase().includes(q)
     );
   });
 
@@ -455,7 +455,7 @@ export default function DashboardPage() {
                   <p className="text-sm">
                     {p.firstName} {p.lastName}
                   </p>
-                  <p className="text-xs text-muted-foreground">{p.email}</p>
+                  {p.email ? <p className="text-xs text-muted-foreground">{p.email}</p> : null}
                   {p.bio ? <p className="text-xs mt-2 whitespace-pre-wrap">{p.bio}</p> : null}
                 </div>
               ))}

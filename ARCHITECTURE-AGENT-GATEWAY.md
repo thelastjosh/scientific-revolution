@@ -84,7 +84,9 @@ Zod contracts: [server/network-agent/contract.ts](server/network-agent/contract.
 - `GET /api/admin/network/approvals` — pending approvals; optional `?organizationId=`.
 - `POST /api/admin/network/approvals/:id/resolve` — approve/reject.
 
-### Organization members
+### Organization coordinators
+
+These need an organization role we gave by hand (such as `coordinator`), or an admin who is a member. The `member` role that comes with an invite is not enough.
 
 - `GET /api/org/:organizationId/network-agent` — registration summary (masked secret).
 - `PUT /api/org/:organizationId/network-agent` — upsert `runtimeKind`, `baseUrl`, capabilities; returns **new `signingSecret` only on first create**.
