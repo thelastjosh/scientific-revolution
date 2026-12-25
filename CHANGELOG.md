@@ -2,6 +2,23 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Paste your notes, get the real tasks
+
+**Where it came from.** It was next on Sourceful's own list (`TODOS.md`, workspace extraction quality). When you pasted a document into the task pane, we took any line that started with a dash or had the word "task" in it, and described it as "Extracted from source line 1", which often wasn't even the right line.
+
+**What we weighed.** A language model would read more kinds of writing, but it costs money on every paste, sends your notes somewhere else, and can make things up. We chose plain rules first: the same text always gives the same tasks, and each one can say why it's there. We also chose to show our doubts. "We should ask Ana" comes back marked as unsure, rather than hidden or passed off as settled.
+
+To keep ourselves honest we wrote ten short made-up documents (meeting notes, emails, call transcripts, a plan, and one with nothing to do in it) and marked the tasks a careful reader would pick out. The old way found 11 of 57 and got 32 wrong. The new way finds 54 and gets 1 wrong. We tuned the rules on most of these, so expect real notes to be harder. The tests count this on every run, and the gaps we know about are listed in `TODOS.md`.
+
+**What changed.**
+
+- We now read bullets, numbered lists, checkboxes, "Action:" and "TODO:" lines, "Next steps" sections, and sentences like "Ana to book the hall by Friday" or "I'll send it tomorrow".
+- Things already ticked off, quoted emails, signatures, attendee lists and plain news are left out, and a task that comes up twice is listed once.
+- Each task says who, by when, which heading it was under and which lines it came from, when the document tells us.
+- If there is nothing to do in a document, we say so kindly instead of making up a task.
+- Very long lists are cut to the 50 clearest, and we tell you.
+- The task pane still shows one task at a time, now the clearest one. Showing all of them comes next.
+
 ## December 25, 2026 · Your details stay with you
 
 **Where it came from.** Josh Tan asked for a fresh look at Sourceful as more people join. It showed that we were sharing more about members than anyone needs to see.

@@ -1,0 +1,1052 @@
+/**
+ * Finds the tasks in a pasted document: meeting notes, an email thread, a transcript, a plan.
+ *
+ * Plain rules, no model and no database, so the same text always gives the same tasks and every task
+ * can say which lines it came from and why. It works in three passes:
+ *   1. learn who is mentioned (attendees, senders, speakers),
+ *   2. put wrapped lines back together and note the heading, speaker and parent bullet of each piece,
+ *   3. judge each piece sentence by sentence.
+ *
+ * The input is whatever someone pastes. Every pattern below is anchored or bounded, and sentences are
+ * read word by word, so the work grows in step with the length of the document.
+ */
+import type { ExtractedTask, TaskDraft } from "@shared/network-feed";
+
+export const MAX_EXTRACTED_TASKS = 50;
+const MAX_INPUT_CHARS = 50_000;
+const MAX_TITLE_CHARS = 120;
+const MAX_CONTEXT_CHARS = 1_500;
+const MAX_WRAPPED_LINES = 40;
+
+const words = (list: string) => new Set(list.trim().split(/\s+/));
+
+/** Things people ask each other to do. */
+const VERBS = words(`
+  accept add address adjust agree align allocate analyse analyze announce answer apply appoint approach approve
+  arrange ask assemble assess assign attach audit backfill block book brainstorm brief bring budget build buy
+  calculate call cancel capture change chase check choose circulate clarify clean clear close code collate collect
+  combine comment commission compare compile complete compose conduct configure confirm connect consolidate consult
+  contact convene convert coordinate copy correct cover create cut debug decide define delegate delete deliver demo
+  deploy describe design determine develop discuss distribute do document double-check download draft draw
+  edit email engage ensure escalate establish estimate evaluate expand explore export extend file fill finalise
+  finalize find finish fix flag follow follow-up format forward fund gather generate get give go hand handle hire
+  host identify implement import improve include inform install integrate interview introduce investigate invite
+  invoice issue label launch lead link list locate log look mail maintain make manage map measure meet merge
+  message migrate monitor move negotiate nominate note notify obtain offer onboard open order organise organize
+  outline own package pay phone pick pilot ping plan post prepare present print prioritise prioritize process
+  procure produce propose provide publish pull purchase push put raise reach read rebuild recap reconcile record
+  recruit redesign redo reduce refactor refine refresh register release remind remove rename renew repair replace
+  reply report request reschedule research reserve resolve respond restore review revise rewrite run save scan
+  schedule scope screen secure select sell send set setup share ship shortlist show sign simplify sketch solicit
+  sort source specify speak split sponsor stage start stop store streamline submit suggest summarise summarize
+  supply support survey switch sync synthesise synthesize take talk target tell test think tidy track train transcribe
+  acknowledge charge cite count credit encourage explain hang load nudge pack paint plant practice practise prototype
+  recheck rent repaint rethink retest return ring swap text trim wash water
+  transfer translate triage turn unblock update upgrade upload validate verify visit vote walk work wrap write`);
+
+/** Verbs that are just as often nouns ("Review the plan" is a task, "Review went well" is not). */
+const NOUNS_TOO = words(`
+  address answer approach audit block book brief budget build call cancel change check code comment contact copy
+  cover cut demo design discuss document draft estimate file flag follow-up format fund hand host interview invoice
+  issue label launch lead link list log look mail map measure message note offer open order outline package pay phone
+  pick pilot plan post present print process produce purchase push record register release repair report request
+  research reserve review run scan schedule scope screen secure set setup ship show sign sketch sort source split
+  sponsor stage start stop store supply support survey switch target test track train transfer turn update upgrade
+  charge count credit load pack paint plant practice prototype rent return ring swap text trim wash water
+  visit vote walk work wrap complete clean clear correct double-check email finish`);
+
+/** The word after a verb that shows it really is a verb. */
+const AFTER_A_VERB = words(`
+  the a an our my your their his her its this that these those all any each every some both with up out back into
+  whether if how what who when where new me us them him it more final remaining everyone everybody someone people two
+  three four five`);
+const ARTICLES = words("the a an our my your their his her its this that these those all any each every whether if how what who");
+const AFTER_A_NOUN = words(`
+  of from was is were are has had have went will would should can could may might shows showed says said looks went
+  ran came remains and or but`);
+
+/** Words that stop a bullet from being a bare to-do: it is telling us something. */
+const STATEMENT = words(`is are was were has had went isn't aren't wasn't weren't hasn't remains became looks seems seemed`);
+
+const FILLERS = words("also then just now still probably first quickly kindly please both definitely again next finally soon either personally");
+const NOT_ACTIONS = words(`
+  be have has had not never like love want know need miss attend see feel hope enjoy become remain stay keep hear
+  understand believe think agree the a an our my your their his her this that these those which who and or work go
+  talk speak say live cost start stop show you i we`);
+const HEDGES = words("maybe perhaps possibly might if unless");
+
+/** Capitalised words that open sentences or name things, not people. */
+const NOT_NAMES = words(`
+  monday tuesday wednesday thursday friday saturday sunday january february march april may june july august
+  september october november december today tomorrow yesterday tonight q1 q2 q3 q4
+  a an the this that these those it he she they we i you there here who which what where when why how if then but
+  and so or as in on at by for from with after before while because since until once our your my his her its their
+  ai remember reminder try forget docs doc
+  all everyone everybody someone somebody anyone anybody nobody no none nothing some most many both each one two
+  three four five other others another
+  need needs want wants welcome thanks thank due according back reply introduction intro next able ready time happy
+  glad sorry great good ok okay yes yeah yep sure right well also please dear hi hello hey
+  action actions todo task tasks note notes decision decisions update updates question questions agenda topic topics
+  date location venue subject re fwd fw ps cc to attendees present participants apologies summary background
+  discussion context goal goals risk risks deadline status owner result results details feedback overview example
+  registration applications application phase version website site budget meeting project programme program access
+  response guide similar prior tickets doors lunch dinner breakfast coffee office participants members funding
+  speakers volunteers people staff visitors guests customers users attendance doors event events workshop session
+  report documents document slides deck draft step steps part section chapter item option plan data
+  zoom slack google email emails invoice invoices payment payments work week month year grant grants`);
+/** Headings and labels that look like a name before a colon: "Design: choose a typeface". */
+const TOPICS = words(`
+  accessibility accounts admin api backend bug bugs catering comms communications content design development
+  documentation engineering equipment feature finance food frontend fundraising governance health hiring
+  infrastructure insurance interview it legal logistics marketing mobile music operations ops outreach partnerships
+  policy press print product publicity recruitment research safety sales security social strategy support tech
+  technology testing training transport travel`);
+const GROUPS = words("team committee board group council secretariat");
+
+// Built with `new RegExp` because the type checker's target doesn't know the `u` flag on a literal.
+const WORD_CHAR = new RegExp(String.raw`[\p{L}\p{N}@]`, "u");
+const PUNCTUATION = new RegExp(String.raw`[^\p{L}\p{N}]+`, "gu");
+const LOWER_WORD = new RegExp(String.raw`^\p{Ll}{2,30}$`, "u");
+const LOWER_START = new RegExp(String.raw`^[\p{Ll}\d(]`, "u");
+const CAPITAL_OR_NUMBER = new RegExp(String.raw`^[\p{Lu}\d@]`, "u");
+const ALL_CAPS = new RegExp(String.raw`^(?=.{0,80}\p{Lu}{4})[^\p{Ll}]{4,80}$`, "u");
+const ONE_NAME = new RegExp(String.raw`^\p{Lu}[\p{L}'’.-]{0,30}$`, "u");
+const NAME_ENDS = new RegExp(String.raw`[^\p{L}.'’)]$`, "u");
+const NAME_LINE = new RegExp(String.raw`^\p{Lu}[^.!?:]{0,60}$`, "u");
+const MENTION = new RegExp(String.raw`^@[\p{L}\d_.-]{2,40}$`, "u");
+const HEADING_START = new RegExp(String.raw`^(?:\d{1,2}[.)] ?|[^\p{L}]{1,4})`, "u");
+const OWNER_AT_END = new RegExp(String.raw`( [-–—] |\(|\[| @|owner: ?|assigned to )(\p{L}[\p{L}'’ .-]{0,40})[)\]]?[.!]?$`, "iu");
+const ABBREVIATION = new RegExp(String.raw`^(?:\p{L}|e\.g|i\.e|a\.m|p\.m|etc|vs|dr|mr|mrs|ms|prof|st|no|approx|inc|ltd|\d{1,2})$`, "iu");
+
+const NAME = String.raw`\p{Lu}[\p{L}'’.-]{0,30}(?: \p{Lu}[\p{L}'’.-]{0,30}){0,2}`;
+const CLOCK = String.raw`\d{1,2}:\d{2}(?::\d{2})?(?: ?[AaPp][Mm])?`;
+const TIMESTAMP = new RegExp(`^[[(]?${CLOCK}[\\])]? ?[-–]? ?`);
+const SPEAKER = new RegExp(`^(${NAME})(?: \\([^()]{1,30}\\))? ?:(?: |$)`, "u");
+/** "Priya Shah  0:32" on a line of its own, the way call recorders write it. */
+const SPEAKER_LINE = new RegExp(`^(${NAME}) {1,4}[[(]?${CLOCK}[\\])]?$`, "u");
+const BULLET = /^(?:[-*+•◦▪●‣–—]|\(?(?:\d{1,3}|[a-z])[.)])(?: |$)/;
+const CHECKBOX = /^(?:\[([ xX✓✔]?)\]|([☐☑☒✅✔]))(?: |$)/;
+const LABEL_WORDS = String.raw`action(?: items?| points?)?|to-?do|to do|task|next steps?|follow-?up`;
+const LABEL = new RegExp(`^(${LABEL_WORDS})(?: ?[([]([^()[\\]]{1,40})[)\\]]| (@?[\\p{L}'’.-]{1,30}(?: [\\p{L}'’.-]{1,30})?))? ?(?::|[-–—] )`, "iu");
+const LOUD_LABEL = /^(TODO|ACTION|FOLLOWUP)(?= )/;
+const DONE = /^(?:done|completed|cancelled|canceled|dropped)(?: ?[:–—-]| |$)|[([](?:done|completed|cancelled|canceled)[)\]][.!]?$/i;
+const NOTHING = /^(?:none|n\/a|nothing|tbd|tbc|no actions?|no tasks?)(?: .{0,30})?[.!]?$/i;
+const MAIL_HEADER = /^(from|to|cc|bcc|sent|date|subject|reply-to)\s?:/i;
+const WROTE = /^On .{1,300} wrote:$/;
+const SIGN_OFF =
+  /^(?:many thanks|thanks(?: so much| again| a lot)?|thank you|best|all the best|best regards|best wishes|(?:kind|warm|warmest) regards|regards|cheers|sincerely|warmly|yours|talk soon|take care) ?[,!.]?$/i;
+const PEOPLE_LINE = /^[*#\s]{0,6}(?:attendees|present|participants|attending|in attendance|on the call)(?: \([^()]{0,30}\))?[*\s]{0,3}(?::|- |$)[*\s]{0,3}/i;
+const GREETING = new RegExp(`^(?:hi|hello|hey|dear) (${NAME})[,!:]?$`, "iu");
+
+const TASK_HEADING =
+  /^(?:(?:key|our|my|open|immediate|agreed|proposed|remaining|outstanding|your) )?(?:actions?(?: items?| points?| steps?)?|next (?:steps?|actions?)|to-?dos?(?: list)?|to do(?: list)?|tasks?(?: list)?|follow-?ups?|things to do|what's next|homework|assignments)(?: (?:and|for|from|before|by|this|&|\().{0,80})?$/;
+const CLOSED_HEADING =
+  /^(?:attendees|present|participants|apologies|absent|attending|invited|on the call|done|completed|finished|accomplishments|what we did|already done|shipped|out of scope|not doing|parking lot|references|links|resources|cancelled|dropped|release notes|changelog|fixed|added|changed|removed)(?: (?:this|last|so|since|and|&|in|for|\().{0,40})?$/;
+const QUIET_HEADING =
+  /^(?:agenda|topics|decisions?(?: made)?|background|overview|context|goals?|objectives?|aims|values|principles|(?:open )?questions?|faq|ingredients|risks|(?:about|how to|how we|why|what is|who we are).{0,60})$/;
+
+const DAY = "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)";
+const MONTH =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const NUMBER_DAY = "\\d{1,2}(?:st|nd|rd|th)?";
+const CALENDAR = `(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|${MONTH} ${NUMBER_DAY}(?:,? \\d{4})?|${NUMBER_DAY} (?:of )?${MONTH}(?: \\d{4})?)`;
+const PERIOD = "(?:day|week|month|quarter|year)";
+const SOON = `(?:today|tonight|tomorrow(?! (?:morning|afternoon|evening))|asap|(?:eod|eow|cob)(?: (?:on )?${DAY})?|(?:the )?end of (?:the |this |next )?(?:${PERIOD}|${DAY}|${MONTH})|(?:this|next|early next|later this) (?:${PERIOD}|${DAY})|(?:this|tomorrow) (?:morning|afternoon|evening))`;
+const TIME = "(?: at)? \\d{1,2}(?::\\d{2})? ?(?:am|pm)|(?: at)? noon";
+const WHEN = `(?:(?:the )?${CALENDAR}|${SOON}|(?:close of business )?(?:on )?${DAY}(?:,? ${CALENDAR})?|the \\d{1,2}(?:st|nd|rd|th)|(?:early |mid-|late )?${MONTH}(?: \\d{4})?|noon|\\d{1,2}(?::\\d{2})? ?(?:am|pm)(?: ${DAY}| tomorrow| today)?)(?:${TIME})?`;
+const DEADLINE = new RegExp(`\\b(?:by|before|due(?: on| by| date)?:?|no later than|deadline(?: is)?:?) (${WHEN})(?![\\p{L}\\d])`, "iu");
+const TIMING = new RegExp(`\\b(?:on (${DAY}(?:,? ${CALENDAR})?|${CALENDAR})|(${SOON}))(?![\\p{L}\\d])`, "iu");
+
+type Confidence = ExtractedTask["confidence"];
+const LEVELS: Confidence[] = ["low", "medium", "high"];
+const shift = (c: Confidence, by: number) => LEVELS[Math.min(2, Math.max(0, LEVELS.indexOf(c) + by))]!;
+
+interface Token {
+  raw: string;
+  /** Without the punctuation around it. */
+  word: string;
+  lower: string;
+  start: number;
+}
+
+/** A bullet or a run of prose, with its wrapped lines joined back together. */
+interface Block {
+  text: string;
+  /** Where each source line starts inside `text`. */
+  starts: Array<{ at: number; line: number }>;
+  item: boolean;
+  indent: number;
+  checkbox: boolean;
+  done: boolean;
+  section: Section;
+  under: string[];
+  owner: string | null;
+  speaker: string | null;
+  parent: Block | null;
+  hasChildren: boolean;
+  task: Found | null;
+}
+
+interface Section {
+  kind: "task" | "closed" | "quiet" | "neutral";
+  name: string | null;
+  level: number;
+  hasItems: boolean;
+  grouped: boolean;
+}
+
+interface Signal {
+  title: string;
+  who: string | null;
+  confidence: Confidence;
+  reason: string;
+  /** Someone said they would do it, or it is labelled. Counts even under an agenda or a list of decisions. */
+  firm: boolean;
+}
+
+interface Found extends Signal {
+  due: string | null;
+  lines: number[];
+  context: string;
+  under: string[];
+  speaker: string | null;
+  notes: string[];
+  item: boolean;
+}
+
+interface People {
+  known: Set<string>;
+  /** Words that also appear in lower case, so a capital at the start of a sentence says little. */
+  ordinary: Set<string>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading words
+
+const isWordChar = (c: string) => WORD_CHAR.test(c);
+
+function tokenize(text: string): Token[] {
+  const tokens: Token[] = [];
+  for (const match of Array.from(text.matchAll(/\S+/g))) {
+    const raw = match[0];
+    let from = 0;
+    let to = Math.min(raw.length, 60);
+    while (from < to && !isWordChar(raw[from]!)) from += 1;
+    while (to > from && !isWordChar(raw[to - 1]!)) to -= 1;
+    const word = raw.slice(from, to).replace(/’/g, "'");
+    const start = match.index + from;
+    const contraction = /^(.{1,40})'(ll|m|re)$/i.exec(word);
+    if (contraction) {
+      const second = { ll: "will", m: "am", re: "are" }[contraction[2]!.toLowerCase()]!;
+      tokens.push({ raw: contraction[1]!, word: contraction[1]!, lower: contraction[1]!.toLowerCase(), start });
+      tokens.push({ raw: second + raw.slice(to), word: second, lower: second, start });
+    } else {
+      tokens.push({ raw, word, lower: word.toLowerCase(), start });
+    }
+  }
+  return tokens;
+}
+
+const looksLikeName = (word: string) => ONE_NAME.test(word);
+
+function isName(word: string, people: People): boolean {
+  const lower = word.toLowerCase();
+  if (!looksLikeName(word)) return false;
+  if (people.known.has(lower)) return true;
+  if (word.length > 3 && word === word.toUpperCase()) return false;
+  return !NOT_NAMES.has(lower) && !VERBS.has(lower) && !people.ordinary.has(lower);
+}
+
+function addPeople(people: People, list: string) {
+  for (const piece of list.replace(/\([^()]{0,60}\)|<[^<>]{0,120}>/g, " ").split(/[,;&/]| and | - | – /)) {
+    const parts = piece.trim().split(/\s+/);
+    if (!parts[0] || parts.length > 3 || !parts.every(looksLikeName)) continue;
+    if (NOT_NAMES.has(parts[0].toLowerCase())) continue;
+    people.known.add(parts[0].toLowerCase());
+  }
+}
+
+/** First pass: who is in this document? */
+function findPeople(lines: string[]): People {
+  const people: People = { known: new Set(), ordinary: new Set() };
+  const speakers = new Map<string, number>();
+  let listing = false;
+  lines.forEach((line, i) => {
+    for (const token of line.split(/\s+/)) {
+      const word = token.replace(/^["'(]|[.,;:!?"')]$/g, "");
+      if (LOWER_WORD.test(word)) people.ordinary.add(word);
+    }
+    const text = line.trim();
+    const attendees = PEOPLE_LINE.exec(text);
+    const bullet = BULLET.exec(text);
+    if (attendees) {
+      addPeople(people, text.slice(attendees[0].length));
+      listing = true;
+      return;
+    }
+    if (listing && bullet) addPeople(people, text.slice(bullet[0].length));
+    else if (listing && text) {
+      if (text.includes(",") && text.length < 300) addPeople(people, text);
+      listing = false;
+    }
+    const mail = /^(?:from|to|cc) ?: ?(.{1,300})$/i.exec(text);
+    if (mail) addPeople(people, mail[1]!);
+    const wrote = /^On .{1,200}, (.{1,60}) wrote:$/.exec(text);
+    if (wrote) addPeople(people, wrote[1]!);
+    const hello = GREETING.exec(text);
+    if (hello) addPeople(people, hello[1]!);
+    if (SIGN_OFF.test(text) && lines[i + 1]) addPeople(people, lines[i + 1]!.trim());
+
+    const said = text.replace(TIMESTAMP, "");
+    const alone = SPEAKER_LINE.exec(said);
+    if (alone) addPeople(people, alone[1]!);
+    const words = tokenize((bullet ? text.slice(bullet[0].length) : said).slice(0, 200));
+    if (words[0] && looksLikeName(words[0].word) && (words[1]?.lower === "to" || (words[0].raw.endsWith(":") && !TOPICS.has(words[0].lower)))) {
+      const verb = words[words[1]?.lower === "to" ? 2 : 1];
+      if (isVerb(verb)) addPeople(people, words[0].word);
+    }
+    const speaker = SPEAKER.exec(said)?.[1];
+    if (speaker) speakers.set(speaker, (speakers.get(speaker) ?? 0) + 1);
+  });
+  speakers.forEach((times, name) => { if (times > 1 && !TOPICS.has(name.toLowerCase())) addPeople(people, name); });
+  return people;
+}
+
+/** Reads "Priya", "Priya Shah", "Priya and Sam", "@sam", "the design team" starting at token `i`. */
+function readOwner(tokens: Token[], i: number, people: People): { who: string; next: number; known: boolean } | null {
+  const first = tokens[i];
+  if (!first) return null;
+  if (MENTION.test(first.word)) return { who: first.word.slice(1), next: i + 1, known: true };
+  if (first.lower === "the") {
+    for (let j = i + 1; j <= i + 3 && tokens[j]; j += 1) {
+      if (GROUPS.has(tokens[j]!.lower)) {
+        return { who: tokens.slice(i, j + 1).map((t) => t.word).join(" "), next: j + 1, known: false };
+      }
+    }
+    return null;
+  }
+  const names: string[] = [];
+  let known = false;
+  let j = i;
+  for (let count = 0; count < 4; count += 1) {
+    if (!tokens[j] || !isName(tokens[j]!.word, people)) break;
+    let name = tokens[j]!.word;
+    known ||= people.known.has(name.toLowerCase());
+    let ends = NAME_ENDS.test(tokens[j]!.raw);
+    j += 1;
+    while (!ends && tokens[j] && looksLikeName(tokens[j]!.word) && name.split(" ").length < 3) {
+      name += ` ${tokens[j]!.word}`;
+      ends = NAME_ENDS.test(tokens[j]!.raw);
+      j += 1;
+    }
+    names.push(name);
+    const joiner = tokens[j]?.lower === "and" || /^[&+/]$/.test(tokens[j]?.raw ?? "");
+    const comma = tokens[j - 1]!.raw.endsWith(",");
+    if (joiner && tokens[j + 1] && isName(tokens[j + 1]!.word, people)) j += 1;
+    else if (!comma) break;
+  }
+  return names.length > 0 ? { who: names.join(" and "), next: j, known } : null;
+}
+
+function skipFillers(tokens: Token[], i: number): number {
+  let j = i;
+  for (let steps = 0; steps < 5; steps += 1) {
+    const here = tokens[j]?.lower ?? "";
+    if (FILLERS.has(here)) j += 1;
+    else if (["need", "try", "have", "going"].includes(here) && tokens[j + 1]?.lower === "to") j += 2;
+    else if (here === "go" && tokens[j + 1]?.lower === "ahead" && tokens[j + 2]?.lower === "and") j += 3;
+    else break;
+  }
+  return j;
+}
+
+/** "will", "is going to", "agreed to", "to": returns where the verb should be. */
+function readPromise(tokens: Token[], i: number): { verb: number; kind: "will" | "to" | "should" | "can" } | null {
+  const at = (n: number) => tokens[i + n]?.lower ?? "";
+  let next: number;
+  let kind: "will" | "to" | "should" | "can" = "will";
+  if (["will", "shall", "must"].includes(at(0))) next = i + 1;
+  else if (at(0) === "to") [next, kind] = [i + 1, "to"];
+  else if (["is", "are", "am"].includes(at(0)) && at(1) === "going" && at(2) === "to") next = i + 3;
+  else if (at(0) === "gonna") next = i + 1;
+  else if (["is", "are", "agreed", "offered", "volunteered", "promised", "committed", "has", "have", "needs", "need"].includes(at(0)) && at(1) === "to")
+    next = i + 2;
+  else if (at(0) === "should") [next, kind] = [i + 1, "should"];
+  else if (at(0) === "can") [next, kind] = [i + 1, "can"];
+  else return null;
+  return { verb: skipFillers(tokens, next), kind };
+}
+
+const isVerb = (token: Token | undefined) => token !== undefined && VERBS.has(token.lower) && token.word !== token.word.toUpperCase();
+
+const CLAUSE_OPENERS = words("that so and but then or because while think guess reckon - – — asked ask need needs for want wants ok okay great");
+
+function startsClause(tokens: Token[], i: number): boolean {
+  if (i === 0) return true;
+  const before = tokens[i - 1]!;
+  return /[,:;)]$/.test(before.raw) || CLAUSE_OPENERS.has(before.lower || before.raw);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Judging one sentence
+
+const PRONOUNS = words("he she they");
+
+/** "Priya to send the deck", "we agreed that Sam will book a room and I'll email the speakers". */
+function readCommitments(text: string, tokens: Token[], people: People, speaker: string | null): Signal[] {
+  const hits: Array<{ from: number; verb: number; signal: Omit<Signal, "title"> }> = [];
+  const topic = tokens.slice(0, 4).findIndex((t) => t.raw.endsWith(":"));
+  const subject = readOwner(tokens, topic + 1, people);
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!startsClause(tokens, i) || (i > 0 && hits[hits.length - 1]?.verb === i - 1)) continue;
+    const lower = tokens[i]!.lower;
+    const asked = i > 0 && ["asked", "ask", "need", "needs", "for", "want", "wants"].includes(tokens[i - 1]!.lower);
+
+    if (lower === "i" || lower === "we" || PRONOUNS.has(lower)) {
+      const promise = readPromise(tokens, i + 1);
+      if (!promise || promise.kind === "to" || !isVerb(tokens[promise.verb])) continue;
+      if (PRONOUNS.has(lower) && (hits.length > 0 || promise.kind !== "will")) continue;
+      const who = lower === "i" ? speaker : null;
+      const soft = promise.kind !== "will";
+      const confidence = soft || PRONOUNS.has(lower) ? "low" : lower === "i" && who ? "high" : "medium";
+      const reason = soft
+        ? promise.kind === "can" ? "Someone offers to do it, but it isn't settled." : "Someone suggests doing it, but it isn't settled."
+        : who ? `${who} says they will do it.`
+        : lower === "i" ? "Someone says they will do it."
+        : lower === "we" ? "The group says it will do it, but not who." : "It says someone will do it, but not who.";
+      hits.push({ from: i, verb: promise.verb, signal: { who, confidence, reason, firm: lower === "i" && !soft } });
+      i = promise.verb;
+      continue;
+    }
+
+    if (["someone", "somebody", "everyone", "everybody", "all"].includes(lower)) {
+      // "All to read the plan", "all trustees to read the plan".
+      const promise = readPromise(tokens, lower === "all" && tokens[i + 2]?.lower === "to" ? i + 2 : i + 1);
+      if (!promise || promise.kind === "can" || !isVerb(tokens[promise.verb]) || tokens[i - 1]?.lower === "for") continue;
+      hits.push({ from: i, verb: promise.verb, signal: { who: null, confidence: "medium", reason: "It asks for someone to do it, but not who.", firm: false } });
+      i = promise.verb;
+      continue;
+    }
+
+    // "Joel is comparing quotes and will pick one": the name comes earlier.
+    const carried = lower === "will" && tokens[i - 1]?.lower === "and" && !people.known.has("will") && subject;
+    const owner = carried ? { ...subject, next: i } : readOwner(tokens, i, people);
+    if (!owner || (asked && lower === "the")) continue;
+    const promise = readPromise(tokens, owner.next);
+    const verb = promise ? tokens[promise.verb] : undefined;
+    // For someone we know is a person, any verb will do. Otherwise it has to be one people hand out.
+    const anyVerb = owner.known && !asked && promise?.kind !== "can";
+    const fits = isVerb(verb) || (anyVerb && verb !== undefined && verb.word.length > 2 && LOWER_WORD.test(verb.word) && !NOT_ACTIONS.has(verb.lower));
+    if (!promise || !fits) continue;
+    const soft = promise.kind === "should" || promise.kind === "can";
+    hits.push({
+      from: i,
+      verb: promise.verb,
+      signal: {
+        who: owner.who,
+        confidence: soft ? "low" : owner.known || promise.kind === "to" ? "high" : "medium",
+        reason: soft ? `It suggests ${owner.who} could do it, but it isn't settled.` : `It says ${owner.who} will do it.`,
+        firm: !soft,
+      },
+    });
+    i = promise.verb;
+  }
+  return hits
+    .map(({ verb, signal }, n) => ({
+      ...signal,
+      title: text.slice(tokens[verb]!.start, n + 1 < hits.length ? tokens[hits[n + 1]!.from]!.start : undefined),
+    }))
+    // "I need to call the printer, I'll do that today" is one task. "We will meet again in May" is none.
+    .filter((signal) => !/^(?:do|get) (?:it|that|this|so)\b.{0,30}$|^meet (?:again|on|at|in|next)\b/i.test(signal.title));
+}
+
+const NOT_REQUESTS = words("see find note do contact visit get keep go accept");
+/** "Let's get started", "let's move on". */
+const SMALL_TALK = words("get go start move see take talk stop wrap");
+
+/** "Can you send the file?", "Please review", "Don't forget to book the room", "Let's". */
+function readRequest(text: string, tokens: Token[], people: People): Signal | null {
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!startsClause(tokens, i) && tokens[i]!.lower !== "please") continue;
+    let j = i;
+    let who: string | null = null;
+    const addressed = readOwner(tokens, i, people);
+    if (addressed && (/[,:–—-]$/.test(tokens[addressed.next - 1]!.raw) || tokens[i]!.raw.startsWith("@") || tokens[addressed.next + 1]?.lower === "you")) {
+      who = addressed.who;
+      j = addressed.next;
+    }
+    const at = (n: number) => tokens[j + n]?.lower ?? "";
+    let verb = -1;
+    let suggestion = false;
+    let reason = "";
+    if (i === 0 && at(0) === "need" && at(1) === "to") [verb, reason] = [skipFillers(tokens, j + 2), "It says this needs doing, but not who will do it."];
+    else if (["can", "could", "would", "will"].includes(at(0)) && ["you", "someone", "somebody", "anyone", "everyone", "everybody"].includes(at(1))) verb = skipFillers(tokens, j + 2);
+    else if (at(0) === "please" && !NOT_REQUESTS.has(tokens[skipFillers(tokens, j)]?.lower ?? "")) verb = skipFillers(tokens, j);
+    else if (["remember", "reminder"].includes(at(0)) && at(1) === "to") verb = skipFillers(tokens, j + 2);
+    else if (["don't", "dont"].includes(at(0)) && at(1) === "forget" && at(2) === "to") verb = skipFillers(tokens, j + 3);
+    else if (["make", "be"].includes(at(0)) && at(1) === "sure" && ["to", "you"].includes(at(2))) verb = skipFillers(tokens, j + 3);
+    else if (at(0) === "let's" || at(0) === "lets") [verb, suggestion] = [skipFillers(tokens, j + 1), true];
+    if (verb < 0 || !isVerb(tokens[verb]) || (suggestion && SMALL_TALK.has(tokens[verb]!.lower))) continue;
+    return {
+      title: text.slice(tokens[verb]!.start),
+      who,
+      confidence: suggestion ? "low" : "medium",
+      reason: reason || (suggestion ? "Someone suggests doing it, but it isn't settled." : who ? `It asks ${who} to do it.` : "It asks someone to do it."),
+      firm: false,
+    };
+  }
+  return null;
+}
+
+/** "Priya: ", "Priya - " or "All: " at the start of a line in a list. */
+function readOwnerInFront(tokens: Token[], people: People): { who: string | null; next: number; known: boolean } | null {
+  if (/^(?:all|everyone|everybody|team):$/i.test(tokens[0]?.raw ?? "")) return { who: null, next: 1, known: true };
+  const owner = TOPICS.has(tokens[0]?.lower ?? "") ? null : readOwner(tokens, 0, people);
+  if (!owner) return null;
+  if (/[:–—-]$/.test(tokens[owner.next - 1]!.raw)) return owner;
+  return /^[-–—:]$/.test(tokens[owner.next]?.raw ?? "") ? { ...owner, next: owner.next + 1 } : null;
+}
+
+/** "Send the report", or "Priya: send the report" in a list. */
+function readInstruction(text: string, tokens: Token[], people: People, inList: boolean): Signal | null {
+  if (tokens[0]?.lower === "please") return null;
+  const owner = inList ? readOwnerInFront(tokens, people) : null;
+  const who = owner?.who ?? null;
+  // "Design: choose the poster colour": the first word says what it's about.
+  const about = !owner && tokens[0]?.raw.endsWith(":") ? 1 : 0;
+  const i = skipFillers(tokens, owner?.next ?? about);
+  const verb = tokens[i];
+  const next = tokens[i + 1];
+  if (!isVerb(verb) || !next || /[:.,–—]$/.test(verb!.raw) || AFTER_A_NOUN.has(next.lower)) return null;
+  if (next.lower === "for" && NOUNS_TOO.has(verb!.lower) && verb!.lower !== "look") return null;
+  // "Call with the funder went well" tells us something. "Call the funder" asks for something.
+  const statement = tokens.some((t) => STATEMENT.has(t.lower));
+  const clear = !NOUNS_TOO.has(verb!.lower) || ARTICLES.has(next.lower) ||
+    (!statement && (AFTER_A_VERB.has(next.lower) || CAPITAL_OR_NUMBER.test(next.word)));
+  if (!clear && (!inList || statement || next.raw.endsWith(":"))) return null;
+  const title = text.slice(verb!.start);
+  if (who) return { title, who, confidence: "high", reason: `It gives this to ${who}.`, firm: true };
+  if (!inList) return { title, who, confidence: "low", reason: "It reads like an instruction, but it's in the middle of the text.", firm: false };
+  return clear
+    ? { title, who, confidence: "medium", reason: "It reads like something to do, but it isn't under a to-do heading.", firm: false }
+    : { title, who, confidence: "low", reason: "It could be something to do, or just a note.", firm: false };
+}
+
+const PARTICIPLES = words("written sent done made built redone rewritten chosen drawn taken given set cut put found paid bought");
+
+/** "The budget still needs to be approved." */
+function readNeed(text: string, tokens: Token[]): Signal | null {
+  for (let i = 1; i + 2 < tokens.length; i += 1) {
+    if (!["needs", "need", "has", "have"].includes(tokens[i]!.lower) || tokens[i + 1]!.lower !== "to" || tokens[i + 2]!.lower !== "be") continue;
+    const word = tokens[skipFillers(tokens, i + 3)]?.lower ?? "";
+    if (word.endsWith("ed") || PARTICIPLES.has(word)) {
+      return { title: text, who: null, confidence: readDue(text) ? "medium" : "low", reason: "It says this needs doing, but not who will do it.", firm: false };
+    }
+  }
+  return null;
+}
+
+function readDue(text: string): string | null {
+  const window = text.slice(0, 2_000);
+  const deadline = DEADLINE.exec(window);
+  if (deadline) return deadline[1]!.replace(/^(?:on|the) /i, "");
+  const timing = TIMING.exec(window);
+  return timing ? (timing[1] ?? timing[2]!) : null;
+}
+
+/** Cuts text into sentences. Each keeps its place, so we can say which lines it came from. */
+function sentences(text: string): Array<{ text: string; at: number }> {
+  const out: Array<{ text: string; at: number }> = [];
+  let from = 0;
+  let bracket = -1;
+  const push = (to: number) => {
+    const part = text.slice(from, to);
+    const trimmed = part.trim();
+    if (trimmed) out.push({ text: trimmed, at: from + part.length - part.trimStart().length });
+    from = to;
+    bracket = -1;
+  };
+  for (let i = 0; i < text.length - 1; i += 1) {
+    const c = text[i]!;
+    if (c === "(") bracket = i;
+    if (c === ")") bracket = -1;
+    if (text[i + 1] !== " " || !".!?;".includes(c)) continue;
+    // Not in the middle of an aside, unless the bracket was never closed.
+    if (bracket >= 0 && i - bracket < 200) continue;
+    const lastWord = text.slice(Math.max(from, i - 8), i).split(/[ (]/).pop()!;
+    if (c === "." && ABBREVIATION.test(lastWord)) continue;
+    push(i + 1);
+  }
+  push(text.length);
+  return out;
+}
+
+const sameWords = (s: string) => s.toLowerCase().replace(PUNCTUATION, " ").trim();
+const cut = (s: string, max: number) => {
+  if (s.length <= max) return s;
+  const head = s.slice(0, max - 1);
+  const space = head.lastIndexOf(" ");
+  return `${head.slice(0, space > max / 2 ? space : max - 1).trimEnd()}…`;
+};
+
+function tidyTitle(text: string): string {
+  let title = text
+    .slice(0, 1_000)
+    .replace(/\[([^[\]]{1,200})\]\([^()\s]{1,500}\)/g, "$1")
+    .trim()
+    .replace(/^["“'(]/, "");
+  for (;;) {
+    const shorter = title.replace(/(?:[.,;:!?"”–—-]| and| but| or)$/i, "").trimEnd();
+    if (shorter === title) break;
+    title = shorter;
+  }
+  return cut(title.charAt(0).toUpperCase() + title.slice(1), MAX_TITLE_CHARS);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Second pass: from lines to blocks
+
+function headingKind(text: string): Section["kind"] {
+  const name = text.toLowerCase().replace(/’/g, "'").replace(HEADING_START, "").replace(/[ :.!]{1,3}$/, "");
+  if (TASK_HEADING.test(name)) return "task";
+  if (CLOSED_HEADING.test(name)) return "closed";
+  return QUIET_HEADING.test(name) ? "quiet" : "neutral";
+}
+
+/** Returns the heading's text and how deep it sits, or null. Lists and prose come back as null. */
+function readHeading(text: string, next: string): { name: string; level: number } | null {
+  const hashes = /^(#{1,6}) /.exec(text);
+  if (hashes) {
+    let name = text.slice(hashes[0].length, 200).trim();
+    while (name.endsWith("#")) name = name.slice(0, -1);
+    return { name: name.trim(), level: hashes[1]!.length };
+  }
+  if (text.length > 100) return null;
+  const count = text.split(" ").length;
+  if (/^(?:={3,}|-{3,})$/.test(next)) return { name: text, level: text ? 2 : 0 };
+  if (text.length > 4 && text.startsWith("**") && /\*\*:?$/.test(text)) return { name: text.replace(/\*\*/g, ""), level: 6 };
+  if (count <= 6 && headingKind(text) !== "neutral" && !/[.!?]$/.test(text)) return { name: text, level: 7 };
+  if (ALL_CAPS.test(text) && !/[.!?]$/.test(text)) return { name: text, level: 6 };
+  if (text.endsWith(":") && count <= 10) return { name: text, level: 8 };
+  return null;
+}
+
+const CONNECTORS = words("the a an to of and or with for in on at by from that which our your their his her will is are be");
+
+/** Does this line carry on from the one before it? */
+function carriesOn(previous: string, line: string, indented: boolean): boolean {
+  if (indented || LOWER_START.test(line)) return true;
+  if (/[.!?:;]$/.test(previous)) return false;
+  const last = previous.slice(previous.lastIndexOf(" ") + 1).toLowerCase();
+  return CONNECTORS.has(last) || previous.length >= 50;
+}
+
+const withoutMarks = (line: string) => line.replace(/\*\*|`/g, "");
+
+function toBlocks(lines: string[], people: People): Block[] {
+  const blocks: Block[] = [];
+  const plain = (): Section => ({ kind: "neutral", name: null, level: 0, hasItems: false, grouped: false });
+  let section = plain();
+  let group: string | null = null;
+  let owner: string | null = null;
+  let speaker: string | null = null;
+  let parents: Block[] = [];
+  let current: Block | null = null;
+  let lastLine = "";
+  let afterBlank = true;
+  let signature = false;
+  /** A bullet such as "2. Next steps" that works as a heading, until the next bullet of its kind. */
+  let bulletHeading: { numbered: boolean; indent: number; before: Section } | null = null;
+
+  const personIn = (name: string): string | null => {
+    const clean = name.replace(/[: ]{1,3}$/, "");
+    const tokens = tokenize(clean);
+    const found = tokens.length <= 4 ? readOwner(tokens, 0, people) : null;
+    return found?.known && found.next === tokens.length ? found.who : null;
+  };
+  const enter = (name: string, level: number) => {
+    const kind = headingKind(name);
+    const person = personIn(name);
+    owner = person;
+    const inside =
+      kind === "neutral" && section.kind !== "neutral" &&
+      (person !== null || (level > section.level && (section.level < 7 || !section.hasItems || section.grouped)));
+    const label = name.replace(/[: ]{1,3}$/, "");
+    if (inside) {
+      section.grouped = true;
+      group = label;
+    } else {
+      section = { kind, name: label, level, hasItems: false, grouped: false };
+      group = null;
+    }
+    current = null;
+    parents = [];
+  };
+  const start = (text: string, line: number, extra: Partial<Block> = {}) => {
+    current = {
+      text, starts: [{ at: 0, line }], item: false, indent: 0, checkbox: false, done: false, section,
+      under: [section.name, group].filter((s): s is string => Boolean(s)),
+      owner, speaker, parent: null, hasChildren: false, task: null, ...extra,
+    };
+    blocks.push(current);
+    lastLine = text;
+  };
+
+  /** The next line with anything on it, for each line. */
+  const following: string[] = new Array(lines.length);
+  let ahead = "";
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    following[i] = ahead;
+    if (lines[i]!.trim()) ahead = lines[i]!.trim();
+  }
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const full = lines[i]!;
+    const text = withoutMarks(full.trim());
+    if (!text) {
+      current = null;
+      afterBlank = true;
+      signature = false;
+      continue;
+    }
+    const blankBefore = afterBlank;
+    afterBlank = false;
+
+    // Someone else's words, mail headers and sign-offs.
+    if (text.startsWith(">")) { current = null; continue; }
+    const mail = MAIL_HEADER.exec(text);
+    if (mail || WROTE.test(text) || /^-{2,} ?(?:original|forwarded) /i.test(text)) {
+      if (/^from$/i.test(mail?.[1] ?? "")) speaker = personIn(text.slice(mail![0].length).replace(/<[^<>]{0,120}>/g, "").trim());
+      if (!mail) speaker = null;
+      if (section.level >= 7) { section = plain(); group = null; owner = null; }
+      current = null;
+      continue;
+    }
+    if (signature) continue;
+    if (SIGN_OFF.test(text) || text === "--") {
+      const name = (lines[i + 1] ?? "").trim();
+      signature = text === "--" ? !BULLET.test(name) : NAME_LINE.test(name);
+      current = null;
+      if (signature || text !== "--") continue;
+    }
+    if (/^(?:[-=_*~] ?){3,}$/.test(text)) { current = null; continue; }
+
+    const bullet = BULLET.exec(text);
+    const box = CHECKBOX.exec(bullet ? text.slice(bullet[0].length).trimStart() : text);
+    if (bullet || box) {
+      const indent = full.length - full.trimStart().length;
+      let body = bullet ? text.slice(bullet[0].length).trimStart() : text;
+      if (box) body = body.slice(box[0].length).trimStart();
+      const numbered = /^\(?[\da-z]/.test(text) && Boolean(bullet);
+      if (bulletHeading && bulletHeading.numbered === numbered && indent <= bulletHeading.indent) {
+        section = bulletHeading.before;
+        group = null;
+        owner = null;
+        bulletHeading = null;
+      }
+      if (!box && body.length <= 80 && headingKind(body) !== "neutral") {
+        const before = section;
+        enter(body, 7);
+        bulletHeading = { numbered, indent, before };
+        continue;
+      }
+      while (parents.length > 0 && parents[parents.length - 1]!.indent >= indent) parents.pop();
+      const parent = parents[parents.length - 1] ?? null;
+      if (parent) parent.hasChildren = true;
+      const ticked = box !== null && !/^\[ ?\]|^☐/.test(box[0]);
+      const struck = body.startsWith("~~") && body.endsWith("~~");
+      start(body, i + 1, {
+        item: true, indent, parent,
+        checkbox: box !== null,
+        done: ticked || struck || DONE.test(body) || (parent?.done ?? false),
+      });
+      section.hasItems = true;
+      parents.push(current!);
+      continue;
+    }
+
+    const said = text.replace(TIMESTAMP, "");
+    const alone = SPEAKER_LINE.exec(said);
+    if (alone) { speaker = alone[1]!; current = null; continue; }
+    const labelled = LABEL.test(said) || LOUD_LABEL.test(said);
+    const name = labelled ? undefined : SPEAKER.exec(said)?.[1];
+    const talking = name !== undefined && section.kind !== "task" && people.known.has(name.split(" ")[0]!.toLowerCase());
+
+    // Typescript can't see that `start` sets `current`.
+    const open = current as Block | null;
+    const indented = open !== null && open.item && /^\s/.test(full);
+    if (open && !labelled && !name && open.starts.length < MAX_WRAPPED_LINES && carriesOn(lastLine, text, indented) && !/^#{1,6} /.test(text)) {
+      // An indented remark under a finished bullet is a sentence of its own.
+      const joint = carriesOn(lastLine, text, false) || /[.!?:;,]$/.test(lastLine) ? " " : ". ";
+      open.starts.push({ at: open.text.length + joint.length, line: i + 1 });
+      open.text += joint + text;
+      lastLine = text;
+      continue;
+    }
+    if (talking) {
+      speaker = name;
+      const words = said.slice(SPEAKER.exec(said)![0].length).trim();
+      current = null;
+      if (words) start(words, i + 1);
+      continue;
+    }
+    const heading = labelled && !text.endsWith(":") && headingKind(text) === "neutral" ? null : readHeading(full.trim(), (lines[i + 1] ?? "").trim());
+    if (heading) {
+      bulletHeading = null;
+      enter(withoutMarks(heading.name), heading.level);
+      if (heading.level < 7) speaker = null;
+      continue;
+    }
+    // A short line on its own above a list is that list's title.
+    if (blankBefore && text.length <= 80 && !/[.!?,]$/.test(text) && BULLET.test(following[i]!) && judgeSentence(text, people, null, false).length === 0) {
+      bulletHeading = null;
+      enter(text, 8);
+      continue;
+    }
+    // Prose after a finished "Next steps:" list means we have moved on.
+    if (blankBefore && section.level >= 7 && section.hasItems && judgeSentence(text, people, speaker, false).length === 0) {
+      section = plain();
+      group = null;
+      owner = null;
+    }
+    start(labelled ? said : text, i + 1);
+    parents = [];
+  }
+  return blocks;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Third pass: from blocks to tasks
+
+function judgeSentence(text: string, people: People, speaker: string | null, inList: boolean): Signal[] {
+  const label = LABEL.exec(text) ?? LOUD_LABEL.exec(text);
+  const named = label?.[2] ?? label?.[3];
+  const owner = named ? readOwner(tokenize(named), 0, people) : null;
+  // "Task force - meets Mondays" starts with a label word, but isn't one.
+  if (label && !(label[3] && !owner)) {
+    const rest = text.slice(label[0].length).trim();
+    if (!rest || NOTHING.test(rest)) return [];
+    const inside = readSignals(rest, people, speaker, true);
+    const reason = `It's marked “${label[1]}”.`;
+    if (inside.length === 0) return [{ title: rest, who: owner?.who ?? null, confidence: "high", reason, firm: true }];
+    return inside.map((s) => ({ ...s, who: s.who ?? owner?.who ?? null, confidence: "high", reason, firm: true }));
+  }
+  return readSignals(text, people, speaker, inList);
+}
+
+function readSignals(text: string, people: People, speaker: string | null, inList: boolean): Signal[] {
+  const tokens = tokenize(text);
+  const commitments = readCommitments(text, tokens, people, speaker);
+  const single = commitments.length > 0
+    ? null
+    : readRequest(text, tokens, people) ?? readInstruction(text, tokens, people, inList) ?? readNeed(text, tokens);
+  const found = single ? [single] : commitments;
+  const unsure = tokens.some((t) => HEDGES.has(t.lower));
+  return unsure
+    ? found.map((s) => ({ ...s, confidence: shift(s.confidence, -1), reason: `${s.reason} It may depend on something else.` }))
+    : found;
+}
+
+/** Someone named at the end: "Book the venue (Sam)". Only people we know, so "(Zoom)" stays put. */
+function ownerAtEnd(text: string, people: People): string | null {
+  const end = OWNER_AT_END.exec(text.slice(-80));
+  if (!end) return null;
+  const spelledOut = /@|owner|assigned/i.test(end[1]!);
+  if (spelledOut) return end[2]!.split(" ").length <= 3 ? end[2]! : null;
+  const tokens = tokenize(end[2]!);
+  const owner = readOwner(tokens, 0, people);
+  return owner && owner.known && owner.next === tokens.length ? owner.who : null;
+}
+
+function judgeBlock(block: Block, people: People): Found[] {
+  const { section } = block;
+  if (block.done || section.kind === "closed") return [];
+  if (NOTHING.test(block.text)) return [];
+  const listed = section.kind === "task";
+  const out: Found[] = [];
+  let lineAt = 0;
+
+  sentences(block.text).forEach((sentence, n) => {
+    const { text } = sentence;
+    const endAt = sentence.at + text.length;
+    while (block.starts[lineAt + 1] && block.starts[lineAt + 1]!.at <= sentence.at) lineAt += 1;
+    const lines: number[] = [];
+    for (let k = lineAt; k < block.starts.length && block.starts[k]!.at < endAt; k += 1) lines.push(block.starts[k]!.line);
+
+    // Later sentences in a bullet usually explain the first one, so they have to be plain about it.
+    let signals = block.item && n > 0
+      ? judgeSentence(text, people, block.speaker, false).filter((s) => s.confidence !== "low")
+      : judgeSentence(text, people, block.speaker, block.item || listed);
+    const due = readDue(text);
+
+    if (listed && n === 0 && signals.length === 0) {
+      const tokens = tokenize(text);
+      const owner = readOwnerInFront(tokens, people);
+      if (owner?.known && tokens[owner.next]) {
+        signals = [{ title: text.slice(tokens[owner.next]!.start), who: owner.who, confidence: "high", reason: `It's listed under “${section.name}”.`, firm: true }];
+      }
+    }
+    if (section.kind === "quiet" && !block.checkbox) signals = signals.filter((s) => s.firm);
+    if (block.item && n === 0) {
+      const isGroup = block.hasChildren && (signals.length === 0 || block.text.endsWith(":"));
+      if (block.checkbox) {
+        if (signals.length === 0) signals = [{ title: text, who: null, confidence: "high", reason: "", firm: true }];
+        signals = signals.map((s) => ({ ...s, confidence: "high", reason: "It's an unticked checkbox." }));
+      } else if (isGroup) {
+        signals = [];
+      } else if (signals.length === 0 && !block.parent?.task && section.kind !== "quiet") {
+        const statement = tokenize(text).some((t) => STATEMENT.has(t.lower));
+        if (listed && !statement) signals = [{ title: text, who: null, confidence: "medium", reason: `It's listed under “${section.name}”.`, firm: false }];
+        else if (!statement && DEADLINE.test(text.slice(0, 2_000))) signals = [{ title: text, who: null, confidence: "low", reason: "It has a deadline, but doesn't say what to do.", firm: false }];
+      } else if (listed) {
+        signals = signals.map((s) => ({ ...s, confidence: "high", reason: s.who ? s.reason : `It's listed under “${section.name}”.` }));
+      }
+    } else if (listed && !block.item) {
+      signals = signals.map((s) => ({
+        ...s,
+        confidence: shift(s.confidence, 1),
+        reason: s.who ? s.reason : `It's listed under “${section.name}”.`,
+      }));
+    }
+
+    for (const signal of signals) {
+      const title = tidyTitle(signal.title);
+      if (title.length < 3 || NOTHING.test(title)) continue;
+      const ownDue = readDue(signal.title) ?? (signals.length === 1 ? due : null);
+      out.push({
+        ...signal,
+        title,
+        who: signal.who ?? block.owner ?? ownerAtEnd(text, people),
+        due: ownDue,
+        lines: [...lines],
+        context: block.text.length <= 400 ? block.text : text,
+        under: block.parent ? [...block.under, block.parent.text.replace(/[:.]$/, "")] : block.under,
+        speaker: block.speaker,
+        notes: [],
+        item: block.item,
+      });
+    }
+  });
+
+  if (out.length > 0) block.task = out[0]!;
+  // A bullet with nothing to do in it, under one that has, is there to explain it.
+  else if (block.item && block.parent?.task && block.parent.task.notes.length < 10) {
+    block.parent.task.notes.push(cut(block.text, 200));
+    block.parent.task.lines.push(...block.starts.map((s) => s.line));
+  }
+  return out;
+}
+
+/** The same task said twice (in the discussion and again in the recap) is one task. */
+function mergeRepeats(found: Found[]): Found[] {
+  const skip = words("the a an to by on for please our my your this that it");
+  const byKey = new Map<string, Found[]>();
+  const out: Found[] = [];
+  for (const task of found) {
+    const dueWords = words(sameWords(task.due ?? "") || "-");
+    const key = sameWords(task.title).split(" ").filter((w) => !skip.has(w) && !dueWords.has(w)).join(" ");
+    const seen = byKey.get(key) ?? [];
+    const twin = seen.find((other) => {
+      const sameOwner = !task.who || !other.who || task.who.split(" ")[0] === other.who.split(" ")[0];
+      // "Write tests" under "Website" and again under "API" are two pieces of work.
+      const apart = task.item && other.item && !!task.under.length && !!other.under.length &&
+        task.under.join() !== other.under.join() && headingKind(task.under[0]!) === headingKind(other.under[0]!);
+      const sameDue = !task.due || !other.due || task.due.toLowerCase() === other.due.toLowerCase();
+      return sameOwner && sameDue && !apart;
+    });
+    if (!twin) {
+      if (seen.length < 20) byKey.set(key, [...seen, task]);
+      out.push(task);
+      continue;
+    }
+    if (LEVELS.indexOf(task.confidence) > LEVELS.indexOf(twin.confidence)) {
+      twin.confidence = task.confidence;
+      twin.reason = task.reason;
+    }
+    twin.who ??= task.who;
+    twin.due ??= task.due;
+    if (twin.lines.length < 200) twin.lines.push(...task.lines);
+    if (twin.notes.length < 10) twin.notes.push(...task.notes);
+  }
+  return out;
+}
+
+function describeLines(lines: number[]): string {
+  const runs: string[] = [];
+  for (let i = 0; i < lines.length && runs.length < 6; ) {
+    let j = i;
+    while (lines[j + 1] === lines[j]! + 1) j += 1;
+    runs.push(j > i ? `${lines[i]} to ${lines[j]}` : `${lines[i]}`);
+    i = j + 1;
+  }
+  return `From ${lines.length > 1 ? "lines" : "line"} ${runs.join(", ")} of the document.`;
+}
+
+function describe(task: Found, lines: number[]): string {
+  const parts: string[] = [];
+  if (sameWords(task.title) !== sameWords(task.context)) parts.push(cut(task.context, MAX_CONTEXT_CHARS));
+  if (task.notes.length > 0) parts.push(task.notes.slice(0, 10).map((note) => `- ${note}`).join("\n"));
+  if (task.under.length > 0) parts.push(`Under: ${task.under.map((name) => cut(name, 120)).join(" > ")}`);
+  if (task.who) parts.push(`Who: ${task.who}`);
+  if (task.due) parts.push(`By when: ${task.due}`);
+  if (task.speaker && task.speaker !== task.who) parts.push(`Said by: ${task.speaker}`);
+  parts.push(describeLines(lines));
+  return parts.join("\n");
+}
+
+/** Finds the tasks in a document, in document order. Keeps the clearest ones when there are too many. */
+export function extractTasks(raw: string): { tasks: ExtractedTask[]; totalFound: number } {
+  const lines = raw
+    .slice(0, MAX_INPUT_CHARS)
+    .replace(/[\u200B\u2060\uFEFF]/g, "")
+    .replace(/\u00A0/g, " ")
+    .split(/\r\n?|\n/)
+    .map((line) => {
+      const text = line.trim();
+      if (!text) return "";
+      const indent = line.slice(0, line.length - line.trimStart().length).replace(/\t/g, "    ").length;
+      return " ".repeat(Math.min(indent, 200)) + text.replace(/\s+/g, " ");
+    });
+  const people = findPeople(lines);
+  const found = mergeRepeats(toBlocks(lines, people).flatMap((block) => judgeBlock(block, people)));
+
+  const kept = new Set(
+    [...found]
+      .sort((a, b) => LEVELS.indexOf(b.confidence) - LEVELS.indexOf(a.confidence))
+      .slice(0, MAX_EXTRACTED_TASKS),
+  );
+  const tasks = found
+    .filter((task) => kept.has(task))
+    .map((task): ExtractedTask => {
+      const sourceLines = Array.from(new Set(task.lines)).sort((a, b) => a - b);
+      return {
+        title: task.title,
+        description: describe(task, sourceLines),
+        sourceLines,
+        confidence: task.confidence,
+        reason: task.reason,
+        assignee: task.who,
+        due: task.due,
+      };
+    });
+  return { tasks, totalFound: found.length };
+}
+
+/** What `/api/tasks/extract` answers. The title and description are the clearest task's, ready to edit. */
+export function draftFromDocument(raw: string): TaskDraft {
+  const { tasks, totalFound } = extractTasks(raw);
+  const truncated = totalFound > tasks.length;
+  if (tasks.length === 0) {
+    const notice = "We read it all and didn't spot anything to do. If there is a task in there, put it on its own line starting with “TODO:” and try again.";
+    return { title: "No tasks found", description: notice, extractedTasks: [], totalFound, truncated, notice };
+  }
+  const best = [...LEVELS].reverse().flatMap((level) => tasks.filter((t) => t.confidence === level))[0]!;
+  return {
+    title: best.title,
+    description: best.description,
+    extractedTasks: tasks,
+    totalFound,
+    truncated,
+    notice: truncated ? `We found ${totalFound} tasks and kept the ${tasks.length} clearest. Paste a shorter part to see the rest.` : null,
+  };
+}
