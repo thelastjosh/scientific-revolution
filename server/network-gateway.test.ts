@@ -1,0 +1,459 @@
+/** The agent gateway's locks. Needs a migrated, throwaway Postgres on this machine. */
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { format } from "node:util";
+import { eq, inArray } from "drizzle-orm";
+
+const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
+assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local database only.");
+
+const run = randomBytes(4).toString("hex");
+const unique = () => randomBytes(6).toString("hex");
+const address = (name: string) => `gateway-${name}-${run}@example.org`;
+const password = randomBytes(12).toString("hex");
+const minute = 60_000;
+
+Object.assign(process.env, {
+  HUMAN_CHECK: "off",
+  SESSION_SECRET: randomBytes(32).toString("hex"),
+  TASK_EMAIL_ROUTE_SECRET: randomBytes(32).toString("hex"),
+});
+
+const { createApp } = await import("./app");
+const { getDb } = await import("./db");
+const { hashPassword } = await import("./auth");
+const { applyInboundTaskEmailReply } = await import("./email/apply-inbound-task-email");
+const { encodeTaskEmailRouteToken } = await import("./task-email-route-token");
+const {
+  communicationEvents, networkSensitiveApprovals, networkTasks, organizationAgents,
+  organizationMembers, organizations, users,
+} = await import("@shared/schema");
+
+const db = getDb()!;
+let app: Awaited<ReturnType<typeof createApp>>;
+let server: Server;
+let base: string;
+let admin: string;
+let coordinator: string;
+const userIds: Record<string, string> = {};
+const orgIds: string[] = [];
+const secrets: string[] = [];
+const children = new Set<ChildProcess>();
+const listeners = new Set<Server>();
+const logged: string[] = [];
+const real = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+
+const stopChildren = () => children.forEach((child) => child.kill("SIGKILL"));
+// `after` doesn't run when the tests are stopped halfway.
+process.once("exit", stopChildren);
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => process.exit(1));
+
+type Reply = { status: number; body: string; cookie: string };
+
+async function call(method: string, path: string, cookie = "", body?: unknown): Promise<Reply> {
+  const r = await fetch(base + path, {
+    method,
+    headers: { "Content-Type": "application/json", cookie },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return {
+    status: r.status,
+    body: await r.text(),
+    cookie: (r.headers.get("set-cookie") ?? "").split(";")[0]!,
+  };
+}
+
+async function signIn(name: string): Promise<string> {
+  const r = await call("POST", "/api/auth/login", "", { email: address(name), password });
+  assert.equal(r.status, 200);
+  return r.cookie;
+}
+
+async function listen(s: Server): Promise<string> {
+  listeners.add(s);
+  s.listen(0, "127.0.0.1");
+  await once(s, "listening");
+  return `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+}
+
+type Org = { id: string; agentId: string; secret: string; taskId: string };
+
+/** An organization with one task and an active agent, registered the way an admin does it. */
+async function newOrg(baseUrl = "http://127.0.0.1:1", capabilityManifest: string[] = []): Promise<Org> {
+  const id = `gateway-${run}-${unique()}`;
+  const taskId = `T-${unique()}`;
+  orgIds.push(id);
+  await db.insert(organizations).values({ id, name: `Name of ${id}` });
+  await db.insert(organizationMembers).values({
+    organizationId: id, userId: userIds.coordinator!, role: "coordinator",
+  });
+  await db.insert(networkTasks).values({
+    id: taskId, organizationId: id, ownerUserId: userIds.coordinator!, title: "Task", description: "Task",
+  });
+  const r = await call("POST", "/api/admin/network/agents", admin, {
+    organizationId: id, runtimeKind: "test", baseUrl, capabilityManifest, activate: true,
+  });
+  assert.equal(r.status, 201);
+  const { agent } = JSON.parse(r.body);
+  secrets.push(agent.signingSecret);
+  return { id, agentId: agent.id, secret: agent.signingSecret, taskId };
+}
+
+async function setStatus(org: Org, status: string) {
+  const r = await call("PATCH", `/api/admin/network/agents/${org.agentId}/status`, admin, { status });
+  assert.equal(r.status, 200);
+}
+
+const getAgent = async (org: Org) =>
+  (await db.select().from(organizationAgents).where(eq(organizationAgents.id, org.agentId)))[0]!;
+
+const eventsOf = (org: Org) =>
+  db.select().from(communicationEvents).where(eq(communicationEvents.organizationId, org.id));
+
+/** Everything an agent can change for an organization. */
+async function stored(org: Org) {
+  const [task] = await db.select().from(networkTasks).where(eq(networkTasks.id, org.taskId));
+  const approvals = await db.select().from(networkSensitiveApprovals)
+    .where(eq(networkSensitiveApprovals.organizationId, org.id));
+  return { events: await eventsOf(org), approvals, task, agent: await getAgent(org) };
+}
+
+const event = (org: Org) => ({
+  organizationId: org.id, traceId: unique(), dedupeKey: `${org.id}:${unique()}`,
+  direction: "inbound", channel: "email", threadKey: "thread", taskId: org.taskId, body: "Hello",
+});
+
+/** Every route an agent can call, and a good request for each. The one GET has no body. */
+const routes: Record<string, { status: number; body?: (org: Org) => object }> = {
+  "POST /internal/network/append-event": { status: 201, body: event },
+  "POST /internal/network/task-sync": {
+    status: 200,
+    body: (org) => ({
+      organizationId: org.id, traceId: unique(), taskId: org.taskId,
+      externalRefs: [{ system: "test", id: unique() }],
+    }),
+  },
+  "POST /internal/network/heartbeat": {
+    status: 200, body: (org) => ({ organizationId: org.id, traceId: unique() }),
+  },
+  "GET /internal/network/templates": { status: 200 },
+  "POST /internal/network/approval-requests": {
+    status: 201, body: (org) => ({ organizationId: org.id, traceId: unique(), requestKind: "send" }),
+  },
+};
+
+/**
+ * Written out here, so a change to the server's own signing shows up as a failure. For the GET,
+ * the text already starts with the timestamp, so the server expects it twice.
+ */
+const sign = (secret: string, at: string, text: string) =>
+  createHmac("sha256", secret).update(`${at}.${text}`).digest("hex");
+
+type Changes = {
+  /** Whose secret signs it. */
+  secret?: string;
+  at?: number;
+  /** What is signed, when it isn't what is sent. */
+  signedText?: string;
+  headers?: Record<string, string>;
+  body?: object;
+};
+
+/** Sends a route's good request to `org`, with whatever a test wants to be different. */
+async function send(route: string, org: Org, changes: Changes = {}) {
+  const [method, path] = route.split(" ") as [string, string];
+  const at = String(changes.at ?? Date.now());
+  const good = routes[route]!.body;
+  const text = good ? JSON.stringify(changes.body ?? good(org)) : `${at}.${org.id}`;
+  const r = await fetch(good ? base + path : `${base}${path}?organizationId=${org.id}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Sail-Timestamp": at,
+      "X-Sail-Signature": sign(changes.secret ?? org.secret, at, changes.signedText ?? text),
+      ...changes.headers,
+    },
+    body: good ? text : undefined,
+  });
+  const body = await r.text();
+  return { status: r.status, body, json: JSON.parse(body) };
+}
+
+type Dispatch = { method?: string; url?: string; headers: IncomingHttpHeaders; text: string };
+
+/** An agent that keeps whatever Sourceful sends it. */
+async function startRecorder() {
+  const got: Dispatch[] = [];
+  const url = await listen(createServer(async (req, res) => {
+    let text = "";
+    for await (const chunk of req) text += chunk;
+    got.push({ method: req.method, url: req.url, headers: req.headers, text });
+    res.end("{}");
+  }));
+  return { url, got };
+}
+
+/** The reference agent, in its own process, with nothing from this one's environment. */
+async function startReferenceAgent(secret: string): Promise<string> {
+  const probe = createServer().listen(0);
+  await once(probe, "listening");
+  const { port } = probe.address() as AddressInfo;
+  probe.close();
+  await once(probe, "close");
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(new URL("../reference-agent/stub-server.mjs", import.meta.url))],
+    {
+      env: { AGENT_SIGNING_SECRET: secret, AGENT_STUB_PORT: String(port) },
+      stdio: ["ignore", "pipe", "ignore"],
+    },
+  );
+  children.add(child);
+  const [line] = await Promise.race([once(child.stdout, "data"), once(child, "exit")]);
+  assert.match(String(line), /reference-agent stub on/, "the reference agent didn't start");
+  return `http://127.0.0.1:${port}`;
+}
+
+const ping = async (org: Org) => {
+  const r = await call("POST", `/api/admin/network/agents/${org.id}/ping`, admin);
+  assert.equal(r.status, 200);
+  return JSON.parse(r.body);
+};
+
+before(async () => {
+  for (const name of ["log", "info", "warn", "error"] as const) {
+    console[name] = (...args: unknown[]) => void logged.push(format(...args));
+  }
+  const passwordHash = await hashPassword(password);
+  const rows = await db.insert(users).values(["admin", "coordinator"].map((name) => ({
+    email: address(name), passwordHash, firstName: name, lastName: run,
+    role: name === "admin" ? "admin" : "member",
+  }))).returning({ id: users.id, firstName: users.firstName });
+  for (const r of rows) userIds[r.firstName] = r.id;
+  app = await createApp();
+  server = createServer(app);
+  base = await listen(server);
+  admin = await signIn("admin");
+  coordinator = await signIn("coordinator");
+});
+
+after(async () => {
+  Object.assign(console, real);
+  stopChildren();
+  for (const s of listeners) {
+    s.close();
+    s.closeAllConnections();
+  }
+  try {
+    if (orgIds.length) await db.delete(organizations).where(inArray(organizations.id, orgIds));
+    await db.delete(users).where(inArray(users.email, [address("admin"), address("coordinator")]));
+  } finally {
+    await (db.$client as unknown as { end(): Promise<void> }).end();
+  }
+});
+
+test("no agent route is missing from these tests", () => {
+  type Layer = { route?: { path: string | string[]; methods: Record<string, boolean> } };
+  const found = (app as unknown as { _router: { stack: Layer[] } })._router.stack.flatMap(({ route }) =>
+    route
+      ? [route.path].flat().filter((path) => path.startsWith("/internal/network"))
+        .flatMap((path) => Object.keys(route.methods).map((m) => `${m.toUpperCase()} ${path}`))
+      : [],
+  );
+  assert.deepEqual(found.sort(), Object.keys(routes).sort());
+});
+
+for (const [route, { status, body }] of Object.entries(routes)) {
+  test(`${route} opens only to a fresh signature from an agent that is on`, async () => {
+    const org = await newOrg();
+    const untouched = await stored(org);
+    const now = Date.now();
+    const refused: Record<string, Changes> = {
+      "someone else's secret": { secret: randomBytes(24).toString("hex") },
+      "no signature": { headers: { "X-Sail-Signature": "" } },
+      "a signature that isn't one": { headers: { "X-Sail-Signature": "not a signature" } },
+      "no timestamp": { headers: { "X-Sail-Timestamp": "" } },
+      "a timestamp that isn't one": { headers: { "X-Sail-Timestamp": "soon" } },
+      "another timestamp than the signed one": { headers: { "X-Sail-Timestamp": String(now + 1000) }, at: now },
+      "an old timestamp": { at: now - 6 * minute },
+      "a future timestamp": { at: now + 6 * minute },
+      "something else than what was signed": {
+        signedText: body ? JSON.stringify(body(org)) : `${now}.another-organization`, at: now,
+      },
+    };
+    for (const [why, changes] of Object.entries(refused)) {
+      assert.equal((await send(route, org, changes)).status, 401, why);
+    }
+    await setStatus(org, "disabled");
+    assert.equal((await send(route, org)).status, 401, "a disabled agent");
+    assert.equal((await getAgent(org)).status, "disabled");
+    await setStatus(org, "active");
+    const { agent, ...rest } = await stored(org);
+    assert.deepEqual(rest, { events: untouched.events, approvals: untouched.approvals, task: untouched.task });
+    assert.equal(agent.lastHeartbeatAt, null);
+
+    for (const at of [undefined, now - 4 * minute, now + 4 * minute]) {
+      const r = await send(route, org, { at });
+      assert.equal(r.status, status, r.body);
+    }
+  });
+}
+
+test("a good request does what it says", async () => {
+  const org = await newOrg();
+  for (const route of Object.keys(routes)) await send(route, org);
+  const { events, approvals, task, agent } = await stored(org);
+  assert.deepEqual(events.map((e) => [e.body, e.taskId]), [["Hello", org.taskId]]);
+  assert.deepEqual(approvals.map((a) => [a.requestKind, a.status]), [["send", "pending"]]);
+  assert.equal(task!.externalRefs.length, 1);
+  assert.ok(agent.lastHeartbeatAt);
+  const { json } = await send("GET /internal/network/templates", org);
+  assert.equal(json.brandName, `Name of ${org.id}`);
+});
+
+test("one organization's agent can't act for another", async () => {
+  const [ours, theirs] = [await newOrg(), await newOrg()];
+  const untouched = await stored(theirs);
+  for (const route of Object.keys(routes)) {
+    const r = await send(route, theirs, { secret: ours.secret });
+    assert.equal(r.status, 401, route);
+    assert.ok(!r.body.includes(theirs.id), route);
+  }
+  // Signed as itself, but pointing at the other organization's task.
+  const r = await send("POST /internal/network/task-sync", ours, {
+    body: { ...routes["POST /internal/network/task-sync"]!.body!(ours), taskId: theirs.taskId },
+  });
+  assert.equal(r.status, 404);
+  assert.deepEqual(await stored(theirs), untouched);
+});
+
+test("an event sent twice is stored once, and the answer says so", async () => {
+  const org = await newOrg();
+  const body = event(org);
+  const route = "POST /internal/network/append-event";
+  const first = await send(route, org, { body });
+  assert.equal(first.status, 201);
+  assert.equal(first.json.duplicate, false);
+  const again = await send(route, org, { body: { ...body, body: "Hello again" } });
+  assert.equal(again.status, 200);
+  assert.deepEqual(again.json, { id: first.json.id, duplicate: true });
+  assert.deepEqual((await eventsOf(org)).map((e) => e.body), ["Hello"]);
+
+  const raced = event(org);
+  const replies = await Promise.all([1, 2, 3, 4].map(() => send(route, org, { body: raced })));
+  assert.deepEqual(replies.map((r) => r.status).sort(), [200, 200, 200, 201]);
+  assert.equal(new Set(replies.map((r) => r.json.id)).size, 1);
+  assert.equal((await eventsOf(org)).length, 2);
+});
+
+test("a dispatch goes to that organization's own agent, signed", async () => {
+  const [ourAgent, theirAgent] = [await startRecorder(), await startRecorder()];
+  const ours = await newOrg(`${ourAgent.url}/ours/`, ["email"]);
+  await newOrg(`${theirAgent.url}/theirs`, ["email"]);
+
+  assert.equal((await ping(ours)).ok, true);
+  await applyInboundTaskEmailReply({
+    provider: "resend", externalEmailId: unique(), from: address("someone"), subject: "Re: Task",
+    bodyText: "Done", bodyHtml: null, messageIdForThread: `<${unique()}@example.org>`,
+    recipientAddresses: [`reply-${encodeTaskEmailRouteToken({
+      taskId: ours.taskId, ownerUserId: userIds.coordinator!, exp: Date.now() + minute,
+    })}@example.org`],
+  });
+  for (let i = 0; i < 100 && ourAgent.got.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+
+  assert.deepEqual(ourAgent.got.map((d) => JSON.parse(d.text).dispatchKind), ["ping", "task_update"]);
+  for (const { method, url, headers, text } of ourAgent.got) {
+    assert.equal(`${method} ${url}`, "POST /ours/v1/network/dispatch");
+    const at = String(headers["x-sail-timestamp"]);
+    assert.ok(Math.abs(Date.now() - Number(at)) < minute);
+    assert.equal(headers["x-sail-signature"], sign(ours.secret, at, text));
+    assert.equal(headers["x-sail-organization-id"], ours.id);
+    assert.equal(JSON.parse(text).organizationId, ours.id);
+    assert.ok(!(JSON.stringify(headers) + text).includes(ours.secret));
+  }
+  assert.deepEqual(theirAgent.got, []);
+
+  for (const status of ["pending", "disabled"]) {
+    await setStatus(ours, status);
+    assert.equal((await ping(ours)).ok, false, status);
+    assert.equal((await getAgent(ours)).status, status);
+  }
+  assert.equal(ourAgent.got.length, 2);
+});
+
+test("the reference agent takes our dispatch, and refuses a wrong secret", async () => {
+  const org = await newOrg();
+  const baseUrl = await startReferenceAgent(org.secret);
+  const moved = await call("PUT", `/api/org/${org.id}/network-agent`, coordinator, {
+    runtimeKind: "test", baseUrl,
+  });
+  assert.equal(moved.status, 200);
+  const taken = await ping(org);
+  assert.equal(taken.ok, true, taken.reason);
+  assert.ok(taken.bodySnippet.includes(`"organizationId":"${org.id}"`));
+
+  // Our side gets a new secret, and the agent still has the old one.
+  const rotated = await call("POST", `/api/admin/network/agents/${org.id}/rotate-secret`, admin);
+  secrets.push(JSON.parse(rotated.body).signingSecret);
+  assert.deepEqual(await ping(org), { ok: false, reason: "upstream_401", status: 401 });
+  assert.equal((await getAgent(org)).status, "degraded");
+});
+
+test("a signing secret is shown once, when it is made", async () => {
+  const org = await newOrg();
+  const rotated = await call("POST", `/api/admin/network/agents/${org.id}/rotate-secret`, admin);
+  const { signingSecret: secret } = JSON.parse(rotated.body);
+  secrets.push(secret);
+  assert.notEqual(secret, org.secret);
+  assert.equal((await send("POST /internal/network/heartbeat", org)).status, 401, "the old secret still works");
+  assert.equal((await send("POST /internal/network/heartbeat", org, { secret })).status, 200);
+
+  // The coordinator's own way in: the first save makes the secret, the next one doesn't repeat it.
+  await db.delete(organizationAgents).where(eq(organizationAgents.id, org.agentId));
+  const agentPath = `/api/org/${org.id}/network-agent`;
+  const settings = { runtimeKind: "test", baseUrl: "http://127.0.0.1:1" };
+  const saved = JSON.parse((await call("PUT", agentPath, coordinator, settings)).body);
+  secrets.push(saved.signingSecret);
+  assert.equal((await send("POST /internal/network/append-event", org, { secret: saved.signingSecret })).status, 201);
+  assert.equal((await send(
+    "POST /internal/network/approval-requests", org, { secret: saved.signingSecret },
+  )).status, 201);
+
+  const replies = {
+    "saved again": await call("PUT", agentPath, coordinator, settings),
+    "registered again": await call("POST", "/api/admin/network/agents", admin, { ...settings, organizationId: org.id }),
+    status: await call("PATCH", `/api/admin/network/agents/${saved.agent.id}/status`, admin, { status: "active" }),
+    ping: await call("POST", `/api/admin/network/agents/${org.id}/ping`, admin),
+    list: await call("GET", "/api/admin/network/agents", admin),
+    approvals: await call("GET", "/api/admin/network/approvals", admin),
+    summary: await call("GET", "/api/admin/summary", admin),
+    settings: await call("GET", agentPath, coordinator),
+    events: await call("GET", `/api/org/${org.id}/network-events`, coordinator),
+    dashboard: await call("GET", "/api/dashboard", coordinator),
+  };
+  for (const [name, r] of Object.entries(replies)) {
+    if (name === "registered again") assert.notEqual(r.status, 201);
+    else assert.equal(r.status, 200, name);
+    assert.ok(!r.body.includes('"signingSecret":"'), name);
+    for (const s of secrets) assert.ok(!r.body.includes(s), name);
+  }
+  assert.ok(replies.list.body.includes(org.id));
+  assert.ok(replies.approvals.body.includes(org.id));
+  assert.equal(JSON.parse(replies.settings.body).registered, true);
+  assert.equal(JSON.parse(replies.events.body).events.length, 1);
+});
+
+test("logs hold no signing secrets", async () => {
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const text = logged.join("\n");
+  assert.ok(text.includes("POST /api/admin/network/agents 201"));
+  assert.match(text, /rotate-secret 200/);
+  assert.ok(secrets.length > 10);
+  for (const secret of secrets) assert.ok(!text.includes(secret));
+});
