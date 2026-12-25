@@ -2,6 +2,19 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · The way in, checked on every change
+
+**Where it came from.** Josh Tan is having Sourceful built with more automatic checks, so changes can move faster without costing anyone their application. People apply to the Public AI Policy Fellowship by following an invite and signing up, and nothing was checking that path from start to finish.
+
+**What we weighed.** We test the path the way a person walks it, through the site and into a real, throwaway database, and look at what is there afterwards. Checking each piece alone would run faster, but could miss the moment where someone's application goes astray.
+
+**What changed.** Nothing you'll notice on the site. On every change, new tests make sure that:
+
+- An invite link says correctly whether it still works, whether it's for one person or for everyone who has it.
+- Signing up or signing in with an invite brings its context along, counts once, and joins you to the organization as a member.
+- If your invite has expired, been used up, been withdrawn or never existed, you still get your account.
+- Someone who applies to the fellowship shows up for its reviewers.
+
 ## December 25, 2026 · A kind word when we can't answer
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving between working sessions, starting with the first conversation people have here. An AI model asks the questions in that conversation. When the service behind it couldn't answer, people were shown its own error text, written for developers.
@@ -143,6 +156,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.** We could have sent everyone to one plain page and dropped the two links. We kept them, because your choice in the email is a good place to start. We also skipped a pop-up asking "are you sure?": one clear button is enough.
 
 **What changed.** The link now opens the task and asks you to confirm. Nothing is sent until you press the button, and you can still change your mind there. If you've already answered, or the offer has run out, the page says so.
+
 ## December 25, 2026 · Kinder errors, and steadier invites, offers and links
 
 **Where it came from.** The first round of automatic tests on Sourceful. While adding them we read closely through sign-up, invites, task offers and email, and fixed what we found along the way.
