@@ -32,6 +32,21 @@ export function shouldSkipMatchOfferEmail(): boolean {
   return false;
 }
 
+/**
+ * What the matcher's notes mean to the person who gets the offer. The matcher writes for
+ * the admin page, with scores. A note that isn't listed here stays out of the email.
+ */
+const REASONS_IN_PLAIN_WORDS = [
+  { note: /^skill overlap score \d/, words: "It touches on skills or interests in your profile." },
+  { note: /^same organization \(\+/, words: "It comes from an organization you belong to." },
+];
+
+function reasonsForCandidate(notes: string[]): string[] {
+  return REASONS_IN_PLAIN_WORDS.filter(({ note }) => notes.some((n) => note.test(n))).map(
+    ({ words }) => words,
+  );
+}
+
 async function logEmailEvent(input: {
   userId?: string | null;
   emailType: string;
@@ -101,9 +116,10 @@ export async function sendTaskMatchOfferEmail(input: {
     ? `<p>Organization: <b>${escapeHtml(organizationDisplayName)}</b></p>`
     : "";
 
+  const whyYou = reasonsForCandidate(reasons);
   const reasonsHtml =
-    reasons.length > 0
-      ? `<ul>${reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
+    whyYou.length > 0
+      ? `<ul>${whyYou.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
       : "";
 
   const html = `
