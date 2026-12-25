@@ -27,6 +27,7 @@ import { AgentOfferPanel } from "./AgentOfferPanel";
 import { ConnectorsPane } from "./ConnectorsPane";
 import { TaskChoicesList } from "./TaskChoicesList";
 import { NO_CHOICES, hasWorkToLose, startingOrganization, taskChoices } from "./task-choices";
+import { waitingText } from "./waiting-text";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
 
 /** Shared motion for dashboard controls: lift on hover, press on click. */
@@ -1033,12 +1034,7 @@ function TaskEditor({
           {matchmaking.pendingProposal ? (
             <p className="text-foreground">Match offer pending — waiting for candidate response.</p>
           ) : matchmaking.waitingForMatch ? (
-            <p className="text-muted-foreground">
-              Waiting for a match
-              {matchmaking.latestRun?.reasons?.[0]
-                ? `: ${matchmaking.latestRun.reasons[0]}`
-                : ""}
-            </p>
+            <p className="text-muted-foreground">{waitingText(matchmaking.latestRun?.reasons[0])}</p>
           ) : matchmaking.lastOffer ? null : matchmaking.latestRun ? (
             <p className="text-muted-foreground">
               We looked for a match, but no offer went out. You can ask again.
