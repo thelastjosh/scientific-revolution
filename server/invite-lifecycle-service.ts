@@ -141,7 +141,8 @@ export async function listInvitesForCreator(creatorUserId: string) {
   }
 }
 
-export async function revokeInvite(token: string, creatorUserId: string) {
+/** People revoke their own invites. Shared ones, which have no creator, are for admins. */
+export async function revokeInvite(token: string, creatorUserId: string, isAdmin: boolean) {
   const db = getDb();
   if (!db) throw new Error("Database is not configured");
   try {
@@ -153,7 +154,9 @@ export async function revokeInvite(token: string, creatorUserId: string) {
       .where(
         and(
           eq(onboardingInvites.token, token),
-          or(eq(onboardingInvites.creatorUserId, creatorUserId), isNull(onboardingInvites.creatorUserId)),
+          isAdmin
+            ? or(eq(onboardingInvites.creatorUserId, creatorUserId), isNull(onboardingInvites.creatorUserId))
+            : eq(onboardingInvites.creatorUserId, creatorUserId),
         ),
       )
       .returning();
