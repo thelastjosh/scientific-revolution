@@ -64,7 +64,11 @@ async function assertAdminSession(req: Request): Promise<void> {
   }
 }
 
-async function assertOrgMember(req: Request, organizationId: string): Promise<void> {
+/**
+ * Every invite makes its redeemer a "member", so that role alone doesn't open an
+ * organization's messages or agent settings. Those need a role we gave by hand, or an admin.
+ */
+async function assertOrgCoordinator(req: Request, organizationId: string): Promise<void> {
   if (!req.userId) {
     const err = new Error("Sign in required");
     (err as { status?: number }).status = 401;
@@ -77,7 +81,7 @@ async function assertOrgMember(req: Request, organizationId: string): Promise<vo
     throw err;
   }
   const rows = await db
-    .select({ one: organizationMembers.userId })
+    .select({ role: organizationMembers.role })
     .from(organizationMembers)
     .where(
       and(
@@ -88,6 +92,11 @@ async function assertOrgMember(req: Request, organizationId: string): Promise<vo
     .limit(1);
   if (!rows[0]) {
     const err = new Error("Not a member of this organization");
+    (err as { status?: number }).status = 403;
+    throw err;
+  }
+  if (rows[0].role === "member" && !(req.user && isAdminUser(req.user))) {
+    const err = new Error("Organization coordinator access required");
     (err as { status?: number }).status = 403;
     throw err;
   }
@@ -399,7 +408,7 @@ export function registerNetworkRoutes(app: Express): void {
 
   app.get("/api/org/:organizationId/network-agent", async (req: Request, res: Response) => {
     try {
-      await assertOrgMember(req, req.params.organizationId);
+      await assertOrgCoordinator(req, req.params.organizationId);
       const agent = await getAgentByOrganizationId(req.params.organizationId);
       if (!agent) {
         return res.json({ registered: false });
@@ -424,7 +433,7 @@ export function registerNetworkRoutes(app: Express): void {
 
   app.put("/api/org/:organizationId/network-agent", async (req: Request, res: Response) => {
     try {
-      await assertOrgMember(req, req.params.organizationId);
+      await assertOrgCoordinator(req, req.params.organizationId);
       const parsed = orgRegisterSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ message: parsed.error.flatten() });
@@ -459,7 +468,7 @@ export function registerNetworkRoutes(app: Express): void {
 
   app.get("/api/org/:organizationId/network-events", async (req: Request, res: Response) => {
     try {
-      await assertOrgMember(req, req.params.organizationId);
+      await assertOrgCoordinator(req, req.params.organizationId);
       const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
       const events = await listCommunicationEventsForOrg(req.params.organizationId, limit);
       res.json({

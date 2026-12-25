@@ -22,5 +22,6 @@ Write everything at Sourceful, from interface copy to commit messages, the way a
 
 - Preview deployments share the production Postgres database. Anything new that writes data must stay off the live database on previews (see `mayWrite()` in `server/fellowship-pilot/invite.ts` for one way to do this).
 - Request logs include API response bodies. Keep personal data out of them (see the `/api/fellowship` exclusion in `server/app.ts`).
+- Members see other members' names only. Anything else about a person (email, phone, bio, profile text) is for that person, admins and fellowship reviewers. `npm run test:access` checks this.
 - The onboarding chat, sign-up, CV upload and link lookup need a solved human check (`server/human-check.ts`). If you add another public route that runs a model or creates accounts, add it to `HUMAN_CHECKED_PATHS`, and call it from the client with `humanCheckedFetch`.
 - Agents acting for a person come in through `/agents` (`server/agents/agent-intro-service.ts`). Keep `/agents.md`, `/llms.txt` and `GET /api/agents` in step when that door changes.

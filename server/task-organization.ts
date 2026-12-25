@@ -32,6 +32,15 @@ export async function resolveOrganizationIdForTask(task: typeof networkTasks.$in
   return rows[0]?.organizationId ?? null;
 }
 
+/** Task history as the task's owner sees it: what happened, without anyone's address. */
+export function visibleTaskHistory(history: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(history)) return [];
+  return history.map((entry: Record<string, unknown>) => {
+    const { to: _to, from: _from, ...rest } = entry ?? {};
+    return rest;
+  });
+}
+
 export type HandoffChannel = "email" | import("@shared/connectors/types").ConnectorId;
 
 export function taskHandoffAlreadySent(

@@ -59,7 +59,7 @@ import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
 import { registerAgentRoutes } from "./routes/agent-routes";
 import { registerHumanCheckRoutes } from "./human-check";
-import { assertUserOrganizationMember } from "./task-organization";
+import { assertUserOrganizationMember, visibleTaskHistory } from "./task-organization";
 import {
   adminSendTestEmail,
   adminSendTestWorkspaceMessage,
@@ -545,6 +545,9 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   app.get("/api/profiles", async (req: Request, res: Response) => {
     if (!req.userId) return res.status(401).json({ message: "Sign in required" });
+    if (!req.user || !isAdminUser(req.user)) {
+      return res.status(403).json({ message: "Admin role required" });
+    }
     const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
     const db = getDb();
     if (!db) return res.status(503).json({ message: "Database is not configured" });
@@ -627,7 +630,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         extractedBy: t.extractedBy ?? null,
         deliveryChannels: t.deliveryChannels ?? [],
         externalRefs: t.externalRefs ?? [],
-        history: t.history ?? [],
+        history: visibleTaskHistory(t.history),
         createdAt: t.createdAt.toISOString(),
         updatedAt: t.updatedAt.toISOString(),
       })),
@@ -664,7 +667,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           extractedBy: row.extractedBy ?? null,
           deliveryChannels: row.deliveryChannels ?? [],
           externalRefs: row.externalRefs ?? [],
-          history: row.history ?? [],
+          history: visibleTaskHistory(row.history),
           createdAt: row.createdAt.toISOString(),
           updatedAt: row.updatedAt.toISOString(),
         },
@@ -748,7 +751,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         extractedBy: row.extractedBy ?? null,
         deliveryChannels: row.deliveryChannels ?? [],
         externalRefs: row.externalRefs ?? [],
-        history: row.history ?? [],
+        history: visibleTaskHistory(row.history),
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       },

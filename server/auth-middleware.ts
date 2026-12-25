@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { readSessionCookie, verifySessionToken } from "./auth";
+import { isDisabledAccount } from "./admin-access";
 import { storage } from "./storage";
 
 export async function sessionMiddleware(
@@ -13,7 +14,9 @@ export async function sessionMiddleware(
     req.userId = userId ?? undefined;
     if (userId) {
       const u = await storage.getUser(userId);
-      if (u) {
+      if (u && isDisabledAccount(u.email)) {
+        req.userId = undefined;
+      } else if (u) {
         const { passwordHash: _, ...pub } = u;
         req.user = pub;
       }
