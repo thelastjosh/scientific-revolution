@@ -2,6 +2,18 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · A kind word when we can't answer
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving between working sessions, starting with the first conversation people have here. An AI model asks the questions in that conversation. When the service behind it couldn't answer, people were shown its own error text, written for developers.
+
+**What we weighed.** We could have explained each kind of trouble separately. But whether the service is busy or the connection dropped, you can only do one thing: try again later. So there is one message, and the reason goes in our own log, without what you wrote. We also thought about having someone's message saved and answered later. That's a bigger promise than we can keep today.
+
+**What changed.**
+
+- If we can't reply, we say so plainly: it's on our side, your message is in the box, and you can try again in a few minutes. The chat in your workspace says the same.
+- We stop waiting after about 50 seconds, so you get that message rather than silence.
+- If you add a link to your profile while the service is down, you still get a simple profile made from the page itself.
+
 ## December 25, 2026 · Your interview is still there when you come back
 
 **Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions, starting with the first conversation people have here. If the page reloaded partway through, everything you had told us was gone, and you had to begin again.

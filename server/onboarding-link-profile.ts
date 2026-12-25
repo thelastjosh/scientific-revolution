@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { logModelFailure } from "./model-reply";
 import { getAnthropicModel } from "./onboarding-chat";
 
 const FETCH_TIMEOUT_MS = 15_000;
@@ -154,7 +155,8 @@ async function extractProfileWithAnthropic(
   if (!apiKey) {
     return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);
   }
-  const client = new Anthropic({ apiKey });
+  // Reading the page comes first, so one short try is what fits in the time a request may take.
+  const client = new Anthropic({ apiKey, timeout: 25_000, maxRetries: 0 });
   const system = `You help build a short professional profile for onboarding from a fetched web page and optional public search blurb.
 Return ONLY valid JSON, no markdown, with keys: "displayName" (string), "title" (string or null), "summary" (2-5 sentences, third person, factual).
 If the page is mostly a login wall or empty, use the URL, title, and search blurb only; say what is uncertain.`;
@@ -165,12 +167,18 @@ searchBlurb: ${searchBlurb || "(none)"}
 pageText:
 ${pageText.slice(0, MAX_TEXT_FOR_LLM)}`;
 
-  const response = await client.messages.create({
-    model: getAnthropicModel(),
-    max_tokens: 512,
-    system,
-    messages: [{ role: "user", content: user }],
-  });
+  let response: Anthropic.Message;
+  try {
+    response = await client.messages.create({
+      model: getAnthropicModel(),
+      max_tokens: 512,
+      system,
+      messages: [{ role: "user", content: user }],
+    });
+  } catch (e) {
+    logModelFailure("link profile", e);
+    return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);
+  }
   const textBlock = response.content.find((b) => b.type === "text");
   if (!textBlock || textBlock.type !== "text") {
     return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);

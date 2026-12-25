@@ -1,5 +1,4 @@
 import { shouldShowInChatProfilePreview } from "@shared/onboarding-interview-end";
-import Anthropic from "@anthropic-ai/sdk";
 import type { MessageParam } from "@anthropic-ai/sdk/resources/messages";
 import type { OnboardingInvite } from "@shared/schema";
 import {
@@ -10,6 +9,7 @@ import {
   isUserWhatIsScientificRevolutionMessage,
   srKnowMoreReplyPlain,
 } from "@shared/onboarding-opening";
+import { modelReply } from "./model-reply";
 import { openingMessageFromInvite } from "./onboarding-invite-service";
 import {
   assembleOnboardingSystemPrompt,
@@ -21,6 +21,9 @@ const DEFAULT_MODEL = "claude-sonnet-4-6";
 export function getAnthropicModel(): string {
   return process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL;
 }
+
+const INTERVIEW_SORRY =
+  "Sorry, we can't reply just now. The problem is on our side, not with anything you wrote. Your message is back in the box, so please try sending it again in a few minutes.";
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 
@@ -83,13 +86,6 @@ export async function completeOnboardingReply(
     return srKnowMoreReplyPlain();
   }
 
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey) {
-    const err = new Error("ANTHROPIC_API_KEY is not configured");
-    (err as { status?: number }).status = 503;
-    throw err;
-  }
-
   const openingLine =
     entryOpeningLine && isHomeOpeningMessageVariant(entryOpeningLine)
       ? entryOpeningLine
@@ -111,26 +107,19 @@ export async function completeOnboardingReply(
     throw err;
   }
 
-  const client = new Anthropic({
-    apiKey,
-    ...(directInterview ? { timeout: 18_000, maxRetries: 0 } : {}),
-  });
-  const response = await client.messages.create({
-    model: getAnthropicModel(),
-    max_tokens: 640,
-    system: directInterview
-      ? system + "\nAsk one question at a time. Once you understand their story, interests and how they want to help, end with a short profile summary starting with ‘Profile summary’. The host handles sign-up and links."
-      : system,
-    messages: anthropicMessages,
-  });
-
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock || textBlock.type !== "text") {
-    throw new Error("No text in model response");
-  }
-  const text = textBlock.text.trim();
-  if (!text) throw new Error("Empty model reply");
-  return text;
+  return modelReply(
+    "interview",
+    INTERVIEW_SORRY,
+    {
+      model: getAnthropicModel(),
+      max_tokens: 640,
+      system: directInterview
+        ? system + "\nAsk one question at a time. Once you understand their story, interests and how they want to help, end with a short profile summary starting with ‘Profile summary’. The host handles sign-up and links."
+        : system,
+      messages: anthropicMessages,
+    },
+    directInterview ? { timeout: 18_000, maxRetries: 0 } : {},
+  );
 }
 
 /** Messaging channels supply the conversation and handle delivery and sign-up themselves. */
