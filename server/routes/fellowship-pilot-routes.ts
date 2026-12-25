@@ -1,20 +1,14 @@
-import type { Express, NextFunction, Request, Response } from "express";
+import type { Express, Request } from "express";
 import {
   FELLOWSHIP_COHORT,
   FELLOWSHIP_INVITE,
   FELLOWSHIP_ISSUE_AREAS,
   FELLOWSHIP_PRIMER,
 } from "@shared/fellowship-pilot";
-import { isFellowshipReviewer } from "../admin-access";
+import { isFellowshipReviewer, requireRole } from "../admin-access";
+import { recordRead } from "../admin-events";
+import { safe } from "../auth-middleware";
 import { ensureFellowshipInvite, listFellowshipPeople } from "../fellowship-pilot/invite";
-
-type Handler = (req: Request, res: Response) => Promise<unknown>;
-
-function safe(fn: Handler) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    fn(req, res).catch(next);
-  };
-}
 
 function canReview(req: Request): boolean {
   return Boolean(req.user && isFellowshipReviewer(req.user));
@@ -37,10 +31,11 @@ export function registerFellowshipPilotRoutes(app: Express): void {
 
   app.get(
     "/api/fellowship/people",
+    requireRole("reviewer"),
     safe(async (req, res) => {
-      if (!req.user) return res.status(401).json({ message: "Sign in required" });
-      if (!canReview(req)) return res.status(403).json({ message: "Reviewer access required" });
-      res.json({ people: await listFellowshipPeople() });
+      const people = await listFellowshipPeople();
+      await recordRead(req.userId, "fellowship_list_read");
+      res.json({ people });
     }),
   );
 }
