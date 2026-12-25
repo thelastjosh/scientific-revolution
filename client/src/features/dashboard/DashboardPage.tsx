@@ -53,6 +53,11 @@ export default function DashboardPage() {
   const [newTaskOrgId, setNewTaskOrgId] = useState<string | null>(null);
   const [choices, dispatchChoices] = useReducer(taskChoices, NO_CHOICES);
   const [askingToReplace, setAskingToReplace] = useState(false);
+  const canReplaceQuietly = choices.creating || !hasWorkToLose(choices);
+  // The question goes away for good once there's nothing to ask, so it can't come back while someone types.
+  useEffect(() => {
+    if (canReplaceQuietly) setAskingToReplace(false);
+  }, [canReplaceQuietly]);
   const findTasksRef = useRef<HTMLButtonElement>(null);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -481,7 +486,7 @@ export default function DashboardPage() {
                 >
                   {extractMutation.isPending ? "Reading…" : "Find the tasks"}
                 </button>
-                {askingToReplace && hasWorkToLose(choices) && !choices.creating ? (
+                {askingToReplace && !canReplaceQuietly ? (
                   <div role="group" aria-labelledby="replace-tasks" className="border border-foreground/40 p-3 space-y-2">
                     <p id="replace-tasks" className="text-xs">
                       Finding tasks again starts a new list. You'd lose what you changed or couldn't create yet on this one. Go ahead?

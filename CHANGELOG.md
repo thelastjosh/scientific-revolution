@@ -17,6 +17,7 @@ We also thought about what happens when the connection drops halfway. Asking you
 - One button creates all the ticked ones and says how many, like "Create 3 tasks". The organization and notify email apply to all of them, and you can now choose no organization. We start with one you belong to, or with none.
 - If one doesn't go through, the rest still do. That one stays on the list with the reason, and pressing again only tries what's left.
 - If the answer got lost and the task turns out to be there already, we don't make it again. If you've picked another organization or email since, we say where it really is. If you've changed its words since, your version stays on the list.
+- If you find tasks again, the ones you already created or that may already exist aren't ticked for you, even if you've changed other parts of your notes.
 - Notes that are too long to read at once get a plain sentence saying so.
 - You can look at another pane and come back without losing your choices.
 - The list is built for the keyboard, and the news of what was found and created is there for screen readers to read out.

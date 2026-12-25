@@ -36,12 +36,14 @@ export interface TaskChoices {
   items: TaskChoice[];
   /** Tasks made from this list and the ones before it, so none is taken for one that may exist. */
   createdIds: string[];
+  /** What those were called when we found them, so finding them again doesn't tick them again. */
+  createdTitles: string[];
   creating: boolean;
   /** The latest news, shown on the page and read out by screen readers. */
   news: string;
 }
 
-export const NO_CHOICES: TaskChoices = { round: 0, items: [], createdIds: [], creating: false, news: "" };
+export const NO_CHOICES: TaskChoices = { round: 0, items: [], createdIds: [], createdTitles: [], creating: false, news: "" };
 
 export type TaskChoicesAction =
   | { type: "found"; draft: TaskDraft; doc: string }
@@ -100,15 +102,18 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
           unmatched.splice(same, 1); // The same task, still on the list.
           return;
         }
-        const lookalike = waiting.some((item) => sameWords(item.found, found));
+        // By title alone: a line added above it changes the description, which says where it was found.
+        const problem = waiting.some((item) => item.found.title === found.title)
+          ? LOOKALIKE
+          : state.createdTitles.includes(found.title) ? CREATED_BEFORE : null;
         fresh.push({
           id: `${round}-${i}`,
           doc: action.doc,
           found,
           title: found.title,
           description: found.description,
-          kept: startsKept(found) && !lookalike,
-          problem: lookalike ? LOOKALIKE : null,
+          kept: startsKept(found) && !problem,
+          problem,
           unsure: null,
         });
       });
@@ -138,6 +143,7 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
           ? change(action.id, { kept: false, problem: action.leftover, unsure: null })
           : state.items.filter((item) => item.id !== action.id),
         createdIds: [...state.createdIds, action.taskId],
+        createdTitles: [...state.createdTitles, ...state.items.filter((item) => item.id === action.id).map((item) => item.found.title)],
       };
     case "failed":
       return { ...state, items: change(action.id, { problem: action.problem, unsure: action.unsure }) };
@@ -146,7 +152,7 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
     case "say":
       return { ...state, news: action.news };
     case "clear":
-      return { ...NO_CHOICES, round: state.round, news: "List cleared." };
+      return { ...NO_CHOICES, round: state.round, createdTitles: state.createdTitles, news: "List cleared." };
   }
 }
 
@@ -158,6 +164,7 @@ function foundNews(draft: TaskDraft, fresh: TaskChoice[], waiting: number): stri
   const kept = fresh.filter((item) => item.kept).length;
   if (fresh.length === 0) return parts.join(" ");
   if (kept === fresh.length) parts.push("Untick anything you'd rather leave out.");
+  else if (fresh.some((item) => item.problem)) parts.push(`We left ${fresh.length - kept} unticked and say why beside ${fresh.length - kept === 1 ? "it" : "each"}. Change anything you like.`);
   else if (kept === 0) parts.push(`We're not sure about ${fresh.length === 1 ? "it" : "them"}, so tick what you'd like to keep.`);
   else parts.push(`We ticked ${kept} and left out ${fresh.length - kept} we're not sure about. Change anything you like.`);
   return parts.join(" ");
@@ -193,6 +200,7 @@ const whatIsMissing = (title: string, description: string) =>
 const NO_ANSWER = "We didn't get a clear answer, so this one may already exist. Press create again and we'll check first.";
 const NO_ANSWER_AGAIN = "It wasn't there when we checked, so we sent it again, and still didn't get a clear answer. Try again in a while, or change it first.";
 const CANT_CHECK = "We couldn't check whether this one already exists, so we left it alone. Try again in a moment.";
+const CREATED_BEFORE = "You already created a task with this title, so we left it out. Tick it if it's a separate task.";
 const LOOKALIKE = "This looks the same as one that may already exist, so we left it out for now. Tick it if it's a separate task.";
 const leftoverOf = (title: string) =>
   `This was already created as “${title}”, before you changed it. Your version is still here: tick it to create it as a separate task.`;

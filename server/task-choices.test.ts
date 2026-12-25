@@ -203,6 +203,22 @@ test("finding tasks again keeps the ones that may already exist, and never makes
   assert.equal(run.server[3]!.rawSourceDoc, other);
 });
 
+test("notes that changed anywhere don't make the same tasks twice", async () => {
+  for (const changed of [`Garden, 12 May\n${NOTES}`, NOTES.replace("## Next steps", "## Actions"), NOTES.replace("- Book", "- Buy paint\n- Book")]) {
+    for (const answer of ["lost after", "ok"] as const) {
+      const run = page(NOTES, () => answer);
+      await run.create();
+      const before = run.titles().sort();
+      run.answer = () => "ok";
+      run.find(changed);
+      const again = run.choices.items.filter((item) => !item.unsure && before.includes(item.title));
+      assert.deepEqual(again.map((item) => [item.kept, item.problem !== null]), before.map(() => [false, true]), changed);
+      await run.create();
+      assert.deepEqual(run.titles().filter((title) => title !== "Buy paint").sort(), before, changed);
+    }
+  }
+});
+
 test("we know what a new list would throw away", async () => {
   const run = page(NOTES);
   const { id, title, kept: ticked } = run.item("Book");
