@@ -2,6 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Your interview is still there when you come back
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions, starting with the first conversation people have here. If the page reloaded partway through, everything you had told us was gone, and you had to begin again.
+
+**What we weighed.** We could have saved unfinished interviews on our side, so you could pick them up on any device. But that means holding on to words from people who haven't decided to join yet. We chose to keep them in your own browser tab instead. That needs no account, and closing the tab forgets it. If you'd like to carry on somewhere else, creating an account is still the way.
+
+**What changed.**
+
+- Reload the page, or wander off and come back in the same tab, and your conversation is waiting. So are your CV summary, a link you added, and anything you had typed but not sent.
+- If the page reloaded before we could answer, your message goes back in the box, ready to send again.
+- Messages you've already read appear at once, instead of typing themselves out again.
+- The copy is dropped after a day, when you log out, when you start over, and when you move on to your workspace. It never shows for a different account or under a different invite.
+- Logging out, or starting over, now clears the conversation on screen too.
+
 ## December 25, 2026 · More ways to check who we suggest
 
 **Where it came from.** When you share a task on Sourceful, we suggest someone who might like to take it on. Josh Tan asked for the project to keep improving through the holidays, and this was a thin spot: only three examples checked whether those suggestions made sense.

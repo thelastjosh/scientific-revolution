@@ -12,6 +12,8 @@ type TypewriterTextProps = {
   onProgress?: () => void;
   /** Blinking caret while typing */
   showCaret?: boolean;
+  /** Show the whole text straight away, for messages someone has already read */
+  instant?: boolean;
 };
 
 function jitterMs(base: number): number {
@@ -26,14 +28,15 @@ export function TypewriterText({
   msPerChar = 4,
   onProgress,
   showCaret = true,
+  instant = false,
 }: TypewriterTextProps) {
-  const [shownLen, setShownLen] = useState(0);
+  const [shownLen, setShownLen] = useState(instant ? text.length : 0);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
 
   useEffect(() => {
-    setShownLen(0);
-  }, [messageKey, text]);
+    setShownLen(instant ? text.length : 0);
+  }, [messageKey, text, instant]);
 
   useEffect(() => {
     if (shownLen >= text.length) return;
