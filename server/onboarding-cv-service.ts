@@ -22,6 +22,11 @@ function summarizeText(text: string): string {
   return compact.slice(0, 3000);
 }
 
+/** A problem with the file itself, in words for the person who sent it. */
+function fileProblem(message: string): Error {
+  return Object.assign(new Error(message), { status: 400 });
+}
+
 export async function extractCvText(input: {
   filename: string;
   mimeType: string;
@@ -30,7 +35,7 @@ export async function extractCvText(input: {
   const fileNameLower = input.filename.toLowerCase();
   const mimeLower = input.mimeType.toLowerCase();
   const buffer = Buffer.from(input.contentBase64, "base64");
-  if (!buffer.length) throw new Error("Empty upload");
+  if (!buffer.length) throw fileProblem("That file is empty. Please try another one.");
 
   let text = "";
   if (
@@ -45,16 +50,16 @@ export async function extractCvText(input: {
       text = parsed.text ?? "";
     } catch (error) {
       console.warn("[onboarding-cv] PDF parsing unavailable in runtime");
-      throw new Error(
-        "PDF parsing is unavailable in this runtime. Please upload DOCX or TXT, or enable PDF runtime dependencies (@napi-rs/canvas)."
-      );
+      throw fileProblem("We couldn't read that PDF. Please try a DOCX or TXT file.");
     }
   } else if (
     mimeLower.includes("word") ||
     mimeLower.includes("docx") ||
     fileNameLower.endsWith(".docx")
   ) {
-    const parsed = await mammoth.extractRawText({ buffer });
+    const parsed = await mammoth.extractRawText({ buffer }).catch(() => {
+      throw fileProblem("We couldn't read that file. Please try a DOCX, PDF or TXT file.");
+    });
     text = parsed.value ?? "";
   } else if (
     mimeLower.includes("text/plain") ||
@@ -63,7 +68,7 @@ export async function extractCvText(input: {
   ) {
     text = buffer.toString("utf8");
   } else {
-    throw new Error("Unsupported file type. Use PDF, DOCX, TXT, or MD.");
+    throw fileProblem("Unsupported file type. Use PDF, DOCX, TXT, or MD.");
   }
 
   const summary = summarizeText(text);

@@ -75,8 +75,7 @@ export function registerAgentRoutes(app: Express): void {
       if (e instanceof AgentIntroError) {
         return res.status(e.status).json({ message: e.message });
       }
-      console.error("[agents/introductions]", (e as Error).message);
-      res.status(500).json({ message: "Something went wrong on our side. Please try again later." });
+      throw e;
     }
   });
 }
