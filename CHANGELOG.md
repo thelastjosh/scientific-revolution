@@ -14,6 +14,36 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - One shared word that names a skill is still enough.
 - Four new examples check this: two tasks that shouldn't be offered on everyday words alone, and two that should be, on "history" and on "lived". Sourceful gets 21 of 24 right, and the other three are the same known misses as before.
 
+## December 25, 2026 · Trying again doesn't say it twice
+
+**Where it came from.** We found it while reading our own code for the dashboard chat. When we couldn't reply, we kept your words in the box so you could send them again. But we had already saved them once, so after a second try the same message was in your conversation twice, and our next reply was written from that doubled conversation.
+
+**What we weighed.** We could have kept the first copy and looked for it when you tried again. That goes wrong as soon as you fix a typo first, because then both versions stay. Saving your message together with its reply is simpler, and it matches what we tell you: "Message not sent". The price is that if you close the page before trying again, those words aren't in your conversation when you come back.
+
+**What changed.**
+
+- A message in the dashboard chat is saved once, together with its reply, however many tries it took.
+- If you change your words before trying again, only the version we answered is kept.
+- If you mean to say the same thing twice, with an answer in between, both are still there.
+- When we can't reply, you still get the same kind note, and your words stay in the box.
+- Copies saved twice before this change stay as they are. We'd rather not delete anything from your conversations.
+
+## December 25, 2026 · Ask again when an offer runs out
+
+**Where it came from.** Reading through how matching works, we noticed what happens when someone never answers an offer. After a week it runs out, but the task went on saying it was waiting for them, and its owner couldn't ask for anyone else. A new test showed it really was stuck.
+
+**What we weighed.**
+
+- *A nightly tidy-up, or looking at the date.* A job that marks old offers as run out would leave tasks stuck until it next ran, and longer if it failed. We look at the date whenever it matters instead, so an offer runs out on time.
+- *Asking the same person again.* If they are still the best match, a new request can go back to them. Silence isn't a no: they may have been away, or missed the email. People who said no still aren't asked again.
+
+**What changed.**
+
+- When an offer runs out, the task stops saying it's waiting for an answer, and its owner can submit it for matching again.
+- While an offer still has time left, a second one can't go out, as before.
+- If you answer an old link late, we tell you kindly that the offer ran out. Your answer changes nothing, even if a new offer is already out. Before, a late "no" still counted, and could send out another offer.
+- The admin numbers count an offer that ran out as expired, not as pending.
+
 ## December 25, 2026 · You choose which tasks to keep
 
 **Where it came from.** It follows straight from the new way of finding tasks in a document, and was next on Sourceful's own list (`TODOS.md`). We could find every task in your notes, but the task pane showed you one and let the others go without a word.
