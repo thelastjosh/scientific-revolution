@@ -32,11 +32,12 @@ export interface TaskChoice {
   unsure: { title: string; description: string; knownTaskIds: string[] } | null;
 }
 
-/** A task from before: as it was found, the line it came from, and what it was created as, if we know. */
+/** A task from before: as it was found, the line it came from, what we sent it as, and whether we know it was created. */
 interface Seen {
   title: string;
   line: string;
-  createdAs: string | null;
+  sentAs: string;
+  created: boolean;
 }
 
 export interface TaskChoices {
@@ -79,7 +80,8 @@ export const keptOnes = (choices: TaskChoices) => choices.items.filter((item) =>
 const startsKept = (found: ExtractedTask) => found.confidence !== "low";
 const sameWords = (a: ExtractedTask, b: ExtractedTask) => a.title === b.title && a.description === b.description;
 
-const seenAs = ({ doc, found }: TaskChoice, createdAs: string | null): Seen => ({ title: found.title, line: firstLine(doc, found), createdAs });
+const seenAs = ({ doc, found }: TaskChoice, sentAs: string, created: boolean): Seen => ({ title: found.title, line: firstLine(doc, found), sentAs, created });
+const unsettled = (items: TaskChoice[]) => items.flatMap((item) => (item.unsure ? [seenAs(item, item.unsure.title, false)] : []));
 
 const BULLET_OR_NUMBER = new RegExp("^(?:[^\\p{L}\\p{N}]|\\d+[.)] )+", "u");
 /** Without its bullet or number, which may change. */
@@ -91,7 +93,7 @@ const firstLine = (doc: string, found: ExtractedTask) =>
  * the rest of the document too: once we know Ana is a person, "Ana: chairs" is called "Chairs".
  */
 function isSameTask(seen: Seen, title: string, line: string): boolean {
-  if (seen.title === title || seen.createdAs === title) return true;
+  if (seen.title === title || seen.sentAs === title) return true;
   if (!line || seen.line !== line) return false;
   const [short, long] = [seen.title.toLowerCase(), title.toLowerCase()].sort((a, b) => a.length - b.length) as [string, string];
   return long.startsWith(short) || long.endsWith(short);
@@ -122,7 +124,7 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
       // These may exist already. Dropping them would drop what we know about that, and make them twice.
       const waiting = state.items.filter((item) => item.unsure);
       const unmatched = [...waiting];
-      const seen = [...waiting.map((item) => seenAs(item, null)), ...state.seen];
+      const seen = [...unsettled(waiting), ...state.seen];
       const fresh: TaskChoice[] = [];
       action.draft.extractedTasks.forEach((found, i) => {
         const same = unmatched.findIndex((item) => item.doc === action.doc && sameWords(item.found, found));
@@ -131,8 +133,10 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
           return;
         }
         const line = firstLine(action.doc, found);
-        const before = seen.find((one) => isSameTask(one, found.title, line));
-        const problem = !before ? null : before.createdAs === null ? LOOKALIKE : createdBefore(before.createdAs, found.title);
+        // Two tasks can share a title, so one from the same line goes first.
+        const alike = seen.filter((one) => isSameTask(one, found.title, line));
+        const before = alike.find((one) => one.line === line && one.title === found.title) ?? alike.find((one) => one.line === line) ?? alike[0];
+        const problem = !before ? null : before.created ? createdBefore(before.sentAs, found.title) : LOOKALIKE;
         const start = { kept: startsKept(found) && !problem, problem };
         fresh.push({
           id: `${round}-${i}`,
@@ -171,7 +175,7 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
           ? change(action.id, { kept: false, problem: action.leftover, unsure: null })
           : state.items.filter((item) => item.id !== action.id),
         createdIds: [...state.createdIds, action.taskId],
-        seen: [...state.items.filter((item) => item.id === action.id).map((item) => seenAs(item, action.title)), ...state.seen],
+        seen: [...state.items.filter((item) => item.id === action.id).map((item) => seenAs(item, action.title, true)), ...state.seen],
       };
     case "failed":
       return { ...state, items: change(action.id, { problem: action.problem, unsure: action.unsure }) };
@@ -184,7 +188,7 @@ export function taskChoices(state: TaskChoices, action: TaskChoicesAction): Task
         ...NO_CHOICES,
         round: state.round,
         createdIds: state.createdIds,
-        seen: [...state.items.filter((item) => item.unsure).map((item) => seenAs(item, null)), ...state.seen],
+        seen: [...unsettled(state.items), ...state.seen],
         news: "List cleared.",
       };
   }
@@ -235,7 +239,7 @@ const NO_ANSWER = "We didn't get a clear answer, so this one may already exist. 
 const NO_ANSWER_AGAIN = "It wasn't there when we checked, so we sent it again, and still didn't get a clear answer. Try again in a while, or change it first.";
 const CANT_CHECK = "We couldn't check whether this one already exists, so we left it alone. Try again in a moment.";
 const createdBefore = (createdAs: string, title: string) =>
-  `You already created this${createdAs === title ? "" : ` as “${createdAs}”`}, so we left it out. Tick it if it's a separate task.`;
+  `This looks like ${createdAs === title ? "one you already created" : `“${createdAs}”, which you already created`}, so we left it out. Tick it if it's a separate task.`;
 const LOOKALIKE = "This looks the same as one that may already exist, so we left it out for now. Tick it if it's a separate task.";
 const leftoverOf = (title: string) =>
   `This was already created as “${title}”, before you changed it. Your version is still here: tick it to create it as a separate task.`;

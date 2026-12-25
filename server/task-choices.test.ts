@@ -242,16 +242,40 @@ test("one created under another title says so, and stays known after clearing th
   run.find(NOTES);
   const again = run.item("Book");
   assert.equal(again.kept, false);
-  assert.match(again.problem!, /already created this as “Reserve the village room”/);
+  assert.match(again.problem!, /looks like “Reserve the village room”, which you already created/);
   assert.equal(hasWorkToLose(run.choices), false, "nothing touched yet");
   run.find(NOTES.replace("Book the hall", "Reserve the village room"));
-  assert.match(run.item("Reserve").problem!, /already created this,/);
+  assert.match(run.item("Reserve").problem!, /looks like one you already created/);
 
   const lost = page(NOTES, () => "lost after");
   await lost.create();
   lost.do({ type: "clear" });
   lost.find(NOTES);
   assert.equal(lost.item("Book").kept, false, "it may exist");
+});
+
+test("tasks that share a title or a line are told apart as well as we can, and can all be created", async () => {
+  const shared = "Next steps\n- Ana: chairs\n- Bo: chairs\n\nPresent: Ana, Bo";
+  const run = page(shared);
+  assert.deepEqual(run.choices.items.map((item) => item.title), ["Chairs", "Chairs"]);
+  const [ana, bo] = run.choices.items;
+  run.do({ type: "edit", id: ana!.id, title: "Ana's chairs" });
+  run.do({ type: "edit", id: bo!.id, title: "Bo's chairs" });
+  await run.create();
+  run.find(shared.replace(/- /g, "* "));
+  assert.match(run.choices.items[0]!.problem!, /“Ana's chairs”/);
+  assert.match(run.choices.items[1]!.problem!, /“Bo's chairs”/);
+
+  const oneLine = "Can you book the hall? Can you order the flowers?";
+  const two = page(oneLine);
+  two.do({ type: "keep", id: two.item("Order").id, kept: false });
+  two.do({ type: "keep", id: two.item("Book").id, kept: true });
+  await two.create();
+  two.find(oneLine);
+  assert.equal(two.item("Order").problem, null, "another task on the same line is just another task");
+  two.do({ type: "keep", id: two.item("Book").id, kept: true });
+  await two.create();
+  assert.deepEqual(two.titles().filter((title) => title.startsWith("Book")).length, 2, "a tick is all it takes");
 });
 
 test("we know what a new list would throw away", async () => {
