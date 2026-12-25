@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Saying where our notes about you come from
+
+**Where it came from.** Reading through the first conversation as a newcomer would. If someone invited you, your profile shows what they told us about you. Those notes were headed "Invite / prior notes:", which is a label for us, not for you.
+
+**What we weighed.** Your profile already says "Notes about you" just above, so this line only needs to say where they came from. We thought about "What your inviter told us", but some invitations come from an AI agent or a shared link, and "From your invitation" is true for all of them.
+
+**What changed.** The notes now say "From your invitation:", both in the preview in the chat and in the profile panel that opens once you're in. If your invitation came without notes, there is no heading, as before.
+
 ## December 25, 2026 · Trying again doesn't say it twice
 
 **Where it came from.** We found it while reading our own code for the dashboard chat. When we couldn't reply, we kept your words in the box so you could send them again. But we had already saved them once, so after a second try the same message was in your conversation twice, and our next reply was written from that doubled conversation.
