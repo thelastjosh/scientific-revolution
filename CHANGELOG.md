@@ -16,6 +16,29 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - We also note when an admin or reviewer opens a page or list with other people's details: the fellowship list, the member summary, the lists of accounts and profiles, an admin's own dashboard, and requests waiting for approval.
 - The record leaves out phone numbers, what messages say and secret keys.
 - The admin summary brings the newest 200 records instead of all of them.
+## December 25, 2026 · Checking the moment you say yes
+
+**Where it came from.** Saying yes or no to a task is the moment Sourceful exists for, so it should work every time. Until now we only checked how tasks are matched to people, not what happens when someone answers.
+
+**What we weighed.** We could have tested each step by itself. We follow the whole path instead, from a task's owner asking for a match to someone answering from the link in their email, because that's how people meet it. No email is sent along the way, and the tests stop if anything tries to reach another service.
+
+**What changed.** Nothing you'll see. New tests check that a yes gives you the task, a no passes it to the next person, and a link works once. They also cover a yes that comes too late, links nobody was sent, a change of mind after someone else has said yes, and that the offer page says nothing about the task's owner.
+
+## December 25, 2026 · Testing the door for organizations' agents
+
+**Where it came from.** An organization can connect its own agent to Sourceful, and we are heading toward agents that are hired for a single task. That only works if each agent stays with its own organization, and until now nothing checked that.
+
+**What we weighed.** We could have tested each piece alone. Instead the tests run the whole path the way a real agent would, including our small reference agent in a process of its own. They sign their messages separately from Sourceful's own code, so a mistake there can't hide itself.
+
+**What changed.** Nothing you will see. On every change, new tests check that a message only counts when it is freshly signed with the agent's own key, that an agent we have switched off is refused, that an agent can't act with its own key for another organization, that a message sent twice is kept once, that Sourceful's messages go to the right agent, and that an agent's key is shown once, when it is made, and never in our logs.
+
+## December 25, 2026 · Who can read a fellowship application, checked every time
+
+**Where it came from.** Josh Tan is having Sourceful built with more automatic checks. People trust us with their story when they apply to the Public AI Policy Fellowship, so who can read it should be proven on every change.
+
+**What we weighed.** We could have checked only the review page's own address. We also try the site's other read addresses with an applicant's details and the fellowship link, so most accidental leaks from a new one would be noticed. The spreadsheet download is made in the reviewer's browser from the same list, so it is covered too.
+
+**What changed.** Nothing on the site. New tests apply as a made-up person and check that reviewers and admins can read what they shared, that visitors, members and other applicants can't, that signing up with a reviewer's address gets nothing, and that our request logs stay quiet about applicants.
 
 ## December 25, 2026 · The way in, checked on every change
 
