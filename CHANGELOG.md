@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Checking the moment you say yes
+
+**Where it came from.** Saying yes or no to a task is the moment Sourceful exists for, so it should work every time. Until now we only checked how tasks are matched to people, not what happens when someone answers.
+
+**What we weighed.** We could have tested each step by itself. We follow the whole path instead, from a task's owner asking for a match to someone answering from the link in their email, because that's how people meet it. No email is sent along the way, and the tests stop if anything tries to reach another service.
+
+**What changed.** Nothing you'll see. New tests check that a yes gives you the task, a no passes it to the next person, and a link works once. They also cover a yes that comes too late, links nobody was sent, a change of mind after someone else has said yes, and that the offer page says nothing about the task's owner.
+
 ## December 25, 2026 · Testing the door for organizations' agents
 
 **Where it came from.** An organization can connect its own agent to Sourceful, and we are heading toward agents that are hired for a single task. That only works if each agent stays with its own organization, and until now nothing checked that.
