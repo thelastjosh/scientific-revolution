@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Clear roles for looking after Sourceful, and a record of what's done
+
+**Where it came from.** Admin roles were next on Sourceful's own list ([`TODOS.md`](TODOS.md)). Reading the code again showed the list was out of date: it described a shared admin password that is already gone. What was still missing was one clear set of roles, and a record of what admins do.
+
+**What we weighed.** We considered a new table for roles. Accounts already carry a role, so we use that, and nothing in the database has to change. The address lists we had before still count, so nobody loses access. For the record, we asked what should happen when something can't be written down. A change waits: if we can't record it, we don't make it. Reading goes on, because a hiccup in our records shouldn't stop someone from reviewing applications.
+
+**What changed.**
+
+- There are two roles beyond being a member. Reviewers can read the fellowship list, and nothing else. Admins look after the rest.
+- Every admin page checks this in the same way. A new test asks every admin address on the site as a visitor, a member and a reviewer, and expects a no each time.
+- When an admin changes something, we keep who did it, what it was and when. If it didn't work out, the record says that too. Outside the admin pages, that counts when being an admin is the only reason they could: changing the settings of an organization's agent, or inviting people into an organization they aren't in.
+- We also note when an admin or reviewer opens a page or list with other people's details: the fellowship list, the member summary, the lists of accounts and profiles, an admin's own dashboard, requests waiting for approval, and the messages of an organization they don't coordinate.
+- The record leaves out phone numbers, what messages say and secret keys.
+- The admin summary brings the newest 200 records instead of all of them.
+
 ## December 25, 2026 · Checking the moment you say yes
 
 **Where it came from.** Saying yes or no to a task is the moment Sourceful exists for, so it should work every time. Until now we only checked how tasks are matched to people, not what happens when someone answers.
