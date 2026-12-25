@@ -1,10 +1,12 @@
 import { and, asc, eq } from "drizzle-orm";
-import { adminEvents, chatMessages, chatSessions, emailEvents, users } from "@shared/schema";
+import { chatMessages, chatSessions, emailEvents, users } from "@shared/schema";
+import { recordChange } from "./admin-events";
 import { getDb } from "./db";
 import { sendAppEmail } from "./email/send-app-email";
 import { getEmailProvider, emailNotConfiguredReason } from "./email/email-provider";
 import { getOutboundFromEmail } from "./email/from-address";
 import { escapeLines } from "./email/html";
+import { ForThePerson } from "./errors";
 
 async function logEmailEvent(input: {
   userId?: string | null;
@@ -74,11 +76,15 @@ export async function adminSendTestEmail(input: {
   const html = `<p>${escapeLines(body)}</p>`;
 
   try {
-    const sendResult = await sendAppEmail({
-      to: user.email,
-      subject,
-      html,
-    });
+    const sendResult = await recordChange(
+      {
+        actorUserId: input.actorUserId,
+        eventType: "admin_test_email",
+        targetType: "user",
+        targetId: input.targetUserId,
+      },
+      () => sendAppEmail({ to: user.email, subject, html }),
+    );
     if (!sendResult.ok) {
       await logEmailEvent({
         userId: input.targetUserId,
@@ -102,15 +108,10 @@ export async function adminSendTestEmail(input: {
         actorUserId: input.actorUserId,
       },
     });
-    await db.insert(adminEvents).values({
-      actorUserId: input.actorUserId,
-      eventType: "admin_test_email",
-      targetType: "user",
-      targetId: input.targetUserId,
-      payload: { subject, outboundId: sendResult.messageId, provider: sendResult.provider },
-    });
     return { ok: true, detail: sendResult.messageId };
   } catch (e) {
+    // It couldn't be recorded, so no mail was tried.
+    if (e instanceof ForThePerson) throw e;
     const msg = (e as Error).message ?? "send_failed";
     await logEmailEvent({
       userId: input.targetUserId,
@@ -153,19 +154,20 @@ export async function adminSendTestWorkspaceMessage(input: {
     input.body?.trim() ||
     "[Admin test] This is a test message from the operations console. It appears in your workspace chat.";
 
-  await db.insert(chatMessages).values({
-    sessionId: ws.id,
-    role: "assistant",
-    content: text.slice(0, 8000),
-  });
-
-  await db.insert(adminEvents).values({
-    actorUserId: input.actorUserId,
-    eventType: "admin_test_workspace_message",
-    targetType: "user",
-    targetId: input.targetUserId,
-    payload: { sessionId: ws.id, preview: text.slice(0, 200) },
-  });
+  await recordChange(
+    {
+      actorUserId: input.actorUserId,
+      eventType: "admin_test_workspace_message",
+      targetType: "user",
+      targetId: input.targetUserId,
+      payload: { sessionId: ws.id },
+    },
+    () => db.insert(chatMessages).values({
+      sessionId: ws.id,
+      role: "assistant",
+      content: text.slice(0, 8000),
+    }),
+  );
 
   return { ok: true, detail: ws.id };
 }

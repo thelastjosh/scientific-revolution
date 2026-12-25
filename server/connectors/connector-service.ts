@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { ConnectorId, UserConnectorDto } from "@shared/connectors/types";
 import { isConnectorId } from "@shared/connectors/types";
-import { adminEvents, channelCredentials } from "@shared/schema";
+import { channelCredentials } from "@shared/schema";
+import { recordChange } from "../admin-events";
 import { getDb } from "../db";
 import { getAdapter, getCatalogEntry, isConnectorAvailableForSetup } from "./registry";
 
@@ -211,18 +212,15 @@ export async function sendAdminTest(input: {
   const text =
     input.body?.trim() ||
     `[Sail Admin test] ${conn.adapter.formatTestMessage()}`;
-  const sent = await conn.adapter.sendText({ address: conn.address, text: text.slice(0, 4096) });
-  if (!sent.ok) return { ok: false, reason: sent.reason, status: 502 };
-
-  const db = getDb();
-  if (db) {
-    await db.insert(adminEvents).values({
+  const sent = await recordChange(
+    {
       actorUserId: input.actorUserId,
       eventType: `admin_test_${input.provider}`,
       targetType: "user",
       targetId: input.targetUserId,
-      payload: { externalId: sent.externalId },
-    });
-  }
+    },
+    () => conn.adapter.sendText({ address: conn.address, text: text.slice(0, 4096) }),
+  );
+  if (!sent.ok) return { ok: false, reason: sent.reason, status: 502 };
   return { ok: true, detail: sent.externalId };
 }
