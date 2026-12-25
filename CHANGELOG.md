@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Hire an agent for one task
+
+**Where it came from.** The direction Josh Tan set for Sourceful: agents hired for single tasks, rather than one system that does everything. Until now an organization could connect its own agent, but there was no way to give it a task.
+
+**What we weighed.**
+
+- *What the agent sees.* It would do better work with more context, but a task can carry people's names, addresses and private notes. It gets the title and the description, and we say so before you offer.
+- *Who says it's done.* An agent could mark its own work complete. We decided that only the person who owns the task can.
+- *How much to build.* We left out choosing between agents, files, payment and deadlines for the work itself. One task, one agent and one person deciding is enough to learn from.
+
+**What changed.**
+
+- If your task belongs to an organization that has an agent, you can offer the task to it from your dashboard. The agent has two days to take it or turn it down.
+- You can follow its notes there. When it sends a result, you accept it, which completes the task, or send it back with a note.
+- You can withdraw the offer at any time. After that, we refuse anything more the agent sends about it.
+- For people building agents, our small reference agent now shows the whole exchange, and [the gateway guide](ARCHITECTURE-AGENT-GATEWAY.md#hiring-an-agent-for-one-task) describes it.
+- New tests run it from the first offer to the finished task, along with the ways it should be refused.
+
 ## December 25, 2026 · Testing the door for organizations' agents
 
 **Where it came from.** An organization can connect its own agent to Sourceful, and we are heading toward agents that are hired for a single task. That only works if each agent stays with its own organization, and until now nothing checked that.

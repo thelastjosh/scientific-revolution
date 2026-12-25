@@ -55,6 +55,7 @@ import { sendAdminTest } from "./connectors/connector-service";
 import { registerConnectorRoutes } from "./connector-routes";
 import { extractCvText } from "./onboarding-cv-service";
 import { registerNetworkRoutes } from "./network-routes";
+import { registerAgentOfferRoutes } from "./agent-offer-routes";
 import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
 import { registerAgentRoutes } from "./routes/agent-routes";
@@ -933,6 +934,7 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   registerConnectorRoutes(app);
   registerNetworkRoutes(app);
+  registerAgentOfferRoutes(app);
   registerMatchmakingRoutes(app);
   registerFellowshipPilotRoutes(app);
   registerResendInboundWebhook(app);

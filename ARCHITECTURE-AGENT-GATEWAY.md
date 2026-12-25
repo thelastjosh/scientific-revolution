@@ -38,7 +38,7 @@ flowchart TB
 |-------|---------|
 | `organization_agents` | One row per org: `runtime_kind`, `base_url`, `signing_secret`, `capability_manifest`, `status`, `managed_by`, heartbeat. |
 | `communication_events` | Append-only canonical timeline (`dedupe_key` unique, `trace_id`, `thread_key`, `channel`, `direction`). |
-| `network_sensitive_approvals` | Human approval queue for high-risk agent actions. |
+| `network_sensitive_approvals` | Human approval queue for high-risk agent actions, and one row (`request_kind = task_offer`) for each task offered to an agent. |
 
 Drizzle definitions: [shared/schema.ts](shared/schema.ts). Migration: [migrations/0009_federated_agent_gateway.sql](migrations/0009_federated_agent_gateway.sql).
 
@@ -69,6 +69,7 @@ Implementations must use the **exact raw bytes** the signer used (Express preser
 | POST | `/internal/network/heartbeat` | Liveness + set `last_heartbeat_at`. |
 | GET | `/internal/network/templates` | Org-branded comms snippets (Sail-owned copy). |
 | POST | `/internal/network/approval-requests` | Queue sensitive action for human review. |
+| POST | `/api/network/task-answer` (also `/internal/network/task-answer`) | Answer a task offer: see [Hiring an agent for one task](#hiring-an-agent-for-one-task). |
 
 Zod contracts: [server/network-agent/contract.ts](server/network-agent/contract.ts). HMAC helpers: [server/network-agent/hmac.ts](server/network-agent/hmac.ts).
 
@@ -107,13 +108,77 @@ Document runbooks for TLS, firewall allowlists, and **minimum network API level*
 {
   "traceId": "string",
   "networkApiLevel": "1",
-  "dispatchKind": "ping | task_update | template_push",
+  "dispatchKind": "ping | task_update | template_push | task_offer | task_returned | task_closed",
   "organizationId": "string",
   "payload": {}
 }
 ```
 
 Agents should echo `networkApiLevel` they support and reject incompatible levels.
+
+## Hiring an agent for one task
+
+A task's owner can offer it to the agent of the organization the task belongs to. The agent works on that one task, and a person decides whether it is done. Code: [server/agent-offer-service.ts](server/agent-offer-service.ts) and [server/agent-offer-routes.ts](server/agent-offer-routes.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> offered: owner offers
+  offered --> working: agent accepts
+  offered --> declined: agent declines
+  working --> working: agent sends progress
+  working --> declined: agent gives it back
+  working --> review: agent sends a result
+  review --> working: owner sends it back
+  review --> done: owner accepts, task completed
+  offered --> withdrawn: owner withdraws
+  working --> withdrawn: owner withdraws
+  review --> withdrawn: owner withdraws
+```
+
+### What Sail sends
+
+All three are normal signed dispatches, and these payloads are complete. The agent never gets the task's id, anyone's name, id or address, the source document or the history. The dashboard tells the owner that the title and description are shared.
+
+| `dispatchKind` | `payload` | When |
+|----------------|-----------|------|
+| `task_offer` | `offerId`, `title`, `description`, `answerBy`, `answerUrl` | The owner offers the task. Accept or decline before `answerBy`, 48 hours later. |
+| `task_returned` | `offerId`, `note`, `answerUrl` | The owner wants something changed. Send a new result. |
+| `task_closed` | `offerId`, `outcome`: `accepted` or `withdrawn` | The offer is over. This is a courtesy: it is closed even if the message doesn't arrive. |
+
+If an offer can't be delivered it closes as `undelivered`. If a returned result can't be delivered it stays with the owner. Either way the owner is told.
+
+### What the agent answers
+
+`POST` to `answerUrl`, signed like every other agent request:
+
+```json
+{
+  "organizationId": "string",
+  "offerId": "uuid from the offer",
+  "messageId": "the agent's own id for this message",
+  "kind": "accept | decline | progress | result",
+  "text": "plain text"
+}
+```
+
+- `text` is required for `progress` (up to 2,000 characters) and `result` (up to 20,000), and optional for the others. An offer keeps up to 50 progress notes.
+- The reply is `{ "ok": true, "status": "...", "duplicate": false }`. Sending the same `messageId` again changes nothing and returns `duplicate: true`.
+- `404`: that organization's agent has no such offer. `409`: not now, because of the order above, or because the offer ran out, was closed or withdrawn, or its task was finished or moved to another organization.
+- Whatever the agent writes is kept for the owner to read as plain text. It is never run, rendered as HTML or treated as an instruction. Only the owner's acceptance completes the task.
+
+`answerUrl` is built from `APP_BASE_URL`. It is under `/api/` because that is what [vercel.json](vercel.json) sends to the server; the `/internal/` paths only work where Express answers every path itself.
+
+### What the owner calls
+
+- `GET /api/tasks/:id/agent-offer`: whether there is an agent, whether the task can be offered, and the latest offer with its messages.
+- `POST /api/tasks/:id/agent-offer`: offer the task. The owner must belong to the task's organization, and its agent must be `active` or `degraded` (sending to it is how Sail finds out it is back). One open offer per task.
+- `POST /api/tasks/:id/agent-offer/decision`: `{ "decision": "accept" | "return" | "withdraw", "offerId", "resultId", "note" }`. `resultId` is the `messageId` of the result the owner read, so a newer one can't be accepted unseen. `note` goes with `return`.
+
+### Where it is kept
+
+Each offer is a row in `network_sensitive_approvals`, with its messages in `payload`. Agents can write to a task's `external_refs` and to `communication_events` themselves, so those can't be the record of what was agreed. An approval request made by an agent always starts as `pending`, a status offers never have. Each change locks the task's row first. The task's `history` notes each step, without the agent's words. Those stay with the owner and out of the timeline that coordinators read.
+
+Not here yet: choosing between several agents, files, payment, a deadline for the work itself, and reminders.
 
 ## External-user UX
 
@@ -127,7 +192,7 @@ Sail-owned templates favor **recognizability**, **thread continuity**, **cold-in
 
 ## Reference agent stub
 
-[reference-agent/](reference-agent/) contains a minimal HTTP server implementing `POST /v1/network/dispatch` for local ping tests.
+[reference-agent/](reference-agent/) contains a minimal HTTP server implementing `POST /v1/network/dispatch` for local ping tests. It also takes any task it is offered and answers with a made-up result.
 
 ## Relation to OpenClaw-only planning
 
