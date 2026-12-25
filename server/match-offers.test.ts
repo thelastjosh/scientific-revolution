@@ -262,7 +262,7 @@ test("the offer page shows the task and nothing about its owner", async () => {
     assert.deepEqual(offer.candidate, { firstName: "first", lastName: run });
     assert.equal(offer.proposal.status, status);
     assert.ok(Date.parse(offer.proposal.expiresAt) > Date.now());
-    assert.ok(offer.reasons.length > 0);
+    assert.deepEqual(offer.reasons, ["It touches on skills or interests in your profile."]);
     for (const secret of secrets) assert.ok(!r.text.includes(secret), secret);
 
     if (status === "pending") {
@@ -271,6 +271,29 @@ test("the offer page shows the task and nothing about its owner", async () => {
       for (const secret of secrets) assert.ok(!answer.text.includes(secret), secret);
     }
   }
+});
+
+test("the offer page gets the reasons we have words for, and none of the matcher's own notes", async () => {
+  const { taskId, token } = await offeredTask();
+  const [{ reasons: notes }] = await db.select().from(matchmakingRuns)
+    .where(eq(matchmakingRuns.taskId, taskId)) as [{ reasons: string[] }];
+  assert.ok(notes.some((n) => /score \d/.test(n)), "the notes this is about");
+  const r = await read(token);
+  for (const note of notes) assert.ok(!r.text.includes(note), note);
+  assert.doesNotMatch(r.text, /score|margin/i);
+
+  // Admins still see the notes as the matcher wrote them.
+  const runs = await call("GET", "/api/admin/matchmaking/runs?limit=200", cookies.admin);
+  assert.deepEqual(runs.json.runs.find((x: { taskId: string }) => x.taskId === taskId).reasons, notes);
+
+  const pageReasons = async (reasons: string[]) => {
+    await db.update(matchmakingRuns).set({ reasons }).where(eq(matchmakingRuns.taskId, taskId));
+    return (await read(token)).json.offer.reasons;
+  };
+  assert.deepEqual(await pageReasons(["skill overlap score 0.21", "same organization (+0.15)"]), [
+    "It touches on skills or interests in your profile.", "It comes from an organization you belong to.",
+  ]);
+  assert.deepEqual(await pageReasons(["Selected Ada Example", "rules-v0.2 says yes"]), []);
 });
 
 test("saying yes gives you the task", async () => {

@@ -2,6 +2,18 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · The offer page says "why you" plainly too
+
+**Where it came from.** Rewording "Why you" in the offer email, two entries below. The page that email links to still showed the matcher's own notes, so the score we'd taken out of the email was waiting one click later.
+
+**What we weighed.** We could have reworded the notes on the page itself. Then the notes would still travel to your browser, and the page and the email could slowly come to say different things. Instead the server puts them into plain words once, for both.
+
+**What changed.**
+
+- The offer page now gives the same reasons as the email, under the same "Why you".
+- The matcher's scores and notes are no longer sent to the page at all. If there's nothing we can say plainly, there is no "Why you".
+- The email reads as before, and admins still see the matcher's own notes.
+
 ## December 25, 2026 · Why your task is still waiting
 
 **Where it came from.** The review of "We tell you when an offer falls through" noticed that a waiting task still showed our matcher's own note, such as "Top score 0.00 below threshold 0.12". That helps us tune the matching. It doesn't help you.
@@ -14,6 +26,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - It also says what you can do, such as describing the skills the task needs and submitting it again.
 - If the last offer ran out or was turned down, you still see that first. After a no, it says nobody else we know is a good fit yet.
 - The admin page still shows the matcher's own reasons.
+
 ## December 25, 2026 · "Why you", in words that mean something
 
 **Where it came from.** Reading the email that offers someone a task the way a volunteer would. Under "Why you" it said things like "skill overlap score 0.21". Those are the matcher's notes to us. To the person reading, they explain nothing, and they sound like a grade.

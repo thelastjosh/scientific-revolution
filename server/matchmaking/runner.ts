@@ -19,6 +19,7 @@ import {
 import { getDb } from "../db";
 import { logFailure } from "../errors";
 import { getActiveMatchmaker } from "./registry";
+import { reasonsForCandidate } from "./why-you";
 import {
   sendTaskMatchOfferEmail,
   matchOfferUrls,
@@ -509,7 +510,7 @@ export async function getProposalByToken(token: string) {
       firstName: candidate.firstName,
       lastName: candidate.lastName,
     },
-    reasons: run?.reasons ?? [],
+    reasons: reasonsForCandidate(run?.reasons ?? []),
   };
 }
 

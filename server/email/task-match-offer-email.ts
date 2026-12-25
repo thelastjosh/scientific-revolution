@@ -5,6 +5,7 @@ import { escapeHtml, escapeLines } from "./html";
 import { getEmailProvider } from "./email-provider";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getDb } from "../db";
+import { reasonsForCandidate } from "../matchmaking/why-you";
 import { resolveOrganizationIdForTask } from "../task-organization";
 
 function appBaseUrl(): string {
@@ -30,21 +31,6 @@ export function shouldSkipMatchOfferEmail(): boolean {
     return true;
   }
   return false;
-}
-
-/**
- * What the matcher's notes mean to the person who gets the offer. The matcher writes for
- * the admin page, with scores. A note that isn't listed here stays out of the email.
- */
-const REASONS_IN_PLAIN_WORDS = [
-  { note: /^skill overlap score \d/, words: "It touches on skills or interests in your profile." },
-  { note: /^same organization \(\+/, words: "It comes from an organization you belong to." },
-];
-
-function reasonsForCandidate(notes: string[]): string[] {
-  return REASONS_IN_PLAIN_WORDS.filter(({ note }) => notes.some((n) => note.test(n))).map(
-    ({ words }) => words,
-  );
 }
 
 async function logEmailEvent(input: {
