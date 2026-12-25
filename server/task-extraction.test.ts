@@ -1040,8 +1040,16 @@ test("lines about the meeting itself, above the first action, don't end the list
     assert.equal(tasks.length, 3, top);
     if (/Ana/.test(top)) assert.deepEqual(tasks.map((t) => [t.title, t.assignee]), [["Leaflets - Ana", "Ana"], ["Spare keys", null], ["Chairs", "Bo"]], top);
   }
+  const first = extractTasks("Actions\nNext meeting: Ana to book the room by Friday\nLeaflets: Bo to print").tasks;
+  assert.deepEqual(first.map((t) => t.assignee), ["Ana", "Bo"], "one with something to do in it stays");
+  assert.equal(extractTasks("Next steps\n1. Venue: book the hall\n2. Participants: confirm final numbers\n3. Discussion\n4. Name badges").tasks.length, 4, "a numbered item is an item");
   assert.equal(extractTasks("Action items\nPresent: Ana, Bo\n\nBook hall\nSpare keys").tasks.length, 2, "without bullets");
   assert.equal(only("Next steps\n1. Book hall\n2. Any other business\nThe gate squeaks").title, "Book hall");
+});
+
+test("reads an attendance list that goes on to a second line", () => {
+  const { tasks } = extractTasks("Attendees: Ana Silva (chair), Bo Chen,\nFlo Green, Gus Hart\n\nActions\n- Spare keys - Flo\n- Website copy (Gus)\n- Flo - chairs");
+  assert.deepEqual(tasks.map((t) => t.assignee), ["Flo", "Gus", "Flo"]);
 });
 
 test("knows the other bullets and boxes people paste", () => {
