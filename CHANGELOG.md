@@ -13,6 +13,22 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - When something breaks on our side, the network admin pages say so in the same words as everywhere else, and ask you to try again in a moment.
 - Answers that help you fix something, such as "Organization not found" or "Approval not found or already resolved", read as before.
 
+## December 25, 2026 · Give someone a role from the admin page
+
+**Where it came from.** Josh Tan asked for admin access to belong to people rather than to a shared password. That works now, but making someone a reviewer still meant changing the database by hand, which few people can do and anyone can get wrong.
+
+**What we weighed.** There should always be an admin left. We could have counted the admins before each change, but two people clicking at the same moment can both count two. Instead, nobody can change their own role, and the server checks that you're still an admin at the very moment it saves. If two admins take away each other's role at once, only the first one goes through.
+
+Some people have access because their address is on a list in our settings. We thought about hiding that until the lists are gone. We show it instead, because otherwise you could make someone a member and believe their access had ended.
+
+**What changed.**
+
+- The admin page has a Roles tab. It starts with everyone who has extra access, and you can find anyone else by name or email.
+- You choose member, reviewer or admin and press Save. It counts right away, and it all works with the keyboard.
+- If a change isn't saved, it says so next to the person, and why. That includes the case where someone else changed the same role a moment before you.
+- Each change is in the admin record: who made it, whose role it was, and from what to what. If we can't record it, we don't make it.
+- Nothing can be changed from a preview, because previews share the live database.
+
 ## December 25, 2026 · We tell you when an offer falls through
 
 **Where it came from.** The review of "Ask again when an offer runs out" noticed a gap. You could ask for a match again, but nothing told you why. The task only said "Last run: propose (module rules-v0.1)", which means something to us and nothing to you.
