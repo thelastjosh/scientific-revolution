@@ -12,7 +12,7 @@
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
     "test:email": "tsx --test server/email/inbound.test.ts",
-    "test:access": "tsx --test server/access.test.ts",
+    "test:access": "tsx --test server/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:migrate": "drizzle-kit migrate",

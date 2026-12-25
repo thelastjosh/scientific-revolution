@@ -9,6 +9,18 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.** We could have checked only the review page's own address. We also try the site's other read addresses with an applicant's details and the fellowship link, so most accidental leaks from a new one would be noticed. The spreadsheet download is made in the reviewer's browser from the same list, so it is covered too.
 
 **What changed.** Nothing on the site. New tests apply as a made-up person and check that reviewers and admins can read what they shared, that visitors, members and other applicants can't, that signing up with a reviewer's address gets nothing, and that our request logs stay quiet about applicants.
+## December 25, 2026 · The way in, checked on every change
+
+**Where it came from.** Josh Tan is having Sourceful built with more automatic checks, so changes can move faster without costing anyone their application. People apply to the Public AI Policy Fellowship by following an invite and signing up, and nothing was checking that path from start to finish.
+
+**What we weighed.** We test the path the way a person walks it, through the site and into a real, throwaway database, and look at what is there afterwards. Checking each piece alone would run faster, but could miss the moment where someone's application goes astray.
+
+**What changed.** Nothing you'll notice on the site. On every change, new tests make sure that:
+
+- An invite link says correctly whether it still works, whether it's for one person or for everyone who has it.
+- Signing up or signing in with an invite brings its context along, counts once, and joins you to the organization as a member.
+- If your invite has expired, been used up, been withdrawn or never existed, you still get your account.
+- Someone who applies to the fellowship shows up for its reviewers.
 
 ## December 25, 2026 · Your details stay with you
 
