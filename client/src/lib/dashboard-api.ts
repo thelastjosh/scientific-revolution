@@ -1,4 +1,4 @@
-import type { Task, WorkspaceChatMessage, WorkspaceSession } from "@shared/network-feed";
+import type { Task, TaskDraft, WorkspaceChatMessage, WorkspaceSession } from "@shared/network-feed";
 import type { TaskMatchmakingStatus } from "@shared/matchmaking";
 
 export type DashboardOrganization = {
@@ -110,11 +110,7 @@ export async function sendWorkspaceChat(input: {
   return { userMessage: data.userMessage, assistantMessage: data.assistantMessage };
 }
 
-export async function extractTaskDraft(rawSourceDoc: string): Promise<{
-  title: string;
-  description: string;
-  extractedTasks: Array<{ title: string; description: string }>;
-}> {
+export async function extractTaskDraft(rawSourceDoc: string): Promise<TaskDraft> {
   const r = await fetch("/api/tasks/extract", {
     method: "POST",
     credentials: "include",
@@ -123,11 +119,7 @@ export async function extractTaskDraft(rawSourceDoc: string): Promise<{
   });
   const data = (await r.json().catch(() => ({}))) as {
     message?: string;
-    draft?: {
-      title: string;
-      description: string;
-      extractedTasks: Array<{ title: string; description: string }>;
-    };
+    draft?: TaskDraft;
   };
   if (!r.ok || !data.draft) {
     throw new Error(data.message ?? `Task extraction failed (${r.status})`);

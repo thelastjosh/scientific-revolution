@@ -2,6 +2,30 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Paste your notes, get the real tasks
+
+**Where it came from.** It was next on Sourceful's own list (`TODOS.md`, workspace extraction quality). When you pasted a document into the task pane, we took any line that started with a dash or had the word "task" in it, and described it as "Extracted from source line 1", which often wasn't even the right line.
+
+**What we weighed.** A language model would read more kinds of writing, but it costs money on every paste, sends your notes somewhere else, and can make things up. We chose plain rules first: the same text always gives the same tasks, and each one can say why it's there. We also chose to show our doubts. "We should ask Ana" comes back marked as unsure, rather than hidden or passed off as settled.
+
+To keep ourselves honest we wrote ten short made-up documents (meeting notes, emails, call transcripts, a plan, and one with nothing to do in it) and marked the tasks a careful reader would pick out. The old way found 11 of 57 and got 32 wrong. The new way finds 54 and gets 1 wrong.
+
+A careful second reading then found plenty we still lost: chats copied from a phone, headings with a date in them, lists without bullets, "Please could you ...". So we wrote ten more documents like those, and fixed the rules until all 94 of their tasks were found. We tuned the rules on nearly all twenty, so expect real notes to be harder. The tests count this on every run, and the gaps we know about are listed in `TODOS.md`.
+
+Two more careful readings, on fresh notes, found losses with patterns: bullets pasted from Outlook and Word, things ticked off with an emoji, a blank line between items, and long lines without bullets. Some of our first fixes went too far. One ✅ at the end of a paragraph hid open tasks before it, and a list with blank lines ran on into the sign-off. Now a tick only counts for its own sentence, and a list ends at "Kind regards" or "Any other business". Each of these has its own test.
+
+**What changed.**
+
+- We now read bullets, numbered lists, checkboxes, "Action:" and "TODO:" lines, "Next steps" sections, and sentences like "Ana to book the hall by Friday" or "I'll send it tomorrow". Chats and call transcripts work too, with or without dates beside the times.
+- Lists copied from Outlook and Word work, and so do lists without bullets, with or without a blank line between the items. When such a line could be a note, we keep it and say we're unsure.
+- Things already ticked off (✔️, ✅ or [x], at either end of the line), quoted emails, signatures, attendee lists and plain news are left out, and a task that comes up twice is listed once.
+- When a line under "Action items" sounds more like news ("Website is down"), we keep it and say we're unsure.
+- A date only counts as "by when" if it says when to do the task, so "next year's budget" doesn't become a deadline.
+- Each task says who, by when, which heading it was under and which lines it came from, when the document tells us.
+- If there is nothing to do in a document, we say so kindly instead of making up a task.
+- Very long lists are cut to the 50 clearest, and we tell you.
+- The task pane still shows one task at a time, now the clearest one. Showing all of them comes next.
+
 ## December 25, 2026 · Hire an agent for one task
 
 **Where it came from.** The direction Josh Tan set for Sourceful: agents hired for single tasks, rather than one system that does everything. Until now an organization could connect its own agent, but there was no way to give it a task.

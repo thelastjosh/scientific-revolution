@@ -5,28 +5,6 @@ import { getDb } from "./db";
 import { assertUserOrganizationMember } from "./task-organization";
 import { completeWorkspaceReply } from "./workspace-chat-reply";
 
-export function extractTasksFromRawDoc(raw: string): Array<{ title: string; description: string }> {
-  const lines = raw
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const candidates = lines
-    .filter((l) => /^(-|\*|\d+[\.\)])\s+/.test(l) || /TODO|task|action/i.test(l))
-    .slice(0, 8);
-  if (candidates.length === 0) {
-    return [
-      {
-        title: "Review source document",
-        description: raw.slice(0, 600),
-      },
-    ];
-  }
-  return candidates.map((line, i) => ({
-    title: line.replace(/^(-|\*|\d+[\.\)])\s+/, "").slice(0, 120),
-    description: `Extracted from source line ${i + 1}.`,
-  }));
-}
-
 export async function graduateOnboardingToWorkspace(input: {
   userId: string;
   onboardingMessages: Array<{ role: "assistant" | "user"; content: string }>;

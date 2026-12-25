@@ -34,10 +34,10 @@ import { logFailure } from "./errors";
 import { storage } from "./storage";
 import {
   createTaskFromDraft,
-  extractTasksFromRawDoc,
   graduateOnboardingToWorkspace,
   sendWorkspaceMessage,
 } from "./workspace-chat-service";
+import { draftFromDocument } from "./task-extraction";
 import { isAdminUser, requireRole } from "./admin-access";
 import { listRecentAdminEvents, recordChange, recordRead } from "./admin-events";
 import { safe } from "./auth-middleware";
@@ -572,16 +572,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    const extractedTasks = extractTasksFromRawDoc(parsed.data.rawSourceDoc);
-    res.json({
-      draft: {
-        title: extractedTasks[0]?.title ?? "Draft task",
-        description:
-          extractedTasks[0]?.description ??
-          "Generated from source document. Review and edit before submit.",
-        extractedTasks,
-      },
-    });
+    res.json({ draft: draftFromDocument(parsed.data.rawSourceDoc) });
   });
 
   app.get("/api/tasks", async (req: Request, res: Response) => {

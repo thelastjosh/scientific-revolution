@@ -146,8 +146,12 @@ export default function DashboardPage() {
 
   const extractMutation = useMutation({
     mutationFn: extractTaskDraft,
-    onSuccess: () => {
-      toast({ title: "Draft ready", description: "Review the extracted title and description below." });
+    onSuccess: (found) => {
+      if (found.extractedTasks.length === 0) return;
+      toast({
+        title: "Draft ready",
+        description: found.notice ?? "Review the extracted title and description below.",
+      });
     },
     onError: (e: Error) => {
       toast({
@@ -485,7 +489,11 @@ export default function DashboardPage() {
                 >
                   {extractMutation.isPending ? "Extracting…" : "Extract draft"}
                 </button>
-                {extractMutation.data ? (
+                {extractMutation.data?.extractedTasks.length === 0 ? (
+                  <p role="status" className="border-t border-border pt-2 text-xs">
+                    {extractMutation.data.notice}
+                  </p>
+                ) : extractMutation.data ? (
                   <div className="space-y-2 border-t border-border pt-2">
                     <p className="text-xs uppercase tracking-widest text-muted-foreground">Draft</p>
                     <p className="text-sm">{extractMutation.data.title}</p>

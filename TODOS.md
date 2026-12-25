@@ -38,10 +38,16 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 
 **Goal:** Improve raw-doc task extraction quality and editing ergonomics.
 
-**Scope**
-- richer extraction heuristics/LLM fallback,
-- confidence/traceability per extracted task,
-- explicit "accept/reject/edit" loops in chat + task pane.
+**Done:** `server/task-extraction.ts` finds tasks with plain rules (no model). Each one has a title, the context around it, who and by when if the document says so, the lines it came from, how sure we are, and why. A document with no tasks says so. `server/task-extraction.test.ts` counts found, missed and wrong on made-up documents and fails if that gets worse.
+
+**Left**
+- Show every task that was found, with its confidence, reason and source lines, and let people accept, reject or edit each one in chat and the task pane. The dashboard still shows one, the clearest.
+- Things the rules can't read yet: tables, "you need to ...", "have a look at ...", "Ana said she will ...", and tasks in languages other than English.
+- Names that only turn up once, at the end or in front of something that isn't a verb ("Leaflets (Ana)", "Ana: leaflets"). They stay in the title, because "Kitchen: tiles" looks the same.
+- Lists without bullets that are split into groups by a blank line or a heading in capitals: only the first group is read as a list. "Need a third first aider" as a plain bullet isn't read either.
+- Short text that was wrapped just before a capital letter is read as two lines under a to-do heading. Two "can we ..." lines in a row are read as one.
+- Titles that lean on the sentence before ("Dig it out"). The description has the full text.
+- Decide whether a model should have a second look when the rules find little or are unsure.
 
 ---
 
