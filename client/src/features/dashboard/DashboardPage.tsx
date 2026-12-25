@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpCircle, Copy, Plus } from "lucide-react";
+import { ArrowUpCircle, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  createTask,
   extractTaskDraft,
   fetchDashboard,
   fetchTaskMatchmaking,
@@ -26,6 +25,8 @@ import {
 } from "@/lib/onboarding-api";
 import { AgentOfferPanel } from "./AgentOfferPanel";
 import { ConnectorsPane } from "./ConnectorsPane";
+import { TaskChoicesList } from "./TaskChoicesList";
+import { NO_CHOICES, hasWorkToLose, startingOrganization, taskChoices } from "./task-choices";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
 
 /** Shared motion for dashboard controls: lift on hover, press on click. */
@@ -49,7 +50,15 @@ export default function DashboardPage() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [rawDoc, setRawDoc] = useState("");
   const [newTaskNotifyEmail, setNewTaskNotifyEmail] = useState("");
-  const [newTaskOrgId, setNewTaskOrgId] = useState<string>("");
+  const [newTaskOrgId, setNewTaskOrgId] = useState<string | null>(null);
+  const [choices, dispatchChoices] = useReducer(taskChoices, NO_CHOICES);
+  const [askingToReplace, setAskingToReplace] = useState(false);
+  const canReplaceQuietly = choices.creating || !hasWorkToLose(choices);
+  // The question goes away for good once there's nothing to ask, so it can't come back while someone types.
+  useEffect(() => {
+    if (canReplaceQuietly) setAskingToReplace(false);
+  }, [canReplaceQuietly]);
+  const findTasksRef = useRef<HTMLButtonElement>(null);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteOrgId, setInviteOrgId] = useState("");
@@ -65,12 +74,6 @@ export default function DashboardPage() {
   const people = dashboardQuery.data?.people ?? [];
   const organizations = dashboardQuery.data?.organizations ?? [];
   const invitableOrganizations = organizations.filter((o) => o.canInvite);
-
-  useEffect(() => {
-    if (organizations.length > 0 && !newTaskOrgId) {
-      setNewTaskOrgId(organizations[0]!.id);
-    }
-  }, [organizations, newTaskOrgId]);
 
   useEffect(() => {
     if (activePane === "invites" && invitableOrganizations.length > 0 && !inviteOrgId) {
@@ -146,14 +149,13 @@ export default function DashboardPage() {
 
   const extractMutation = useMutation({
     mutationFn: extractTaskDraft,
-    onSuccess: (found) => {
-      if (found.extractedTasks.length === 0) return;
-      toast({
-        title: "Draft ready",
-        description: found.notice ?? "Review the extracted title and description below.",
-      });
+    onMutate: () => {
+      setAskingToReplace(false);
+      dispatchChoices({ type: "say", news: "Reading your document…" });
     },
+    onSuccess: (found, doc) => dispatchChoices({ type: "found", draft: found, doc }),
     onError: (e: Error) => {
+      dispatchChoices({ type: "say", news: "" });
       toast({
         title: "Extract failed",
         description: e.message,
@@ -162,27 +164,21 @@ export default function DashboardPage() {
     },
   });
 
-  const createTaskMutation = useMutation({
-    mutationFn: createTask,
-    onSuccess: (created) => {
-      queryClient.setQueryData(
-        ["dashboard"],
-        (prev: Awaited<ReturnType<typeof fetchDashboard>> | undefined) => {
-          if (!prev) return prev;
-          return { ...prev, tasks: [created, ...prev.tasks] };
-        },
-      );
-      setSelectedTaskId(created.id);
-      toast({ title: "Task created", description: created.title });
-    },
-    onError: (e: Error) => {
-      toast({
-        title: "Could not create task",
-        description: e.message,
-        variant: "destructive",
-      });
-    },
-  });
+  const addCreatedTask = (created: Task) =>
+    queryClient.setQueryData(
+      ["dashboard"],
+      (prev: Awaited<ReturnType<typeof fetchDashboard>> | undefined) => {
+        if (!prev) return prev;
+        return { ...prev, tasks: [created, ...prev.tasks.filter((t) => t.id !== created.id)] };
+      },
+    );
+
+  // Not a refetch: if that failed, it would swap the whole page for the error.
+  const refreshTasks = () =>
+    fetchDashboard().then(
+      (fresh) => queryClient.setQueryData(["dashboard"], fresh),
+      () => undefined,
+    );
 
   const updateTaskMutation = useMutation({
     mutationFn: ({
@@ -482,76 +478,57 @@ export default function DashboardPage() {
                   placeholder="Paste transcript, email thread, or raw notes..."
                 />
                 <button
+                  ref={findTasksRef}
                   type="button"
-                  onClick={() => extractMutation.mutate(rawDoc)}
-                  disabled={!rawDoc.trim() || extractMutation.isPending}
+                  onClick={() => (hasWorkToLose(choices) ? setAskingToReplace(true) : extractMutation.mutate(rawDoc))}
+                  disabled={!rawDoc.trim() || extractMutation.isPending || choices.creating}
                   className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
                 >
-                  {extractMutation.isPending ? "Extracting…" : "Extract draft"}
+                  {extractMutation.isPending ? "Reading…" : "Find the tasks"}
                 </button>
-                {extractMutation.data?.extractedTasks.length === 0 ? (
-                  <p role="status" className="border-t border-border pt-2 text-xs">
-                    {extractMutation.data.notice}
-                  </p>
-                ) : extractMutation.data ? (
-                  <div className="space-y-2 border-t border-border pt-2">
-                    <p className="text-xs uppercase tracking-widest text-muted-foreground">Draft</p>
-                    <p className="text-sm">{extractMutation.data.title}</p>
-                    <p className="text-xs whitespace-pre-wrap">
-                      {extractMutation.data.description}
+                {askingToReplace && !canReplaceQuietly ? (
+                  <div role="group" aria-labelledby="replace-tasks" className="border border-foreground/40 p-3 space-y-2">
+                    <p id="replace-tasks" className="text-xs">
+                      Finding tasks again starts a new list. You'd lose what you changed or couldn't create yet on this one. Go ahead?
                     </p>
-                    {organizations.length > 0 ? (
-                      <label className="block space-y-1">
-                        <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                          Organization (for comms timeline)
-                        </span>
-                        <select
-                          value={newTaskOrgId}
-                          onChange={(e) => setNewTaskOrgId(e.target.value)}
-                          className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                        >
-                          {organizations.map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : null}
-                    <label className="block space-y-1">
-                      <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                        Notify email (optional)
-                      </span>
-                      <input
-                        type="email"
-                        value={newTaskNotifyEmail}
-                        onChange={(e) => setNewTaskNotifyEmail(e.target.value)}
-                        placeholder="partner@example.com"
-                        className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        createTaskMutation.mutate({
-                          title: extractMutation.data!.title,
-                          description: extractMutation.data!.description,
-                          rawSourceDoc: rawDoc,
-                          organizationId: newTaskOrgId || null,
-                          deliveryChannels:
-                            newTaskNotifyEmail.trim().length > 0
-                              ? [{ kind: "email", address: newTaskNotifyEmail.trim() }]
-                              : undefined,
-                        })
-                      }
-                      disabled={createTaskMutation.isPending}
-                      className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
-                    >
-                      <Plus className="w-3 h-3 inline mr-1" />
-                      {createTaskMutation.isPending ? "Creating…" : "Create task"}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={() => {
+                          setAskingToReplace(false);
+                          findTasksRef.current?.focus();
+                        }}
+                        className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
+                      >
+                        Keep my list
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => extractMutation.mutate(rawDoc)}
+                        disabled={!rawDoc.trim()}
+                        className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
+                      >
+                        Start a new list
+                      </button>
+                    </div>
                   </div>
                 ) : null}
+                <TaskChoicesList
+                  choices={choices}
+                  dispatch={dispatchChoices}
+                  busy={extractMutation.isPending}
+                  organizations={organizations}
+                  organizationId={newTaskOrgId ?? startingOrganization(organizations, isAdmin)}
+                  onOrganizationChange={setNewTaskOrgId}
+                  notifyEmail={newTaskNotifyEmail}
+                  onNotifyEmailChange={setNewTaskNotifyEmail}
+                  knownTaskIds={tasks.map((t) => t.id)}
+                  onCreated={addCreatedTask}
+                  onOnlyOneCreated={(created) => setSelectedTaskId(created.id)}
+                  onRefreshTasks={() => void refreshTasks()}
+                  actionButtonClass={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
+                />
               </div>
 
               <div className="space-y-2">

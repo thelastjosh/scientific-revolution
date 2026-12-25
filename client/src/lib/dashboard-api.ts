@@ -110,7 +110,14 @@ export async function sendWorkspaceChat(input: {
   return { userMessage: data.userMessage, assistantMessage: data.assistantMessage };
 }
 
+/** The same limit POST /api/tasks/extract has. */
+const MAX_DOCUMENT = 50_000;
+
 export async function extractTaskDraft(rawSourceDoc: string): Promise<TaskDraft> {
+  if (rawSourceDoc.length > MAX_DOCUMENT) {
+    const [length, most] = [rawSourceDoc.length, MAX_DOCUMENT].map((n) => n.toLocaleString("en-US"));
+    throw new Error(`This document is ${length} characters long, and we can read ${most} at a time. Paste it in smaller parts.`);
+  }
   const r = await fetch("/api/tasks/extract", {
     method: "POST",
     credentials: "include",
@@ -118,14 +125,18 @@ export async function extractTaskDraft(rawSourceDoc: string): Promise<TaskDraft>
     body: JSON.stringify({ rawSourceDoc }),
   });
   const data = (await r.json().catch(() => ({}))) as {
-    message?: string;
+    message?: unknown;
     draft?: TaskDraft;
   };
   if (!r.ok || !data.draft) {
-    throw new Error(data.message ?? `Task extraction failed (${r.status})`);
+    // The message can also be a list of fields, which isn't something to show anyone.
+    throw new Error(typeof data.message === "string" ? data.message : `We couldn't read this document (${r.status}).`);
   }
   return data.draft;
 }
+
+/** The server looked at it and said no, so nothing was created. Any other error leaves that open. */
+export class TaskRefusedError extends Error {}
 
 export async function createTask(input: {
   title: string;
@@ -140,9 +151,19 @@ export async function createTask(input: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  const data = (await r.json().catch(() => ({}))) as { message?: string; task?: Task };
+  const data = (await r.json().catch(() => ({}))) as { message?: unknown; task?: Task };
+  if (r.status >= 400 && r.status < 500) {
+    // A plain sentence, or a list of the fields that didn't fit.
+    throw new TaskRefusedError(
+      typeof data.message === "string"
+        ? data.message
+        : JSON.stringify(data.message ?? "").includes("deliveryChannels")
+          ? "That notify email doesn't look right."
+          : `This one wasn't accepted (${r.status}). Try changing the title or description.`,
+    );
+  }
   if (!r.ok || !data.task) {
-    throw new Error(data.message ?? `Task create failed (${r.status})`);
+    throw new Error(`Task create failed (${r.status})`);
   }
   return data.task;
 }
