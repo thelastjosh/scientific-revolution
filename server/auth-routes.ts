@@ -145,13 +145,8 @@ export function registerAuthRoutes(app: Express): void {
     if (!req.user || !isAdminUser(req.user)) {
       return res.status(403).json({ message: "Admin role required" });
     }
-    try {
-      const usersList = await storage.listUsersPublic();
-      res.json({ users: usersList });
-    } catch (e) {
-      console.error("[api/users]", e);
-      res.status(500).json({ message: "Failed to list users" });
-    }
+    const usersList = await storage.listUsersPublic();
+    res.json({ users: usersList });
   });
 
   app.post("/api/graph/edges", async (req: Request, res: Response) => {
@@ -163,37 +158,24 @@ export function registerAuthRoutes(app: Express): void {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
     const { targetUserId, kind, label } = parsed.data;
-    try {
-      const target = await storage.getUser(targetUserId);
-      if (!target) {
-        return res.status(404).json({ message: "User not found" });
-      }
-      const { id } = await createUserEdge(
-        req.userId,
-        targetUserId,
-        kind,
-        label ?? null,
-      );
-      res.status(201).json({ id });
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      const status = err.status ?? 500;
-      res
-        .status(status)
-        .json({ message: err.message ?? "Failed to create edge" });
+    const target = await storage.getUser(targetUserId);
+    if (!target) {
+      return res.status(404).json({ message: "User not found" });
     }
+    const { id } = await createUserEdge(
+      req.userId,
+      targetUserId,
+      kind,
+      label ?? null,
+    );
+    res.status(201).json({ id });
   });
 
   app.get("/api/graph/edges", async (req: Request, res: Response) => {
     if (!req.userId) {
       return res.status(401).json({ message: "Sign in required" });
     }
-    try {
-      const edges = await listEdgesForUser(req.userId);
-      res.json({ edges });
-    } catch (e) {
-      console.error("[api/graph/edges]", e);
-      res.status(500).json({ message: "Failed to list edges" });
-    }
+    const edges = await listEdgesForUser(req.userId);
+    res.json({ edges });
   });
 }
