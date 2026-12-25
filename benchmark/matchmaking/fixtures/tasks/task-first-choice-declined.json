@@ -1,0 +1,10 @@
+{
+  "id": "task-first-choice-declined",
+  "title": "Count wetland birds this spring",
+  "description": "Run bird field surveys with volunteer teams and help with species identification.",
+  "organizationId": "zellowmere-wetlands",
+  "ownerUserId": "owner-1",
+  "declinedUserIds": [
+    "user-ecologist"
+  ]
+}
