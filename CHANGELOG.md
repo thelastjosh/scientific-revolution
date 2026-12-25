@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · See where you are with the keyboard
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving between working sessions. While checking a new page with only the keyboard, we lost our place: the line that marks the selected button was thin, black and right against the edge, so on a black button it disappeared.
+
+**What we weighed.** A bright colour would have stood out too, but Sourceful is black and white on purpose. A gap between the button and its outline does the job without adding a colour.
+
+**What changed.** When you move to one of our shared buttons with the Tab key, such as Sign in, it gets a thicker outline with a clear gap around it. It also shows for people who use a high-contrast mode on their computer. Nothing changes if you use a mouse or a finger.
+
 ## December 25, 2026 · Your answer is yours to give
 
 **Where it came from.** When we find a task that might suit you, the email has a link to accept and a link to decline. While looking after that path for Josh Tan, we noticed the page answered the moment it opened. A stray tap was enough, and some mail programs open links by themselves to check them.
