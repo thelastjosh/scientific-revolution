@@ -542,7 +542,7 @@ const PRONOUNS = words("he she they");
 const SAID = words("said says mentioned confirmed promised agreed told");
 /** "Go home", "start in May", "meet the conditions": what will happen or has to be true, not a job. */
 const NOT_A_JOB =
-  /^(?:go (?!through\b|over\b|and\b)|(?:start|stop|finish|move|run|walk|return|close|open) (?:in|on|at|to|late|later|early|soon|home|back|again|next|this|from|around)\b|meet (?!with\b))/i;
+  /^(?:go (?!through\b|over\b|and\b)|(?:start|stop|finish|move|run|walk|return|close|open) (?:in|on|at|to|late|later|early|soon|home|back|again|next|this|from|around)\b|meet (?!with\b)|get (?:married|engaged|divorced|better|home|there)\b|turn \d|(?:start|finish) (?:work|school)\b|take (?:(?:a|an|some|the|her|his|their) )?(?:\S+ )?(?:holiday|break|leave|(?:\S+day|day|week|month|year|time) off)\b)/i;
 
 /** "Ana said she", "Bo told us that he": returns where "will" should be. */
 function readSaid(tokens: Token[], i: number): { next: number; pronoun: string } | null {
@@ -561,8 +561,15 @@ function readSaid(tokens: Token[], i: number): { next: number; pronoun: string }
   return PRONOUNS.has(pronoun) ? { next: j + 1, pronoun } : null;
 }
 
-/** These open a sentence with a comma, and aren't people: "Unfortunately, you need to ...". */
-const OPENS_A_SENTENCE = /ly$|^(?:however|otherwise|instead|anyway|besides|meanwhile|therefore|overall|plus)$/;
+/** "Unfortunately, you need to ...", "first you need to ...": these open a sentence, and aren't people. */
+const OPENERS = words(`
+  so and but then also now next today tomorrow tonight first second third fourth fifth last however otherwise instead anyway
+  besides meanwhile therefore overall plus sometimes often always usually later still afterwards afterward beforehand
+  indeed listen look oh ah hmm sorry again thus hence perhaps maybe soon once twice thereafter furthermore moreover
+  nevertheless nonetheless though although alternatively apparently remember note yes no ok okay right well sure
+  honestly folks guys friends team everyone everybody all welcome congratulations congrats`);
+const NAMES_IN_LY = words("ally beverly billy carly cicely elly emily holly kelly kimberly lily milly molly nelly polly reilly sally tilly willy");
+const opensSentence = (word: string) => OPENERS.has(word) || (word.endsWith("ly") && !NAMES_IN_LY.has(word));
 /** "Send me the form", "send the form to us". */
 const FOR_ME = /^\S+ (?:\S+ ){0,4}(?:me|us)(?![\w'’])/i;
 /** "To join, you need to pay" and "when you arrive, you need to sign in" are rules, not tasks. */
@@ -570,8 +577,11 @@ const RULE_FOR = words("to if when whenever once unless where wherever");
 
 /** "You need to send me the form", "Pia, you'll need to choose a part". */
 function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who: string; next: number; known: boolean } | null): { verb: number; signal: Omit<Signal, "title"> } | null {
-  const opener = i === 0 || /[,:;)]$/.test(tokens[i - 1]!.raw) || /^(?:so|and|but|then|also|now|first|next|today|tomorrow|-|–|—)$/.test(tokens[i - 1]!.lower || tokens[i - 1]!.raw);
-  const named = addressed?.next === i;
+  const before = tokens[i - 1];
+  const comma = before !== undefined && /[,:;)–—-]$/.test(before.raw);
+  const opener = !before || comma || /^(?:so|and|but|then|also|now|today|tomorrow)$/.test(before.lower) || (i === 1 && opensSentence(before.lower));
+  // Without a comma it has to be someone we know: "everything you need to bring" is about things.
+  const named = addressed?.next === i && (addressed.known || (comma && !opensSentence(addressed.who.toLowerCase())));
   if ((!opener && !named) || RULE_FOR.has(tokens[0]!.lower) || text.endsWith("?")) return null;
   let need = i + 1;
   if (tokens[need]?.lower === "will") need += 1;
@@ -581,7 +591,7 @@ function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who:
   if (!isVerb(tokens[verb])) return null;
   const rest = text.slice(tokens[verb]!.start, tokens[verb]!.start + 200);
   if (NOT_A_JOB.test(rest)) return null;
-  const who = named && (addressed.known || !OPENS_A_SENTENCE.test(addressed.who.toLowerCase())) ? addressed.who : null;
+  const who = named ? addressed.who : null;
   // Without a name, a deadline or "send me", it may be advice for anyone who reads it.
   const meant = who !== null || FOR_ME.test(rest) || DEADLINE.test(rest);
   return {
@@ -683,7 +693,8 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
   return hits
     .map(({ verb, signal }, n) => ({
       ...signal,
-      title: text.slice(tokens[verb]!.start, n + 1 < hits.length ? tokens[hits[n + 1]!.from]!.start : undefined),
+      // "Ana said she will send the slides, and that Bo will print them".
+      title: n + 1 < hits.length ? text.slice(tokens[verb]!.start, tokens[hits[n + 1]!.from]!.start).replace(/ (?:and|but) that $/, "") : text.slice(tokens[verb]!.start),
     }))
     // "I need to call the printer, I'll do that today" is one task. "We will meet again in May" is none.
     .filter((signal) => !/^(?:do|get) (?:it|that|this|so)\b(?! (?:from|to|into|with)\b).{0,30}$|^meet (?:again|on|at|in|next)\b/i.test(signal.title));

@@ -1065,10 +1065,15 @@ test("leaves out what isn't a task", () => {
     "You need to be there at 9. You need to have a ticket. You need to know the rules.",
     "The form that you need to send is on the desk. Do you need to book a room? You need to meet all three conditions.",
     "To get there, you need to turn left. When you arrive, you need to sign the book.",
+    "Everything you need to bring is on the list. Anything you need to print can go in the tray.",
+    "Forms you need to sign are on the desk. Documents you need to send me by Friday are in the folder.",
+    "Things you need to bring: a coat, boots.",
+    "- Everything you need to bring is on the list",
     "All you need to do is relax. You need to send it again?",
     "Ana said she will be late.",
     "Ana said that she will be late. Ana said she would love to come. Ana said she won't send the slides.",
     "Has Ana said she will send the slides?",
+    "Ana said she will get married in May. Ana said she will turn 40. Ana said she will take a holiday next week. Ana said she will finish work at 5.",
     "Ana said she will go home. Ana said that she will move to Leeds.",
     "Have a look at the photos from last year.",
     "It was a good day. Have a look at the photos from last year, they're lovely!",
@@ -1090,8 +1095,24 @@ test("leaves out what isn't a task", () => {
 test("a name before \"you need to\" is who it's for, but not every first word is a name", () => {
   assert.equal(only("Bo, you need to ring the caterer.").assignee, "Bo");
   assert.equal(only("@bo you need to ring the caterer.").assignee, "bo");
-  for (const first of ["Unfortunately", "However", "Also", "Today"]) assert.equal(only(`${first}, you need to ring the caterer.`).assignee, null, first);
+  assert.equal(only("Kelly, you need to ring the caterer.").assignee, "Kelly");
+  assert.equal(only("Attendees: Ana, Bo\n\nBo you need to ring the caterer.").assignee, "Bo", "no comma, but we know Bo");
+  for (const first of [
+    "Unfortunately", "However", "Also", "Today", "First", "Second", "Third", "Firstly", "Sometimes", "Often", "Later", "Still", "Afterwards", "Indeed", "Listen", "Oh",
+  ]) {
+    for (const comma of [",", ""]) {
+      const task = only(`${first}${comma} you need to ring the caterer.`);
+      assert.deepEqual([task.title, task.assignee, task.confidence], ["Ring the caterer", null, "low"], first + comma);
+    }
+    assert.equal(only(`${first}, you need to ring the caterer by Friday.`).confidence, "medium", first);
+  }
   assert.equal(only("Ana said she will chase the printer.").assignee, "Ana", "someone who comes up only once");
+  assert.equal(only("Ana said she will take the sign off the wall.").assignee, "Ana");
+});
+
+test("two things someone said are two tasks with clean titles", () => {
+  const { tasks } = extractTasks("Ana said she will send the slides, and that Bo will print them.");
+  assert.deepEqual(tasks.map((t) => [t.title, t.assignee]), [["Send the slides", "Ana"], ["Print them", "Bo"]]);
 });
 
 test("a deadline in the sentence right after a task belongs to it", () => {

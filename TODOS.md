@@ -44,6 +44,8 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 - Choosing tasks from the chat as well. Only the task pane does it today.
 - Things the rules can't read yet: tables, "Ana told Bo she will ...", "you must ...", and tasks in languages other than English.
 - "You need to ..." can be general advice ("you need to show your ticket at the door"). Without a name, a deadline ("by Friday") or "send me", it comes back as low, so it starts unticked. When it opens with "if", "when" or "to", we leave it out, so a real task written that way is missed.
+- "Pia, you need to ..." takes any capitalised word before the comma for a name, apart from a list of common openers, so "Forms, you need to sign them" is for "Forms". Without a comma, it only counts for people we know from the rest of the document.
+- "Ana said she will ..." still lets some personal news through. Common ones ("get married", "take a holiday") stay out.
 - "Ana said he will ..." names Ana, even when "he" is someone from the sentence before.
 - Names that only turn up once, at the end or in front of something that isn't a verb ("Leaflets (Ana)", "Ana: leaflets"). They stay in the title, because "Kitchen: tiles" looks the same.
 - Lists without bullets that are split into groups by a blank line or a heading in capitals: only the first group is read as a list. "Need a third first aider" as a plain bullet isn't read either.
