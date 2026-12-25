@@ -2,6 +2,19 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · A personal invite sees you all the way through
+
+**Where it came from.** While writing the tests for the way in, we read the code behind invites closely. An invite made for one person counted as used up the moment they signed up, so it had stopped working by the time they reached their workspace, and that last step was never written down.
+
+**What we weighed.** An invite you've already used is yours to finish with, even if it has since run out or expired. If the person who sent it withdraws it, though, it stops for everyone. What you already have stays, and nothing new is added. Finishing with an invite that has closed doesn't add you back to an organization you've left. We also asked what should happen when something goes wrong halfway. An account matters more than an invite, so the account always stays, and the invite is applied completely or not at all.
+
+**What changed.**
+
+- A one-person invite now goes with you from signing up to your workspace.
+- The last place on an invite goes to one person, even when two arrive together. Everyone using a shared invite at the same moment is counted, and nobody is counted twice.
+- If we can't apply your invite, you still get your account and stay signed in. Open your invite link and sign in again to pick it up later.
+- New tests check each of these on every change.
+
 ## December 25, 2026 · The way in, checked on every change
 
 **Where it came from.** Josh Tan is having Sourceful built with more automatic checks, so changes can move faster without costing anyone their application. People apply to the Public AI Policy Fellowship by following an invite and signing up, and nothing was checking that path from start to finish.

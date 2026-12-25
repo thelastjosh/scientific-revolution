@@ -46,6 +46,28 @@ function publicUser(u: Awaited<ReturnType<typeof storage.getUser>>) {
   return pub;
 }
 
+/** An invite that can't be applied never costs someone their account. They can use it again later. */
+async function applyInvite(
+  user: { id: string; email: string },
+  rawToken: string | null | undefined,
+  onboardingStep: "authenticated_register" | "authenticated_login",
+): Promise<void> {
+  const inviteToken = normalizeInviteToken(rawToken);
+  if (!inviteToken) return;
+  try {
+    await applyInviteContextToUser({
+      inviteToken,
+      userId: user.id,
+      userEmail: user.email,
+      onboardingStep,
+    });
+  } catch (e) {
+    // Only the code: a database error can quote the person's row.
+    const { code } = e as { code?: string };
+    console.error(`[auth] ${onboardingStep}: the invite wasn't applied`, code ?? "no code");
+  }
+}
+
 export function registerAuthRoutes(app: Express): void {
   app.post(
     "/api/auth/register",
@@ -74,15 +96,7 @@ export function registerAuthRoutes(app: Express): void {
         });
         const token = await signSessionToken(user.id);
         setSessionCookie(res, token);
-        const inviteToken = normalizeInviteToken(parsed.data.inviteToken ?? null);
-        if (inviteToken) {
-          await applyInviteContextToUser({
-            inviteToken,
-            userId: user.id,
-            userEmail: user.email,
-            onboardingStep: "authenticated_register",
-          });
-        }
+        await applyInvite(user, parsed.data.inviteToken, "authenticated_register");
         res.status(201).json({ user: publicUser(user) });
       } catch (e) {
         next(e);
@@ -110,15 +124,7 @@ export function registerAuthRoutes(app: Express): void {
         }
         const token = await signSessionToken(user.id);
         setSessionCookie(res, token);
-        const inviteToken = normalizeInviteToken(parsed.data.inviteToken ?? null);
-        if (inviteToken) {
-          await applyInviteContextToUser({
-            inviteToken,
-            userId: user.id,
-            userEmail: user.email,
-            onboardingStep: "authenticated_login",
-          });
-        }
+        await applyInvite(user, parsed.data.inviteToken, "authenticated_login");
         res.json({ user: publicUser(user) });
       } catch (e) {
         next(e);
