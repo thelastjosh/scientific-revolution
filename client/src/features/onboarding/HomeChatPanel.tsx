@@ -582,7 +582,7 @@ export function HomeChatPanel({
         researchParts.push("Additional context from web search was included.");
       }
       if (inviteResearch) {
-        researchParts.push(`Invite / prior notes:\n${inviteResearch}`);
+        researchParts.push(`From your invitation:\n${inviteResearch}`);
       }
       return {
         name,
