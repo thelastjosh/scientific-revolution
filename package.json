@@ -11,7 +11,7 @@
     "build": "tsx script/build.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
-    "test:email": "tsx --test server/email/inbound.test.ts client/src/features/onboarding/saved-interview.test.ts server/onboarding-cv.test.ts",
+    "test:email": "tsx --test server/email/inbound.test.ts client/src/features/onboarding/saved-interview.test.ts client/src/lib/new-version.test.ts server/onboarding-cv.test.ts",
     "test:access": "tsx --test server/access.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",

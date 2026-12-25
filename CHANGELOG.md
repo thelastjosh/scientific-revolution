@@ -17,6 +17,44 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - A file that only looks like text, such as a PDF renamed to .txt, gets the same kind of answer. Text files saved by older Windows programs now keep their accents.
 - If a second upload doesn't work, the CV you added first stays, under its own name.
 
+## December 25, 2026 · Everyday words don't make a match
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. A review of an earlier change that day, "We suggest people for what they can do", found a gap: sharing one everyday word with a task, plus being at the same organization, was still enough for us to offer it to you. Someone who wrote "I work with spreadsheets" could be asked to do carpentry, because the task said "someone who can work with us".
+
+**What we weighed.** We could have asked for at least two words in common. But one word is sometimes all it takes, when that word is "spreadsheets". So we look at which word it is instead. Words that can also name a skill still count, such as "writing", "support" or "running", even though people use them in passing too.
+
+**What changed.**
+
+- Everyday words such as "work", "help", "someone" and "really" no longer count when we compare a task with your profile. This covers English only for now.
+- One shared word that names a skill still counts.
+- Two new examples check both sides of this. An older one now comes out right as well, though only just: a task that mentions a finished dashboard in passing, and needs someone for community events. Sourceful gets 17 of 20 right, and the other three are still listed as known misses.
+
+## December 25, 2026 · A lighter first visit
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions. Opening any page downloaded the whole site first, including the charts on the admin page, which almost nobody sees. On a slow phone, that kept people waiting before we could even say hello.
+
+**What we weighed.** We could have split every page out. We kept the first conversation and the sign-in and sign-up pages together, because most visits start there and a second wait would undo the gain. Splitting pages also brings a new way to fail: if we update Sourceful while you have it open, the page you ask for next may have moved. Reloading fixes that, but with no connection a reload would only leave you with your browser's error page. So we check for a new version first.
+
+**What changed.**
+
+- A first visit downloads 158 kB of code instead of 290 kB. On a simulated slow connection, the first words appeared in about 1.3 seconds instead of 2.
+- Your dashboard, profiles, task offers and the other pages arrive when you open them, with a "Loading…" note if that takes a moment.
+- If we've updated Sourceful since you opened it, the page you asked for loads in the new version by itself.
+- If your connection drops, we say so and offer a "Try again" button.
+
+## December 25, 2026 · Profile pages show the real person
+
+**Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions, and reading through the site turned up two pages left over from an early sketch. If you opened someone's profile from the fellowship list, you saw invented skills, activity and praise, the same for everybody. Another page, `/profile`, said "Profile Saved" when nothing had been saved.
+
+**What we weighed.** We could have opened profiles up so members can read about each other. That's a choice about people's privacy, not a repair, so we left today's rules alone. When you can't see something, the page says so. We also thought about making the form on `/profile` work, but your dashboard already has one that does.
+
+**What changed.**
+
+- A profile page now shows what that person really told us, and only to those who could already see it. Fellowship reviewers and admins see the same details as before, you see all of your own, and other members see a name.
+- If you're signed out, the link is wrong, or something breaks on our side, the page tells you which.
+- `/profile` takes you to your dashboard, where your profile can be edited and saved.
+- The made-up skills, badges, counts and portraits are gone.
+
 ## December 25, 2026 · A tidier card for creating your account
 
 **Where it came from.** Josh Tan asked us to keep improving Sourceful between working sessions. Reading through the interview, we found that the card for creating an account was talking to us instead of to you. It listed your invite code, and lines like "Research summary: None".
