@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +39,8 @@ const DASH_BTN = cn(
   DASH_PRESS,
   "hover:bg-secondary/70 hover:border-foreground/25 hover:shadow-sm",
 );
+
+const FIELD_LABEL = "text-[10px] uppercase tracking-widest text-muted-foreground";
 
 type Pane = "profile" | "people" | "tasks" | "invites" | "connectors";
 
@@ -388,7 +390,7 @@ export default function DashboardPage() {
                 )}
               >
                 <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">
-                  {m.role}
+                  {m.role === "user" ? "You" : "Sourceful"}
                 </p>
                 <p className="text-sm whitespace-pre-wrap">{m.content}</p>
               </div>
@@ -409,6 +411,7 @@ export default function DashboardPage() {
                     }
                   }
                 }}
+                aria-label="Message to Sourceful"
                 placeholder="Tell the workspace agent what you need..."
                 className="w-full bg-transparent border border-border px-3 py-2 pr-12 text-xs"
               />
@@ -450,6 +453,7 @@ export default function DashboardPage() {
               <input
                 value={peopleQuery}
                 onChange={(e) => setPeopleQuery(e.target.value)}
+                aria-label="Search people"
                 placeholder="Search people"
                 className="w-full border border-border bg-transparent px-3 py-2 text-xs"
               />
@@ -468,10 +472,14 @@ export default function DashboardPage() {
           {activePane === "tasks" ? (
             <div className="p-4 space-y-4">
               <div className="border border-border p-3 space-y-2">
-                <p className="text-xs uppercase tracking-widest text-muted-foreground">
+                <label
+                  htmlFor="source-document"
+                  className="block text-xs uppercase tracking-widest text-muted-foreground"
+                >
                   Paste source document
-                </p>
+                </label>
                 <textarea
+                  id="source-document"
                   rows={6}
                   value={rawDoc}
                   onChange={(e) => setRawDoc(e.target.value)}
@@ -591,13 +599,15 @@ export default function DashboardPage() {
 
               <div className="space-y-2 border border-border p-3 shrink-0">
                 <p className="text-[10px] uppercase tracking-widest text-muted-foreground">New invite</p>
-                <input
-                  type="email"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="Invitee email (optional)"
-                  className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                />
+                <label className="block space-y-1">
+                  <span className={FIELD_LABEL}>Invitee email (optional)</span>
+                  <input
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    className="w-full border border-border bg-transparent px-2 py-2 text-xs"
+                  />
+                </label>
                 {invitableOrganizations.length > 0 ? (
                   <label className="block space-y-1">
                     <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -617,12 +627,14 @@ export default function DashboardPage() {
                     </select>
                   </label>
                 ) : null}
-                <input
-                  value={inviteMaxUses}
-                  onChange={(e) => setInviteMaxUses(e.target.value)}
-                  placeholder="Max uses"
-                  className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                />
+                <label className="block space-y-1">
+                  <span className={FIELD_LABEL}>Max uses</span>
+                  <input
+                    value={inviteMaxUses}
+                    onChange={(e) => setInviteMaxUses(e.target.value)}
+                    className="w-full border border-border bg-transparent px-2 py-2 text-xs"
+                  />
+                </label>
                 <button
                   type="button"
                   disabled={createInviteMutation.isPending}
@@ -778,18 +790,22 @@ function ProfilePane({
   return (
     <div className="p-4 space-y-4 min-h-0 overflow-y-auto">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <input
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
-          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-          placeholder="First name"
-        />
-        <input
-          value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
-          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-          placeholder="Last name"
-        />
+        <label className="block space-y-1">
+          <span className={FIELD_LABEL}>First name</span>
+          <input
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className={FIELD_LABEL}>Last name</span>
+          <input
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+          />
+        </label>
       </div>
       <ManifestEditorBlock
         title="profile.md"
@@ -881,19 +897,21 @@ function ManifestEditorBlock({
   saveButtonClass: string;
   onSave: () => Promise<void>;
 }) {
+  const fieldId = useId();
   return (
     <div className="border border-border bg-card">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border text-xs">
         <span className="inline-flex items-center gap-1.5 border border-border px-2.5 py-1 uppercase tracking-wider">
-          {title}
+          <label htmlFor={fieldId}>{title}</label>
           {helpField ? <ManifestFieldHelpTooltip field={helpField} /> : null}
         </span>
       </div>
       <textarea
+        id={fieldId}
         rows={12}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-transparent px-3 py-3 text-xs resize-none focus:outline-none"
+        className="w-full bg-transparent px-3 py-3 text-xs resize-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground"
       />
       <div className="px-3 pb-3">
         <button
@@ -1066,27 +1084,36 @@ function TaskEditor({
               : "Submit for matching"}
         </button>
       ) : null}
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-      />
-      <textarea
-        rows={6}
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-      />
-      <select
-        value={status}
-        onChange={(e) => setStatus(e.target.value as Task["status"])}
-        className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-      >
-        <option value="draft">draft</option>
-        <option value="open">open</option>
-        <option value="completed">completed</option>
-        <option value="archived">archived</option>
-      </select>
+      <label className="block space-y-1">
+        <span className={FIELD_LABEL}>Title</span>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className={FIELD_LABEL}>Description</span>
+        <textarea
+          rows={6}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className={FIELD_LABEL}>Status</span>
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value as Task["status"])}
+          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+        >
+          <option value="draft">draft</option>
+          <option value="open">open</option>
+          <option value="completed">completed</option>
+          <option value="archived">archived</option>
+        </select>
+      </label>
       {organizations.length > 0 ? (
         <label className="block space-y-1">
           <span className="text-[10px] uppercase tracking-widest text-muted-foreground">

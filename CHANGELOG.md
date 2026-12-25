@@ -2,6 +2,18 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Every field on the dashboard has a name
+
+**Where it came from.** Reading the dashboard's code the way a screen reader would. A task's title, description and status had no name, so all you'd hear was "edit text". The same went for the three large boxes on your profile, which also showed nothing when the keyboard reached them.
+
+**What we weighed.** We could have added names only a screen reader hears. But a box that already has your words in it doesn't tell anyone what it's for, so we show the name above it wherever there's room. The chat box and the people search still explain themselves on screen, so their names are only spoken.
+
+**What changed.**
+
+- A task's title, description and status now say so above the box. So do your first and last name, and the email and number of uses on a new invite.
+- Your profile boxes are named after their headings, and get a clear outline when you're in them.
+- In the chat, messages are from "You" and "Sourceful". They used to say "user" and "assistant", which are our words, not yours.
+
 ## December 25, 2026 · The offer page says "why you" plainly too
 
 **Where it came from.** Rewording "Why you" in the offer email, two entries below. The page that email links to still showed the matcher's own notes, so the score we'd taken out of the email was waiting one click later.
