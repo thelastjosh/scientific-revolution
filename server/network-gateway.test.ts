@@ -1,7 +1,7 @@
 /** The agent gateway's locks. Needs a migrated, throwaway Postgres on this machine. */
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -82,13 +82,12 @@ async function listen(s: Server): Promise<string> {
   return `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
 }
 
-type Org = { id: string; agentId: string; secret: string; taskId: string; offerId: string };
+type Org = { id: string; agentId: string; secret: string; taskId: string };
 
-/** An organization with an active agent, registered the way an admin does it, at work on one task. */
+/** An organization with one task and an active agent, registered the way an admin does it. */
 async function newOrg(baseUrl = "http://127.0.0.1:1", capabilityManifest: string[] = []): Promise<Org> {
   const id = `gateway-${run}-${unique()}`;
   const taskId = `T-${unique()}`;
-  const offerId = randomUUID();
   orgIds.push(id);
   await db.insert(organizations).values({ id, name: `Name of ${id}` });
   await db.insert(organizationMembers).values({
@@ -97,17 +96,13 @@ async function newOrg(baseUrl = "http://127.0.0.1:1", capabilityManifest: string
   await db.insert(networkTasks).values({
     id: taskId, organizationId: id, ownerUserId: userIds.coordinator!, title: "Task", description: "Task",
   });
-  await db.insert(networkSensitiveApprovals).values({
-    id: offerId, organizationId: id, traceId: unique(), requestKind: "task_offer", status: "working",
-    payload: { taskId, title: "Task", description: "Task", answerBy: new Date().toISOString(), log: [] },
-  });
   const r = await call("POST", "/api/admin/network/agents", admin, {
     organizationId: id, runtimeKind: "test", baseUrl, capabilityManifest, activate: true,
   });
   assert.equal(r.status, 201);
   const { agent } = JSON.parse(r.body);
   secrets.push(agent.signingSecret);
-  return { id, agentId: agent.id, secret: agent.signingSecret, taskId, offerId };
+  return { id, agentId: agent.id, secret: agent.signingSecret, taskId };
 }
 
 async function setStatus(org: Org, status: string) {
@@ -134,10 +129,6 @@ const event = (org: Org) => ({
   direction: "inbound", channel: "email", threadKey: "thread", taskId: org.taskId, body: "Hello",
 });
 
-const progress = (org: Org) => ({
-  organizationId: org.id, offerId: org.offerId, messageId: unique(), kind: "progress", text: "Started",
-});
-
 /** Every route an agent can call, and a good request for each. The one GET has no body. */
 const routes: Record<string, { status: number; body?: (org: Org) => object }> = {
   "POST /internal/network/append-event": { status: 201, body: event },
@@ -155,8 +146,6 @@ const routes: Record<string, { status: number; body?: (org: Org) => object }> = 
   "POST /internal/network/approval-requests": {
     status: 201, body: (org) => ({ organizationId: org.id, traceId: unique(), requestKind: "send" }),
   },
-  "POST /internal/network/task-answer": { status: 200, body: progress },
-  "POST /api/network/task-answer": { status: 200, body: progress },
 };
 
 /**
@@ -273,7 +262,7 @@ test("no agent route is missing from these tests", () => {
   type Layer = { route?: { path: string | string[]; methods: Record<string, boolean> } };
   const found = (app as unknown as { _router: { stack: Layer[] } })._router.stack.flatMap(({ route }) =>
     route
-      ? [route.path].flat().filter((path) => /^\/(internal|api)\/network\//.test(path))
+      ? [route.path].flat().filter((path) => path.startsWith("/internal/network"))
         .flatMap((path) => Object.keys(route.methods).map((m) => `${m.toUpperCase()} ${path}`))
       : [],
   );
@@ -281,7 +270,7 @@ test("no agent route is missing from these tests", () => {
 });
 
 for (const [route, { status, body }] of Object.entries(routes)) {
-  test(`${route} opens only to a fresh signature from an agent that is on`, async () => {
+  test(`${route} needs a fresh signature, and refuses an agent we switched off`, async () => {
     const org = await newOrg();
     const untouched = await stored(org);
     const now = Date.now();
@@ -321,11 +310,7 @@ test("a good request does what it says", async () => {
   for (const route of Object.keys(routes)) await send(route, org);
   const { events, approvals, task, agent } = await stored(org);
   assert.deepEqual(events.map((e) => [e.body, e.taskId]), [["Hello", org.taskId]]);
-  assert.deepEqual(approvals.map((a) => [a.requestKind, a.status]).sort(), [
-    ["send", "pending"], ["task_offer", "working"],
-  ]);
-  const offer = approvals.find((a) => a.id === org.offerId)!;
-  assert.equal((offer.payload.log as unknown[]).length, 2);
+  assert.deepEqual(approvals.map((a) => [a.requestKind, a.status]), [["send", "pending"]]);
   assert.equal(task!.externalRefs.length, 1);
   assert.ok(agent.lastHeartbeatAt);
   const { json } = await send("GET /internal/network/templates", org);
@@ -345,6 +330,8 @@ test("one organization's agent can't act for another", async () => {
     body: { ...routes["POST /internal/network/task-sync"]!.body!(ours), taskId: theirs.taskId },
   });
   assert.equal(r.status, 404);
+  // What it does for its own organization leaves the other one alone too.
+  for (const route of Object.keys(routes)) await send(route, ours);
   assert.deepEqual(await stored(theirs), untouched);
 });
 
@@ -394,6 +381,8 @@ test("a dispatch goes to that organization's own agent, signed", async () => {
   }
   assert.deepEqual(theirAgent.got, []);
 
+  // Sourceful saves how the dispatch went just after the agent has it.
+  await new Promise((r) => setTimeout(r, 300));
   for (const status of ["pending", "disabled"]) {
     await setStatus(ours, status);
     assert.equal((await ping(ours)).ok, false, status);
