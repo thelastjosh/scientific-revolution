@@ -1,106 +1,40 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { askModel, logModelFailure } from "./model-reply";
 import { getAnthropicModel } from "./onboarding-chat";
+import { readPublicPage } from "./public-page";
 
-const FETCH_TIMEOUT_MS = 15_000;
-const MAX_HTML_BYTES = 1_500_000;
 const MAX_TEXT_FOR_LLM = 12_000;
 
-function isPrivateOrBlockedHost(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  if (
-    h === "localhost" ||
-    h === "0.0.0.0" ||
-    h.endsWith(".local") ||
-    h.endsWith(".internal")
-  ) {
-    return true;
+/** Leaves out everything from each opening tag to its closing one, in a single pass. */
+function withoutBlocks(html: string, tag: "script" | "style"): string {
+  const open = new RegExp(`<${tag}`, "gi");
+  const close = new RegExp(`</${tag}>`, "gi");
+  let kept = "";
+  let at = 0;
+  for (let start = open.exec(html); start; start = open.exec(html)) {
+    close.lastIndex = start.index;
+    if (!close.exec(html)) break;
+    kept += `${html.slice(at, start.index)} `;
+    at = open.lastIndex = close.lastIndex;
   }
-  if (h === "metadata.google.internal" || h.includes("metadata.google")) {
-    return true;
-  }
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-  const m = h.match(ipv4);
-  if (m) {
-    const a = parseInt(m[1], 10);
-    const b = parseInt(m[2], 10);
-    if (a === 10) return true;
-    if (a === 127) return true;
-    if (a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-  }
-  return false;
+  return kept + html.slice(at);
 }
 
-export function assertUrlSafeForServerFetch(urlStr: string): URL {
-  let u: URL;
-  try {
-    u = new URL(urlStr);
-  } catch {
-    throw new Error("Invalid URL");
-  }
-  if (u.protocol !== "http:" && u.protocol !== "https:") {
-    throw new Error("Only http(s) URLs are allowed");
-  }
-  if (isPrivateOrBlockedHost(u.hostname)) {
-    throw new Error("This host is not allowed");
-  }
-  return u;
-}
-
-function stripTagsAndCollapse(html: string): string {
-  const noScript = html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ");
-  const noTags = noScript.replace(/<[^>]+>/g, " ");
+/** The words on a page. Pages can be long and untidy, so every step here reads the text once. */
+export function stripTagsAndCollapse(html: string): string {
+  const noTags = withoutBlocks(withoutBlocks(html, "script"), "style").replace(/<[^<>]+>/g, " ");
   return noTags.replace(/\s+/g, " ").trim();
 }
 
-function extractTitle(html: string): string | null {
+export function extractTitle(html: string): string | null {
   const m = html.match(
-    /<title[^>]*>([^<]+)<\/title>/i,
+    /<title[^<>]*>([^<]+)<\/title>/i,
   )?.[1];
   if (m) return m.replace(/\s+/g, " ").trim() || null;
-  const og = html.match(
-    /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
-  )?.[1];
-  if (og) return og.trim() || null;
-  return null;
-}
-
-async function fetchWithLimit(
-  url: string,
-): Promise<{ body: string; finalUrl: string; contentType: string }> {
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const r = await fetch(url, {
-      method: "GET",
-      redirect: "follow",
-      signal: ac.signal,
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (compatible; SR-Onboarding/1.0; +https://scientific-revolution.org)",
-        Accept:
-          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9",
-      },
-    });
-    if (!r.ok) {
-      throw new Error(`Fetch failed: HTTP ${r.status}`);
-    }
-    const finalUrl = r.url;
-    const buf = await r.arrayBuffer();
-    if (buf.byteLength > MAX_HTML_BYTES) {
-      throw new Error("Page is too large to process");
-    }
-    const text = new TextDecoder("utf-8", { fatal: false }).decode(buf);
-    const ct = r.headers.get("content-type") ?? "";
-    return { body: text, finalUrl, contentType: ct };
-  } finally {
-    clearTimeout(t);
+  for (const tag of html.match(/<meta\s[^<>]{1,2000}>/gi) ?? []) {
+    const og = /property=["']og:title["']/i.test(tag) && /\scontent=(["'])([^\n]*?)\1/i.exec(tag)?.[2];
+    if (og) return og.trim() || null;
   }
+  return null;
 }
 
 /**
@@ -150,11 +84,9 @@ async function extractProfileWithAnthropic(
   titleHint: string | null,
   searchBlurb: string,
 ): Promise<{ displayName: string; title: string | null; summary: string }> {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey) {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
     return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);
   }
-  const client = new Anthropic({ apiKey });
   const system = `You help build a short professional profile for onboarding from a fetched web page and optional public search blurb.
 Return ONLY valid JSON, no markdown, with keys: "displayName" (string), "title" (string or null), "summary" (2-5 sentences, third person, factual).
 If the page is mostly a login wall or empty, use the URL, title, and search blurb only; say what is uncertain.`;
@@ -165,17 +97,22 @@ searchBlurb: ${searchBlurb || "(none)"}
 pageText:
 ${pageText.slice(0, MAX_TEXT_FOR_LLM)}`;
 
-  const response = await client.messages.create({
-    model: getAnthropicModel(),
-    max_tokens: 512,
-    system,
-    messages: [{ role: "user", content: user }],
-  });
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock || textBlock.type !== "text") {
+  let raw: string;
+  try {
+    raw = await askModel(
+      {
+        model: getAnthropicModel(),
+        max_tokens: 512,
+        system,
+        messages: [{ role: "user", content: user }],
+      },
+      // Reading the page comes first, so one try is what fits in the time a request may take.
+      { tries: 1, msPerTry: 25_000 },
+    );
+  } catch (e) {
+    logModelFailure("link profile", e);
     return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);
   }
-  const raw = textBlock.text.trim();
   let parsed: { displayName?: string; title?: string | null; summary?: string };
   try {
     const jsonStart = raw.indexOf("{");
@@ -233,13 +170,12 @@ export type LinkProfileBuildResult = {
 
 export async function buildProfileFromPublicUrl(
   inputUrl: string,
+  readPage = readPublicPage,
 ): Promise<LinkProfileBuildResult> {
-  const u = assertUrlSafeForServerFetch(inputUrl);
-  const normalized = u.href;
-
-  const { body, finalUrl } = await fetchWithLimit(normalized);
+  const { body, finalUrl } = await readPage(inputUrl);
+  const u = new URL(inputUrl);
   const isHtml =
-    /html|xml/i.test(body.slice(0, 500)) || /<[a-z][\s\S]*>/i.test(body);
+    /html|xml/i.test(body.slice(0, 500)) || (/<[a-z]/i.test(body) && body.includes(">"));
   const pageTitle = isHtml ? extractTitle(body) : null;
   const plain = isHtml ? stripTagsAndCollapse(body) : body;
 

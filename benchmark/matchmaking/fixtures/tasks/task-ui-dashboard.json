@@ -2,6 +2,6 @@
   "id": "task-ui-dashboard",
   "title": "Build internal React dashboard",
   "description": "Create a React TypeScript dashboard for volunteer coordinators with accessibility.",
-  "organizationId": "public-ai",
+  "organizationId": "ombrelwick-commons",
   "ownerUserId": "owner-1"
 }

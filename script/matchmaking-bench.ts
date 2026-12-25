@@ -9,10 +9,20 @@ const ROOT = join(__dirname, "..");
 const FIXTURES = join(ROOT, "benchmark/matchmaking/fixtures");
 const OUT_DIR = join(ROOT, "benchmark/matchmaking/out");
 
-type ExpectedLabel = {
+type Answer = {
   decision: "wait" | "propose";
   proposedUserId?: string;
 };
+
+type ExpectedLabel = Answer & {
+  /** Why a thoughtful person would give this answer. */
+  why?: string;
+  /** By matchmaker id, the exact wrong answer it gives today. Only that answer is excused. */
+  knownMisses?: Record<string, Answer>;
+};
+
+/** A task, plus the people who have already said no to it. */
+type TaskFixture = MatchmakingTaskSnapshot & { declinedUserIds?: string[] };
 
 type BenchResult = {
   taskId: string;
@@ -23,17 +33,18 @@ type BenchResult = {
   confidence: number;
   reasons: string[];
   labelMatch?: boolean;
+  knownMiss?: boolean;
 };
 
 function loadCandidates(): MatchmakingCandidate[] {
   return JSON.parse(readFileSync(join(FIXTURES, "candidates.json"), "utf8")) as MatchmakingCandidate[];
 }
 
-function loadTasks(): MatchmakingTaskSnapshot[] {
+function loadTasks(): TaskFixture[] {
   const dir = join(FIXTURES, "tasks");
   return readdirSync(dir)
     .filter((f) => f.endsWith(".json"))
-    .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as MatchmakingTaskSnapshot);
+    .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as TaskFixture);
 }
 
 function loadExpected(taskId: string): ExpectedLabel | null {
@@ -45,24 +56,69 @@ function loadExpected(taskId: string): ExpectedLabel | null {
   }
 }
 
+/** A mistyped id would quietly skip a label or test the wrong thing, so stop on one. */
+function checkFixtures(tasks: TaskFixture[], candidates: MatchmakingCandidate[]): void {
+  const people = new Set(candidates.map((c) => c.userId));
+  const modules = new Set(listMatchmakers().map((m) => m.id));
+  const taskIds = new Set(tasks.map((t) => t.id));
+  const problems: string[] = [];
+
+  for (const task of tasks) {
+    const label = loadExpected(task.id);
+    if (!label) {
+      problems.push(`${task.id}: no readable label in expected/${task.id}.json`);
+      continue;
+    }
+    const checkAnswer = (name: string, answer: Answer) => {
+      if (answer.decision !== "wait" && answer.decision !== "propose") {
+        problems.push(`${task.id}: ${name} has to say wait or propose`);
+      } else if (answer.decision === "propose" && !answer.proposedUserId) {
+        problems.push(`${task.id}: ${name} proposes nobody`);
+      } else if (answer.decision === "wait" && answer.proposedUserId) {
+        problems.push(`${task.id}: ${name} says wait but names someone`);
+      }
+      if (answer.proposedUserId && !people.has(answer.proposedUserId)) {
+        problems.push(`${task.id}: nobody has the id ${answer.proposedUserId}`);
+      }
+    };
+    checkAnswer("the label", label);
+    for (const id of task.declinedUserIds ?? []) {
+      if (!people.has(id)) problems.push(`${task.id}: nobody has the id ${id}`);
+    }
+    for (const [id, miss] of Object.entries(label.knownMisses ?? {})) {
+      if (!modules.has(id)) problems.push(`${task.id}: no matchmaker is called ${id}`);
+      checkAnswer(`the known miss for ${id}`, miss);
+      if (sameAnswer(miss, label)) {
+        problems.push(`${task.id}: the known miss for ${id} is the right answer`);
+      }
+    }
+  }
+  for (const file of readdirSync(join(FIXTURES, "expected"))) {
+    if (!taskIds.has(file.replace(/\.json$/, ""))) problems.push(`expected/${file}: no task has this id`);
+  }
+
+  if (problems.length > 0) {
+    console.error(`Fix these fixtures first:\n- ${problems.join("\n- ")}`);
+    process.exit(1);
+  }
+}
+
 function parseArgs(): { moduleFilter?: string } {
   const idx = process.argv.indexOf("--module");
   if (idx === -1) return {};
   return { moduleFilter: process.argv[idx + 1] };
 }
 
-function labelMatches(output: BenchResult, label: ExpectedLabel): boolean {
-  if (output.decision !== label.decision) return false;
-  if (label.decision === "propose" && label.proposedUserId) {
-    return output.proposedUserId === label.proposedUserId;
-  }
-  return true;
+function sameAnswer(a: { decision: string; proposedUserId?: string }, b: Answer): boolean {
+  if (a.decision !== b.decision) return false;
+  return b.decision === "wait" || a.proposedUserId === b.proposedUserId;
 }
 
 function main() {
   const { moduleFilter } = parseArgs();
   const candidates = loadCandidates();
   const tasks = loadTasks();
+  checkFixtures(tasks, candidates);
   const modules = moduleFilter
     ? [getMatchmaker(moduleFilter)].filter(Boolean)
     : listMatchmakers();
@@ -73,22 +129,23 @@ function main() {
   }
 
   const results: BenchResult[] = [];
+  const nowRight: string[] = [];
   const moduleStats = new Map<
     string,
-    { runs: number; propose: number; wait: number; labeled: number; correct: number }
+    { runs: number; propose: number; wait: number; labeled: number; correct: number; knownMisses: number }
   >();
 
   for (const mod of modules) {
     if (!mod) continue;
-    const stats = { runs: 0, propose: 0, wait: 0, labeled: 0, correct: 0 };
+    const stats = { runs: 0, propose: 0, wait: 0, labeled: 0, correct: 0, knownMisses: 0 };
     moduleStats.set(mod.id, stats);
 
-    for (const task of tasks) {
+    for (const { declinedUserIds = [], ...task } of tasks) {
       const input: MatchmakingInput = {
         moduleId: mod.id,
         task,
         candidates,
-        excludedUserIds: [task.ownerUserId],
+        excludedUserIds: [task.ownerUserId, ...declinedUserIds],
         context: { submittedAt: new Date().toISOString() },
       };
       const output = mod.run(input);
@@ -103,9 +160,16 @@ function main() {
         reasons: output.reasons,
       };
       if (label) {
-        row.labelMatch = labelMatches(row, label);
+        row.labelMatch = sameAnswer(row, label);
         stats.labeled++;
-        if (row.labelMatch) stats.correct++;
+        const miss = label.knownMisses?.[mod.id];
+        if (row.labelMatch) {
+          stats.correct++;
+          if (miss) nowRight.push(`${task.id} (${mod.id})`);
+        } else if (miss && sameAnswer(row, miss)) {
+          row.knownMiss = true;
+          stats.knownMisses++;
+        }
       }
       stats.runs++;
       if (output.decision === "propose") stats.propose++;
@@ -138,21 +202,31 @@ function main() {
   writeFileSync(outPath, JSON.stringify(payload, null, 2));
 
   console.log(`\nMatchmaking benchmark — ${results.length} runs\n`);
-  console.log("| Module | Runs | Propose | Wait | Labeled | Correct |");
-  console.log("|--------|------|---------|------|---------|---------|");
+  console.log("| Module | Runs | Propose | Wait | Labeled | Correct | Known misses |");
+  console.log("|--------|------|---------|------|---------|---------|--------------|");
   for (const [id, s] of moduleStats) {
     console.log(
-      `| ${id} | ${s.runs} | ${s.propose} | ${s.wait} | ${s.labeled} | ${s.correct} |`,
+      `| ${id} | ${s.runs} | ${s.propose} | ${s.wait} | ${s.labeled} | ${s.correct} | ${s.knownMisses} |`,
     );
   }
   if (disagreement.length > 0) {
     console.log(`\nModule disagreement on tasks: ${disagreement.join(", ")}`);
   }
+  for (const r of results.filter((r) => r.knownMiss)) {
+    console.log(`Known miss: ${r.taskId} (${r.moduleId}) said ${r.decision} ${r.proposedUserId ?? ""}`.trimEnd());
+  }
   console.log(`\nWrote ${outPath}\n`);
 
-  const wrong = [...moduleStats].filter(([, s]) => s.correct < s.labeled);
+  const wrong = results.filter((r) => r.labelMatch === false && !r.knownMiss);
   if (wrong.length > 0) {
-    console.error(`Wrong answers from: ${wrong.map(([id]) => id).join(", ")}`);
+    console.error("Wrong answers:");
+    for (const r of wrong) {
+      console.error(`- ${r.taskId} (${r.moduleId}) said ${r.decision} ${r.proposedUserId ?? ""}`.trimEnd());
+    }
+    process.exitCode = 1;
+  }
+  if (nowRight.length > 0) {
+    console.error(`Right now, so take them out of knownMisses: ${nowRight.join(", ")}`);
     process.exitCode = 1;
   }
 }
