@@ -12,8 +12,8 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - There are two roles beyond being a member. Reviewers can read the fellowship list, and nothing else. Admins look after the rest.
 - Every admin page checks this in the same way. A new test asks every admin address on the site as a visitor, a member and a reviewer, and expects a no each time.
-- When an admin changes something, we keep who did it, what it was and when. If it didn't work out, the record says that too.
-- We also note when an admin or reviewer opens a page or list with other people's details: the fellowship list, the member summary, the lists of accounts and profiles, an admin's own dashboard, and requests waiting for approval.
+- When an admin changes something, we keep who did it, what it was and when. If it didn't work out, the record says that too. Outside the admin pages, that counts when being an admin is the only reason they could: changing the settings of an organization's agent, or inviting people into an organization they aren't in.
+- We also note when an admin or reviewer opens a page or list with other people's details: the fellowship list, the member summary, the lists of accounts and profiles, an admin's own dashboard, requests waiting for approval, and the messages of an organization they don't coordinate.
 - The record leaves out phone numbers, what messages say and secret keys.
 - The admin summary brings the newest 200 records instead of all of them.
 

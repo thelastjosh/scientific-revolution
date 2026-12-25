@@ -61,7 +61,7 @@ import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
 import { registerAgentRoutes } from "./routes/agent-routes";
 import { registerHumanCheckRoutes } from "./human-check";
-import { assertUserOrganizationMember, mayInviteInto, visibleTaskHistory } from "./task-organization";
+import { assertUserOrganizationMember, isOrganizationMember, mayInviteInto, visibleTaskHistory } from "./task-organization";
 import {
   adminSendTestEmail,
   adminSendTestWorkspaceMessage,
@@ -334,8 +334,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(403).json({ message: "You can invite people into organizations you belong to." });
     }
 
-    const invite = await createInvite({
-      creatorUserId: req.userId,
+    const creatorUserId = req.userId;
+    const create = () => createInvite({
+      creatorUserId,
       organizationId,
       inviterRelationshipLabel: parsed.data.inviterRelationshipLabel ?? null,
       inviterContextSummary: parsed.data.inviterContextSummary ?? null,
@@ -346,6 +347,13 @@ export async function registerRoutes(app: Express): Promise<void> {
       maxUses: parsed.data.maxUses ?? null,
       expiresAt: parsed.data.expiresAtIso ? new Date(parsed.data.expiresAtIso) : null,
     });
+    // Only an admin can invite people into an organization they aren't in themselves.
+    const invite = organizationId && !(await isOrganizationMember(creatorUserId, organizationId))
+      ? await recordChange(
+          { actorUserId: creatorUserId, eventType: "invite_create", targetType: "organization", targetId: organizationId },
+          create,
+        )
+      : await create();
 
     let organizationName: string | null = null;
     if (invite.organizationId) {

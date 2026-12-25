@@ -15,6 +15,7 @@ const password = randomBytes(12).toString("hex");
 const phone = "+1 555 0142";
 const words = `Private words ${run}`;
 const orgId = `org-${run}`;
+const otherOrgId = `other-${run}`;
 const experimentKey = `test.${run}`;
 const sharedInvite = `sh-${run}-roles`;
 const chatId = "5550142000";
@@ -44,7 +45,7 @@ const { hashPassword } = await import("./auth");
 const { requireRole } = await import("./admin-access");
 const {
   adminEvents, channelCredentials, chatSessions, networkSensitiveApprovals, onboardingInvites, organizationAgents,
-  organizations, uiExperiments, users,
+  organizationMembers, organizations, uiExperiments, users,
 } = await import("@shared/schema");
 
 const db = getDb()!;
@@ -84,6 +85,7 @@ before(async () => {
   const passwordHash = await hashPassword(password);
   const roles = {
     member: "member", reviewer: "reviewer", listed: "member", admin: "admin", unrecorded: "admin", reader: "admin",
+    helper: "admin", lead: "admin",
   };
   const rows = await db.insert(users).values(
     Object.entries(roles).map(([name, role]) => ({
@@ -91,7 +93,13 @@ before(async () => {
     })),
   ).returning({ id: users.id, firstName: users.firstName });
   for (const r of rows) ids[r.firstName] = r.id;
-  await db.insert(organizations).values({ id: orgId, name: orgId });
+  await db.insert(organizations).values([orgId, otherOrgId].map((id) => ({ id, name: id })));
+  // Admins too, and in the organization the way an invite brings someone in, or as its coordinator.
+  await db.insert(organizationMembers).values([
+    { organizationId: orgId, userId: ids.helper!, role: "member" },
+    { organizationId: orgId, userId: ids.unrecorded!, role: "member" },
+    { organizationId: orgId, userId: ids.lead!, role: "coordinator" },
+  ]);
   await db.insert(uiExperiments).values({ key: experimentKey, label: "Test" });
   await db.insert(chatSessions).values({ userId: ids.member!, type: "workspace" });
   await db.insert(channelCredentials).values({
@@ -130,7 +138,8 @@ after(async () => {
   const everyone = Object.values(ids);
   await db.delete(adminEvents).where(inArray(adminEvents.actorUserId, everyone));
   await db.delete(onboardingInvites).where(eq(onboardingInvites.token, sharedInvite));
-  await db.delete(organizations).where(eq(organizations.id, orgId));
+  await db.delete(onboardingInvites).where(inArray(onboardingInvites.creatorUserId, everyone));
+  await db.delete(organizations).where(inArray(organizations.id, [orgId, otherOrgId]));
   await db.delete(uiExperiments).where(eq(uiExperiments.key, experimentKey));
   await db.delete(users).where(inArray(users.id, everyone));
   await (db.$client as unknown as { end(): Promise<void> }).end();
@@ -327,6 +336,52 @@ test("every change made through an admin route is recorded, without anything pri
   }
 });
 
+test("outside the admin pages, what someone does only because they're an admin is recorded", async () => {
+  const agentPath = `/api/org/${orgId}/network-agent`;
+  const settings = (name: string) => ({ runtimeKind: "test", baseUrl: `https://key:${run}@example.org/${name}` });
+  const steps = (name: string): [string, string, object?][] => [
+    ["PUT", agentPath, settings(name)],
+    ["GET", `/api/org/${orgId}/network-events`],
+    ["POST", "/api/invites", { organizationId: otherOrgId, firstName: words }],
+    ["POST", "/api/invites", { organizationId: orgId }],
+    ["POST", "/api/invites", {}],
+  ];
+  const nothing = { targetType: null, targetId: null, payload: null };
+  const invited = { eventType: "invite_create", targetType: "organization", targetId: otherOrgId, payload: null };
+  const expected: Record<string, object[]> = {
+    // In the organization as a plain member, which opens neither its agent nor its messages.
+    helper: [
+      {
+        eventType: "agent_settings_change", targetType: "organization", targetId: orgId,
+        payload: { runtimeKind: "test" },
+      },
+      { eventType: "network_events_read", ...nothing },
+      invited,
+    ],
+    // Its coordinator, who could do the first two without being an admin.
+    lead: [invited],
+  };
+  for (const [name, record] of Object.entries(expected)) {
+    for (const [method, path, body] of steps(name)) {
+      const r = await call(method, path, name, body);
+      assert.equal(r.status, method === "POST" ? 201 : 200, `${name} ${path} ${r.body}`);
+      if (method === "GET") assert.ok(r.body.includes(words), "there were messages to read");
+    }
+    assert.deepEqual(await recordOf(name), record, name);
+    const [agent] = await db.select().from(organizationAgents).where(eq(organizationAgents.organizationId, orgId));
+    assert.equal(agent!.baseUrl, settings(name).baseUrl);
+  }
+});
+
+test("an admin closing their own invite isn't recorded as closing a shared one", async () => {
+  const { invite } = JSON.parse((await call("POST", "/api/invites", "helper", {})).body);
+  const already = await recordOf("helper");
+  assert.equal((await call("POST", `/api/invites/${invite.token}/revoke`, "helper", {})).status, 200);
+  const [closed] = await db.select().from(onboardingInvites).where(eq(onboardingInvites.token, invite.token));
+  assert.ok(closed!.revokedAt);
+  assert.deepEqual(await recordOf("helper"), already);
+});
+
 test("reading people's details is recorded, once each time", async () => {
   for (const name of ["reviewer", "listed", "reader"]) {
     await db.delete(adminEvents).where(eq(adminEvents.actorUserId, ids[name]!));
@@ -384,6 +439,9 @@ test("if it can't be recorded, a change isn't made and a read goes on", async ()
   try {
     await db.update(users).set({ phoneNumber: null }).where(eq(users.id, ids.listed!));
     await db.update(onboardingInvites).set({ revokedAt: null }).where(eq(onboardingInvites.token, sharedInvite));
+    const agent = async () =>
+      (await db.select().from(organizationAgents).where(eq(organizationAgents.organizationId, orgId)))[0]!;
+    const agentBefore = await agent();
     outside = [];
     const refused = [
       await call("PATCH", `/api/admin/members/${ids.listed}/contact`, "unrecorded", { phoneNumber: phone }),
@@ -396,18 +454,26 @@ test("if it can't be recorded, a change isn't made and a read goes on", async ()
       await call("POST", `/api/admin/members/${ids.member}/notify-test`, "unrecorded", { channel: "telegram" }),
       await call("POST", `/api/admin/network/agents/${orgId}/ping`, "unrecorded", {}),
       await call("POST", `/api/invites/${sharedInvite}/revoke`, "unrecorded", {}),
+      await call("PUT", `/api/org/${orgId}/network-agent`, "unrecorded", {
+        runtimeKind: "changed", baseUrl: "https://example.org/changed",
+      }),
+      await call("POST", "/api/invites", "unrecorded", { organizationId: otherOrgId, email: address("guest") }),
     ];
     assert.deepEqual(refused.map((r) => r.status), refused.map(() => 503));
     for (const r of refused) assert.match(JSON.parse(r.body).message, /didn't make it/);
     assert.deepEqual(outside, [], "nothing went out");
     const [invite] = await db.select().from(onboardingInvites).where(eq(onboardingInvites.token, sharedInvite));
     assert.equal(invite!.revokedAt, null);
+    assert.deepEqual(await agent(), agentBefore);
+    const made = await db.select().from(onboardingInvites).where(eq(onboardingInvites.creatorUserId, ids.unrecorded!));
+    assert.deepEqual(made, []);
     const [listed] = await db.select().from(users).where(eq(users.id, ids.listed!));
     assert.equal(listed!.phoneNumber, null);
     const [experiment] = await db.select().from(uiExperiments).where(eq(uiExperiments.key, experimentKey));
     assert.equal(experiment!.variant, "variant_b");
 
-    const reads = ["/api/admin/summary", "/api/fellowship/people", "/api/users", "/api/profiles", "/api/dashboard"];
+    const reads = ["/api/admin/summary", "/api/fellowship/people", "/api/users", "/api/profiles", "/api/dashboard",
+      `/api/org/${orgId}/network-events`];
     for (const path of reads) {
       assert.equal((await call("GET", path, "unrecorded")).status, 200, path);
     }

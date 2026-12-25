@@ -53,8 +53,9 @@ async function verifyAgentForOrganization(req: Request, organizationId: string) 
 /**
  * Every invite makes its redeemer a "member", so that role alone doesn't open an
  * organization's messages or agent settings. Those need a role we gave by hand, or an admin.
+ * Gives back which of the two it was: what someone does only because they're an admin is recorded.
  */
-async function assertOrgCoordinator(req: Request, organizationId: string): Promise<void> {
+async function assertOrgCoordinator(req: Request, organizationId: string): Promise<"coordinator" | "admin"> {
   if (!req.userId) {
     const err = new Error("Sign in required");
     (err as { status?: number }).status = 401;
@@ -81,11 +82,13 @@ async function assertOrgCoordinator(req: Request, organizationId: string): Promi
     (err as { status?: number }).status = 403;
     throw err;
   }
-  if (rows[0].role === "member" && !(req.user && isAdminUser(req.user))) {
+  if (rows[0].role !== "member") return "coordinator";
+  if (!req.user || !isAdminUser(req.user)) {
     const err = new Error("Organization coordinator access required");
     (err as { status?: number }).status = 403;
     throw err;
   }
+  return "admin";
 }
 
 const adminCreateAgentSchema = z.object({
@@ -435,18 +438,27 @@ export function registerNetworkRoutes(app: Express): void {
   });
 
   app.put("/api/org/:organizationId/network-agent", async (req: Request, res: Response) => {
-    await assertOrgCoordinator(req, req.params.organizationId);
+    const { organizationId } = req.params;
+    const actingAs = await assertOrgCoordinator(req, organizationId);
     const parsed = orgRegisterSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    const out = await upsertOrganizationAgent({
-      organizationId: req.params.organizationId,
-      runtimeKind: parsed.data.runtimeKind,
-      baseUrl: parsed.data.baseUrl,
-      capabilityManifest: parsed.data.capabilityManifest,
-      managedBy: parsed.data.managedBy,
-    });
+    const { runtimeKind, baseUrl, capabilityManifest, managedBy } = parsed.data;
+    const save = () =>
+      upsertOrganizationAgent({ organizationId, runtimeKind, baseUrl, capabilityManifest, managedBy });
+    const out = actingAs === "admin"
+      ? await recordChange(
+          {
+            actorUserId: req.userId,
+            eventType: "agent_settings_change",
+            targetType: "organization",
+            targetId: organizationId,
+            payload: { runtimeKind },
+          },
+          save,
+        )
+      : await save();
     return res.json({
       agent: {
         id: out.agent.id,
@@ -465,9 +477,10 @@ export function registerNetworkRoutes(app: Express): void {
   });
 
   app.get("/api/org/:organizationId/network-events", async (req: Request, res: Response) => {
-    await assertOrgCoordinator(req, req.params.organizationId);
+    const actingAs = await assertOrgCoordinator(req, req.params.organizationId);
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
     const events = await listCommunicationEventsForOrg(req.params.organizationId, limit);
+    if (actingAs === "admin") await recordRead(req.userId, "network_events_read");
     res.json({
       events: events.map((e) => ({
         id: e.id,
