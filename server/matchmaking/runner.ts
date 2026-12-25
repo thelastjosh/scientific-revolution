@@ -248,10 +248,10 @@ async function createProposal(input: {
 export async function getTaskMatchmakingStatus(taskId: string): Promise<TaskMatchmakingStatus> {
   const db = getDb();
   if (!db) {
-    return { latestRun: null, pendingProposal: null, waitingForMatch: false };
+    return { latestRun: null, pendingProposal: null, waitingForMatch: false, lastOffer: null };
   }
 
-  const [runRows, pending] = await Promise.all([
+  const [runRows, pending, offerRows] = await Promise.all([
     db
       .select()
       .from(matchmakingRuns)
@@ -259,6 +259,12 @@ export async function getTaskMatchmakingStatus(taskId: string): Promise<TaskMatc
       .orderBy(desc(matchmakingRuns.createdAt))
       .limit(1),
     getPendingProposal(taskId),
+    db
+      .select({ status: matchmakingProposals.status, expiresAt: matchmakingProposals.expiresAt })
+      .from(matchmakingProposals)
+      .where(eq(matchmakingProposals.taskId, taskId))
+      .orderBy(desc(matchmakingProposals.createdAt))
+      .limit(1),
   ]);
 
   const latestRun = runRows[0] ? runToSummary(runRows[0]) : null;
@@ -266,7 +272,10 @@ export async function getTaskMatchmakingStatus(taskId: string): Promise<TaskMatc
   const waitingForMatch =
     latestRun?.decision === "wait" && !pendingProposal;
 
-  return { latestRun, pendingProposal, waitingForMatch };
+  const newest = offerRows[0] ? offerStatus(offerRows[0]) : null;
+  const lastOffer = pendingProposal || newest === "pending" ? null : newest;
+
+  return { latestRun, pendingProposal, waitingForMatch, lastOffer };
 }
 
 export async function runMatchmakingForTask(input: {
