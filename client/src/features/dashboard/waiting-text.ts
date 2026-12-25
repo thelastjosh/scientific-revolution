@@ -1,3 +1,5 @@
+import type { TaskMatchmakingStatus } from "@shared/matchmaking";
+
 /**
  * What a task's owner reads while the task waits for a match.
  *
@@ -22,6 +24,8 @@ const WAITING_TEXT: [reason: RegExp, text: string][] = [
   ],
 ];
 
-export function waitingText(reason: string | undefined): string {
-  return WAITING_TEXT.find(([known]) => reason && known.test(reason))?.[1] ?? GENERAL;
+export function waitingText(reason: string | undefined, lastOffer: TaskMatchmakingStatus["lastOffer"]): string {
+  const text = WAITING_TEXT.find(([known]) => reason && known.test(reason))?.[1] ?? GENERAL;
+  // The person who said no did fit.
+  return lastOffer === "declined" ? text.replace("Nobody we know", "Nobody else we know") : text;
 }

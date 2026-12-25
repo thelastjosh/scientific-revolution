@@ -12,8 +12,34 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - A waiting task now says why: nobody we know is a good fit yet, more than one person fits about equally well, or there's nobody new to ask right now.
 - It also says what you can do, such as describing the skills the task needs and submitting it again.
-- If the last offer ran out or was turned down, you still see that first.
+- If the last offer ran out or was turned down, you still see that first. After a no, it says nobody else we know is a good fit yet.
 - The admin page still shows the matcher's own reasons.
+## December 25, 2026 · "Why you", in words that mean something
+
+**Where it came from.** Reading the email that offers someone a task the way a volunteer would. Under "Why you" it said things like "skill overlap score 0.21". Those are the matcher's notes to us. To the person reading, they explain nothing, and they sound like a grade.
+
+**What we weighed.**
+
+- *How much to claim.* The matcher looks for words that a task and your profile share. "You're a great fit" would promise more than that, so the email says the task touches on skills or interests in your profile.
+- *Reasons we haven't put into words yet.* We could show them as they are, or leave them out. We leave them out, so a new way of matching can't put its own notes in your inbox.
+
+**What changed.**
+
+- "Why you" now says that the task touches on skills or interests in your profile, that it comes from an organization you belong to, or both.
+- Scores no longer reach the email. If there's nothing we can say plainly, there is no "Why you".
+- The admin page still shows the matcher's own notes, because there they help.
+
+## December 25, 2026 · A task's owner gets what the page needs
+
+**Where it came from.** Reviewing "We tell you when an offer falls through", which settled that the page talks about the offer and not about the person. We went through the matching code to give it one clear answer to "what does a task's owner need?"
+
+**What we weighed.** We could have kept one full record and picked from it on the page. We chose to write down the short list the page uses, and send that. It's easier to read, and anything new has to be added on purpose.
+
+**What changed.**
+
+- For a task's owner, matching now comes down to this: whether an offer is open and until when, how the last one ended, and why there's no match yet.
+- An organization's message log notes that a match offer went out, and leaves the details between us and the person who got it.
+- Admins see the same matching numbers and runs as before. Nothing on the page looks different.
 
 ## December 25, 2026 · The same kind words on the network admin pages
 

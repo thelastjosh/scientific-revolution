@@ -4,7 +4,6 @@ import type {
   MatchmakingInput,
   MatchmakingOutput,
   MatchmakingProposalSummary,
-  MatchmakingRunSummary,
   MatchmakingTrigger,
   TaskMatchmakingStatus,
 } from "@shared/matchmaking";
@@ -34,30 +33,11 @@ function confidenceToStored(confidence: number): number {
   return Math.round(Math.max(0, Math.min(1, confidence)) * 1000);
 }
 
-function confidenceFromStored(stored: number): number {
-  return stored / 1000;
-}
-
 function excerpt(text: string | null | undefined, maxLen = 500): string | null {
   if (!text) return null;
   const t = text.trim();
   if (t.length <= maxLen) return t;
   return `${t.slice(0, maxLen)}…`;
-}
-
-function runToSummary(row: typeof matchmakingRuns.$inferSelect): MatchmakingRunSummary {
-  return {
-    id: row.id,
-    taskId: row.taskId,
-    moduleId: row.moduleId,
-    moduleVersion: row.moduleVersion,
-    decision: row.decision,
-    proposedUserId: row.proposedUserId ?? null,
-    confidence: confidenceFromStored(row.confidence),
-    reasons: row.reasons ?? [],
-    trigger: row.trigger,
-    createdAt: row.createdAt.toISOString(),
-  };
 }
 
 /**
@@ -245,6 +225,7 @@ async function createProposal(input: {
   return rows[0]!;
 }
 
+/** For the task's owner. Admins read runs from metrics-service.ts. */
 export async function getTaskMatchmakingStatus(taskId: string): Promise<TaskMatchmakingStatus> {
   const db = getDb();
   if (!db) {
@@ -267,8 +248,11 @@ export async function getTaskMatchmakingStatus(taskId: string): Promise<TaskMatc
       .limit(1),
   ]);
 
-  const latestRun = runRows[0] ? runToSummary(runRows[0]) : null;
-  const pendingProposal = pending ? proposalToSummary(pending) : null;
+  const run = runRows[0];
+  const latestRun = run
+    ? { id: run.id, decision: run.decision, reasons: run.decision === "wait" ? (run.reasons ?? []).slice(0, 1) : [] }
+    : null;
+  const pendingProposal = pending ? { expiresAt: pending.expiresAt.toISOString() } : null;
   const waitingForMatch =
     latestRun?.decision === "wait" && !pendingProposal;
 

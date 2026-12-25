@@ -24,7 +24,7 @@ function reasonFor(candidates: MatchmakingCandidate[], excludedUserIds: string[]
   return output.reasons[0]!;
 }
 
-const general = waitingText(undefined);
+const general = waitingText(undefined, null);
 const cases = {
   "nobody fits": [reasonFor([person("baker", "sourdough")]), /Nobody we know is a good fit yet/],
   "several fit equally well": [reasonFor([person("one", "beehives"), person("two", "beehives")]), /More than one person fits about equally well/],
@@ -33,7 +33,7 @@ const cases = {
 
 for (const [name, [reason, words]] of Object.entries(cases)) {
   test(`${name}: plain words, not the matcher's`, () => {
-    const text = waitingText(reason);
+    const text = waitingText(reason, null);
     assert.match(text, words);
     assert.notEqual(text, general);
     assert.doesNotMatch(text, /\d|score|threshold|margin|candidate|rules/i);
@@ -42,7 +42,13 @@ for (const [name, [reason, words]] of Object.entries(cases)) {
 
 test("a reason we have no words for never shows", () => {
   for (const reason of ["rules-v0.2: vetoed at 0.41", "The top score 0.10 was low", "", undefined]) {
-    assert.equal(waitingText(reason), general);
+    assert.equal(waitingText(reason, null), general);
   }
   assert.doesNotMatch(general, /\d|score|threshold|margin|candidate|rules/i);
+});
+
+test("after a no, it doesn't say that nobody fits", () => {
+  const [reason] = cases["nobody fits"];
+  assert.match(waitingText(reason, "declined"), /Nobody else we know is a good fit yet/);
+  assert.match(waitingText(reason, "expired"), /Nobody we know is a good fit yet/, "they can still be asked");
 });
