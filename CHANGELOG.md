@@ -2,6 +2,17 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · The same kind words on the network admin pages
+
+**Where it came from.** Tidying up after "Kinder errors, and steadier invites, offers and links". The pages where admins look after organizations' agents and approvals still had their own way of answering when something went wrong.
+
+**What we weighed.** We could have reworded each page's answer, but then there would be eight answers to keep in step. We removed the separate handling instead, so these pages rely on the shared reply like the rest of Sourceful.
+
+**What changed.**
+
+- When something breaks on our side, the network admin pages say so in the same words as everywhere else, and ask you to try again in a moment.
+- Answers that help you fix something, such as "Organization not found" or "Approval not found or already resolved", read as before.
+
 ## December 25, 2026 · Give someone a role from the admin page
 
 **Where it came from.** Josh Tan asked for admin access to belong to people rather than to a shared password. That works now, but making someone a reviewer still meant changing the database by hand, which few people can do and anyone can get wrong.
