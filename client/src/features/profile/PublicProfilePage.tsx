@@ -1,178 +1,193 @@
+import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useRoute } from "wouter";
-import { ArrowLeft, FileText, ChevronRight, Award } from "lucide-react";
-import profile1 from "@/assets/images/profile-1.png";
-import profile2 from "@/assets/images/profile-2.png";
-import profile3 from "@/assets/images/profile-3.png";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/features/auth/auth-context";
+import { fetchMe } from "@/lib/auth-api";
+import { fetchDashboard } from "@/lib/dashboard-api";
+import type { FellowshipPerson } from "@shared/fellowship-pilot";
 
-export default function PublicProfile() {
-  const [, params] = useRoute("/node/:id");
-  const id = params?.id || "unknown";
-  const name = id.replace(/-/g, " ");
-  
-  // Decide which avatar to show based on ID
-  let avatar = "";
-  if (id === 'sarah') avatar = profile1;
-  else if (id === 'aadi') avatar = profile2;
-  else if (id === 'chen') avatar = profile3;
+const btnCls = "rounded-none uppercase tracking-wider text-xs";
 
+type Section = { title: string; text: string };
+
+type Person = {
+  name: string;
+  isYou: boolean;
+  /** Missing when the viewer may only see the name. */
+  email?: string;
+  joinedAt?: string;
+  sections: Section[];
+};
+
+/** Leaves out empty sections, and ones that only repeat the start of another (a bio is often copied from the profile). */
+function toSections(entries: [title: string, text: string | null | undefined][]): Section[] {
+  const filled = entries
+    .map(([title, text]) => ({ title, text: text?.trim() ?? "" }))
+    .filter((s) => s.text);
+  return filled.filter((s, i) => {
+    const start = s.text.replace(/…$/, "");
+    return !filled.some(
+      (other, j) =>
+        j !== i && other.text.startsWith(start) && (other.text.length > s.text.length || j < i),
+    );
+  });
+}
+
+/** Everyone from the fellowship call, or nobody when the viewer isn't a reviewer. */
+async function fetchFellowshipPeople(): Promise<FellowshipPerson[]> {
+  const r = await fetch("/api/fellowship/people", { credentials: "include", cache: "no-store" });
+  if (r.status === 401 || r.status === 403) return [];
+  if (!r.ok) throw new Error(`Fellowship list failed (${r.status})`);
+  return ((await r.json()) as { people: FellowshipPerson[] }).people;
+}
+
+/**
+ * Built only from what the server already sends this viewer, so this page can't
+ * show anyone more than the dashboard and the fellowship review page do.
+ */
+async function loadPerson(id: string, viewerId: string): Promise<Person | null> {
+  if (id === viewerId) {
+    // Ask again, in case they edited their profile since signing in.
+    const me = await fetchMe();
+    if (!me) throw new Error("Signed out");
+    return {
+      name: `${me.firstName} ${me.lastName}`,
+      isYou: true,
+      email: me.email,
+      sections: toSections([
+        ["About", me.bio],
+        ["Profile", me.profileMarkdown],
+        ["Relationships", me.relationshipMarkdown],
+        ["Skills", me.skillMarkdown],
+      ]),
+    };
+  }
+  const [{ people }, fellowship] = await Promise.all([fetchDashboard(), fetchFellowshipPeople()]);
+  const member = people.find((p) => p.id === id);
+  if (!member) return null;
+  const applicant = fellowship.find((p) => p.userId === id);
+  return {
+    name: `${member.firstName} ${member.lastName}`,
+    isYou: false,
+    email: member.email ?? applicant?.email,
+    joinedAt: applicant?.joinedAt,
+    sections: toSections([
+      ["About", member.bio ?? applicant?.bio],
+      ["From their profile", applicant?.profileExcerpt],
+    ]),
+  };
+}
+
+function Page({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-background text-foreground font-mono p-4 md:p-8">
-      <div className="max-w-4xl mx-auto">
-        <header className="mb-8 flex items-center justify-between">
-          <Link href="/dashboard">
-            <span className="flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors group cursor-pointer">
-              <ArrowLeft className="w-4 h-4 mr-2 group-hover:-translate-x-1 transition-transform" />
-              BACK TO DASHBOARD
-            </span>
-          </Link>
-          <div className="text-xs font-bold uppercase tracking-widest border border-border px-2 py-1">
-            Public Node Data
-          </div>
-        </header>
-
-        <div className="flex flex-col md:flex-row md:items-center gap-6 mb-12 border-b border-border pb-8">
-          <div className="w-24 h-24 border-2 border-foreground overflow-hidden bg-secondary flex items-center justify-center text-3xl font-bold uppercase shrink-0">
-            {avatar ? (
-              <img src={avatar} alt={name} className="w-full h-full object-cover filter grayscale contrast-125" />
-            ) : (
-              name.substring(0, 2)
-            )}
-          </div>
-          <div className="flex-1">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-              <div>
-                <h1 className="text-3xl md:text-4xl font-bold uppercase tracking-tighter">{name}</h1>
-                <div className="text-xs text-muted-foreground mt-3 flex items-center gap-4">
-                   <span className="bg-secondary px-2 py-1 border border-border">NODE ID: {id.toUpperCase()}</span>
-                   <span className="text-green-600 dark:text-green-400 font-bold">● ACTIVE</span>
-                   <span className="border border-border px-2 py-1">{avatar ? 'INDIVIDUAL' : 'ORGANIZATION'}</span>
-                </div>
-              </div>
-              
-              <div className="flex items-start gap-3">
-                <button 
-                  onClick={() => alert(`Recognition sent to ${name}! They can choose to add it to their relationships.md.`)}
-                  className="flex items-center gap-2 border border-border px-4 py-3 bg-secondary/20 hover:bg-foreground hover:text-background transition-colors text-xs font-bold uppercase tracking-widest"
-                >
-                  <Award className="w-4 h-4" />
-                  Recognize
-                </button>
-
-                <div className="border border-border p-3 bg-secondary/5 text-right shrink-0">
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1">Advisory Impact</div>
-                  <div className="text-2xl font-mono font-bold">12</div>
-                  <div className="text-[8px] uppercase tracking-widest text-muted-foreground mt-1">Actions taken on advice</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-6">
-          <h2 className="text-lg font-bold uppercase tracking-widest mb-2">Public Manifests</h2>
-          
-          <SummaryCard 
-            title="profile.md" 
-            summary={`Core identity and capabilities for ${name}. Includes role definitions, clearance levels, and recent activity logs.`}
-            content={`# Profile: ${name.toUpperCase()}
-
-## Identity
-- **Node Type**: ${avatar ? 'Individual Contributor' : 'Organization / Collective'}
-- **Status**: Active
-- **Clearance**: Public / Level 1
-
-## Capabilities
-- Ecosystem Development
-- Resource Allocation
-- Domain Expertise
-- Peer Verification
-
-## Recent Activity
-- Initiated 4 new bounties in the past epoch
-- Validated 12 task completions
-- Updated operational guidelines
-`}
-          />
-          <SummaryCard 
-            title="relationship.md" 
-            summary={`Network graph mapping connections to peers, affiliated organizations, and mentorship trees.`}
-            content={`# Relationship
-
-## Affiliations
-- Core Network Node
-- Cross-chain Data Guild
-
-## Known Peers
-- Sarah
-- Aadi
-- Chen
-
-## Sub-orgs
-- Strategy Working Group
-- Operations Guild
-
-## Recognitions (Opt-In)
-- **Fast Responder Badge** from Sarah
-- **"Saved my deployment"** note from Aadi
-- **Architecture Pioneer** badge from Developer DAO
-`}
-          />
-          <SummaryCard 
-            title="skill.md" 
-            summary={`Agent operating instructions, technical directives, and operational windows for ${name}.`}
-            content={`# Agent Operating Instructions
-
-## Communication Protocols
-- **Style**: Direct, concise, zero pleasantries.
-- **Escalation**: Immediate upon blocking issues.
-- **Mode**: Async-first, sync only for critical architecture decisions.
-
-## Technical Directives
-- **Quality**: Strict adherence to formatting guidelines.
-- **Output**: Provide data without extensive explanation unless requested.
-
-## Operational Window
-- **Availability**: 24/7 via automated agent protocols.
-`}
-          />
-        </div>
-      </div>
-    </div>
+    <main className="min-h-screen p-6 bg-background text-foreground font-mono">
+      <title>Profile · Sourceful</title>
+      <meta name="robots" content="noindex" />
+      <div className="max-w-3xl mx-auto space-y-6">{children}</div>
+    </main>
   );
 }
 
-function SummaryCard({ title, summary, content }: { title: string, summary: string, content: string }) {
+function Notice({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
-    <div className="border border-border bg-card hover:border-foreground transition-colors p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 group">
-      <div>
-        <h3 className="font-bold uppercase tracking-widest flex items-center gap-2 mb-2 text-lg">
-          <FileText className="w-5 h-5" />
-          {title}
-        </h3>
-        <p className="text-sm text-muted-foreground">{summary}</p>
+    <Page>
+      <div className="border border-border p-6 space-y-4">
+        <h1 className="text-lg uppercase tracking-widest">{title}</h1>
+        <p className="text-sm">{text}</p>
+        {children}
       </div>
-      <Dialog>
-        <DialogTrigger asChild>
-          <button className="whitespace-nowrap flex items-center gap-2 border border-border px-4 py-3 text-xs font-bold uppercase tracking-widest hover:bg-foreground hover:text-background transition-colors">
-            View Full <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </button>
-        </DialogTrigger>
-        <DialogContent className="max-w-3xl h-[80vh] flex flex-col font-mono border-2 border-black dark:border-white rounded-none bg-background p-0">
-          <DialogHeader className="p-6 border-b border-border bg-secondary/30">
-            <DialogTitle className="uppercase tracking-widest">{title}</DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 p-6 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed">
-            {content}
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
+    </Page>
+  );
+}
+
+export default function PublicProfile() {
+  const [, params] = useRoute("/node/:id");
+  const id = params?.id ?? "";
+  const { user, loading, known, refresh } = useAuth();
+  const { data: person, isError, isFetching, refetch } = useQuery({
+    queryKey: ["person", user?.id, id],
+    queryFn: () => loadPerson(id, user!.id),
+    enabled: Boolean(user),
+    // Don't keep someone's details around after leaving the page.
+    gcTime: 0,
+  });
+
+  if (loading || (user && isFetching)) {
+    return (
+      <Page>
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </Page>
+    );
+  }
+  if (isError || (!user && !known)) {
+    return (
+      <Notice title="We couldn't load this profile" text="Something went wrong on our side. Please try again in a moment.">
+        <Button className={btnCls} onClick={() => void (user ? refetch() : refresh())}>
+          Try again
+        </Button>
+      </Notice>
+    );
+  }
+  if (!user) {
+    return (
+      <Notice
+        title="Sign in to see this profile"
+        text="Profiles are only for people with an account. Once you're signed in, open this link again."
+      >
+        <Button asChild className={btnCls}>
+          <Link href="/login">Sign in</Link>
+        </Button>
+      </Notice>
+    );
+  }
+  if (!person) {
+    return (
+      <Notice
+        title="We couldn't find that person"
+        text="The link may be incomplete, or they may no longer have an account."
+      >
+        <Button asChild className={btnCls}>
+          <Link href="/dashboard">Open your dashboard</Link>
+        </Button>
+      </Notice>
+    );
+  }
+
+  return (
+    <Page>
+      <Link href="/dashboard" className="text-xs text-muted-foreground underline hover:text-foreground">
+        Back to your dashboard
+      </Link>
+      <header className="space-y-1 border-b border-border pb-4">
+        <h1 className="text-xl font-semibold break-words">{person.name}</h1>
+        {person.email ? (
+          <p className="text-xs text-muted-foreground break-words">
+            {person.email}
+            {person.joinedAt ? ` · joined the fellowship list ${person.joinedAt.slice(0, 10)}` : null}
+          </p>
+        ) : null}
+        {person.isYou ? (
+          <p className="text-xs text-muted-foreground">
+            This is you. You can change it under Profile on your dashboard.
+          </p>
+        ) : null}
+      </header>
+      {person.sections.map((s) => (
+        <section key={s.title} className="space-y-2">
+          <h2 className="text-xs uppercase tracking-widest text-muted-foreground">{s.title}</h2>
+          <p className="text-sm whitespace-pre-wrap break-words">{s.text}</p>
+        </section>
+      ))}
+      {person.sections.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {person.isYou
+            ? "You haven't written anything here yet."
+            : person.email
+              ? "There's nothing more to show here yet."
+              : "You can see this person's name. The rest of their profile isn't shared with you."}
+        </p>
+      ) : null}
+    </Page>
+  );
 }
