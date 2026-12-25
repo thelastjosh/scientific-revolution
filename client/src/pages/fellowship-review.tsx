@@ -2,14 +2,10 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { csvCell } from "@/lib/csv";
 import type { FellowshipPerson } from "@shared/fellowship-pilot";
 
 const btnCls = "rounded-none uppercase tracking-wider text-[10px] h-7 px-2";
-
-function csvCell(v: unknown): string {
-  const s = v === null || v === undefined ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 export default function FellowshipReviewPage() {
   const [, setLocation] = useLocation();

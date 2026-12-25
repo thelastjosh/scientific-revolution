@@ -1,0 +1,10 @@
+{
+  "decision": "propose",
+  "proposedUserId": "user-infra",
+  "why": "This is Morgan's work, described by someone who doesn't know the names of the tools.",
+  "knownMisses": {
+    "rules-v0.1": {
+      "decision": "wait"
+    }
+  }
+}

@@ -6,7 +6,9 @@
     "lastName": "Chen",
     "bio": "Data engineer with PostgreSQL, ETL pipelines, and grants reporting experience.",
     "skillMarkdown": "Python, SQL, data hygiene, financial systems",
-    "organizationIds": ["unicef"]
+    "organizationIds": [
+      "brindlefax-relief"
+    ]
   },
   {
     "userId": "user-frontend",
@@ -15,7 +17,9 @@
     "lastName": "Rivera",
     "bio": "Frontend developer focused on React dashboards and accessibility.",
     "skillMarkdown": "React, TypeScript, UI design",
-    "organizationIds": ["public-ai"]
+    "organizationIds": [
+      "ombrelwick-commons"
+    ]
   },
   {
     "userId": "user-general",
@@ -33,6 +37,81 @@
     "lastName": "Patel",
     "bio": "Infrastructure and DevOps — Kubernetes, CI/CD, reliability.",
     "skillMarkdown": "kubernetes, terraform, monitoring, integration between systems",
-    "organizationIds": ["unicef"]
+    "organizationIds": [
+      "brindlefax-relief"
+    ]
+  },
+  {
+    "userId": "user-translator",
+    "email": "translator@example.com",
+    "firstName": "Inés",
+    "lastName": "Quillfeather",
+    "bio": "Translator between English and Spanish. Traductora de folletos y guías de salud al español.",
+    "skillMarkdown": "Spanish translation, plain language, proofreading",
+    "organizationIds": [
+      "quorvane-library"
+    ]
+  },
+  {
+    "userId": "user-ecologist",
+    "email": "ecologist@example.com",
+    "firstName": "Tobin",
+    "lastName": "Marshwood",
+    "bio": "Wetland ecologist who runs bird surveys and trains volunteer field teams.",
+    "skillMarkdown": "R, statistics, field surveys, species identification",
+    "organizationIds": [
+      "zellowmere-wetlands"
+    ]
+  },
+  {
+    "userId": "user-ecologist-2",
+    "email": "ecologist2@example.com",
+    "firstName": "Oona",
+    "lastName": "Reedham",
+    "bio": "Ecologist with ten years of wetland bird surveys and volunteer training.",
+    "skillMarkdown": "field surveys, species identification, mapping",
+    "organizationIds": [
+      "zellowmere-wetlands"
+    ]
+  },
+  {
+    "userId": "user-illustrator-a",
+    "email": "illustrator-a@example.com",
+    "firstName": "Wren",
+    "lastName": "Halloway",
+    "bio": "Children's book illustrator working in watercolor.",
+    "skillMarkdown": "illustration, watercolor, picture books",
+    "organizationIds": []
+  },
+  {
+    "userId": "user-illustrator-b",
+    "email": "illustrator-b@example.com",
+    "firstName": "Caspian",
+    "lastName": "Thorne",
+    "bio": "Children's book illustrator working in watercolor.",
+    "skillMarkdown": "illustration, watercolor, picture books",
+    "organizationIds": []
+  },
+  {
+    "userId": "user-newcomer",
+    "email": "newcomer@example.com",
+    "firstName": "Pip",
+    "lastName": "Larkspur",
+    "bio": null,
+    "skillMarkdown": null,
+    "organizationIds": [
+      "zellowmere-wetlands"
+    ]
+  },
+  {
+    "userId": "user-bookkeeper",
+    "email": "bookkeeper@example.com",
+    "firstName": "Greta",
+    "lastName": "Oxenby",
+    "bio": "Bookkeeper for small charities.",
+    "skillMarkdown": "payroll, invoices, annual accounts",
+    "organizationIds": [
+      "brindlefax-relief"
+    ]
   }
 ]

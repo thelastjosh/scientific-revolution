@@ -8,7 +8,7 @@ import type {
   MatchmakingTrigger,
   TaskMatchmakingStatus,
 } from "@shared/matchmaking";
-import type { NetworkTask } from "@shared/schema";
+import type { MatchmakingProposal, NetworkTask } from "@shared/schema";
 import {
   matchmakingProposals,
   matchmakingRuns,
@@ -18,6 +18,7 @@ import {
   users,
 } from "@shared/schema";
 import { getDb } from "../db";
+import { logFailure } from "../errors";
 import { getActiveMatchmaker } from "./registry";
 import {
   sendTaskMatchOfferEmail,
@@ -340,140 +341,128 @@ export async function submitTaskForMatching(input: {
   return { ok: true, decision: "wait", runId, status };
 }
 
-export async function acceptMatchProposal(input: {
-  token: string;
-}): Promise<
-  | { ok: true; taskId: string }
-  | { ok: false; status: number; message: string }
-> {
-  const db = getDb();
-  if (!db) return { ok: false, status: 503, message: "Database is not configured" };
+type Db = NonNullable<ReturnType<typeof getDb>>;
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type Refusal = { ok: false; status: number; message: string };
 
-  const proposalRows = await db
+/**
+ * An offer that's still open, and its task. Both are held until the transaction ends, so answers
+ * that arrive together are taken one at a time. Always the task first, or two answers could wait on each other.
+ */
+async function holdOpenOffer(tx: Tx, token: string) {
+  const [found] = await tx
+    .select({ taskId: matchmakingProposals.taskId })
+    .from(matchmakingProposals)
+    .where(eq(matchmakingProposals.token, token));
+  const [task] = found
+    ? await tx.select().from(networkTasks).where(eq(networkTasks.id, found.taskId)).for("update")
+    : [];
+  const [proposal] = await tx
     .select()
     .from(matchmakingProposals)
-    .where(eq(matchmakingProposals.token, input.token))
-    .limit(1);
-  const proposal = proposalRows[0];
-  if (!proposal) return { ok: false, status: 404, message: "Offer not found" };
+    .where(eq(matchmakingProposals.token, token))
+    .for("update");
+  if (!task || !proposal) return { ok: false, status: 404, message: "Offer not found" } satisfies Refusal;
   if (proposal.status !== "pending") {
-    return { ok: false, status: 400, message: `Offer already ${proposal.status}` };
+    return { ok: false, status: 400, message: `Offer already ${proposal.status}` } satisfies Refusal;
   }
-  if (proposal.expiresAt.getTime() < Date.now()) {
-    await db
-      .update(matchmakingProposals)
-      .set({ status: "expired", respondedAt: new Date() })
-      .where(eq(matchmakingProposals.id, proposal.id));
-    return { ok: false, status: 410, message: "Offer has expired" };
-  }
+  return { ok: true as const, task, proposal };
+}
 
-  const taskRows = await db
-    .select()
-    .from(networkTasks)
-    .where(eq(networkTasks.id, proposal.taskId))
-    .limit(1);
-  const task = taskRows[0];
-  if (!task) return { ok: false, status: 404, message: "Task not found" };
-
-  const previousStatus = task.status;
-  const hist = [
+function withAnswer(task: NetworkTask, kind: "match_accepted" | "match_declined", proposal: MatchmakingProposal) {
+  return [
     ...(task.history ?? []),
     {
-      kind: "match_accepted",
+      kind,
       at: new Date().toISOString(),
       candidateUserId: proposal.candidateUserId,
       proposalId: proposal.id,
     },
   ];
+}
 
-  const updatedRows = await db
-    .update(networkTasks)
-    .set({
-      assigneeUserId: proposal.candidateUserId,
-      status: "open",
-      history: hist,
-      updatedAt: new Date(),
-    })
-    .where(eq(networkTasks.id, task.id))
-    .returning();
-  const updated = updatedRows[0]!;
+export async function acceptMatchProposal(input: {
+  token: string;
+}): Promise<{ ok: true; taskId: string } | Refusal> {
+  const db = getDb();
+  if (!db) return { ok: false, status: 503, message: "Database is not configured" };
 
-  await db
-    .update(matchmakingProposals)
-    .set({
-      status: "accepted",
-      respondedAt: new Date(),
-      responseSource: "link",
-    })
-    .where(eq(matchmakingProposals.id, proposal.id));
+  const result = await db.transaction(async (tx) => {
+    const held = await holdOpenOffer(tx, input.token);
+    if (!held.ok) return held;
+    const { task, proposal } = held;
+    if (proposal.expiresAt.getTime() < Date.now()) {
+      await tx
+        .update(matchmakingProposals)
+        .set({ status: "expired", respondedAt: new Date() })
+        .where(eq(matchmakingProposals.id, proposal.id));
+      return { ok: false, status: 410, message: "Offer has expired" } satisfies Refusal;
+    }
+    if (task.status !== "draft" || task.assigneeUserId) {
+      return {
+        ok: false,
+        status: 409,
+        message: "This task has already found someone or moved on. Thank you for being willing to help.",
+      } satisfies Refusal;
+    }
+
+    const [updated] = await tx
+      .update(networkTasks)
+      .set({
+        assigneeUserId: proposal.candidateUserId,
+        status: "open",
+        history: withAnswer(task, "match_accepted", proposal),
+        updatedAt: new Date(),
+      })
+      .where(eq(networkTasks.id, task.id))
+      .returning();
+    await tx
+      .update(matchmakingProposals)
+      .set({ status: "accepted", respondedAt: new Date(), responseSource: "link" })
+      .where(eq(matchmakingProposals.id, proposal.id));
+    return { ok: true as const, task: updated!, previousStatus: task.status };
+  });
+  if (!result.ok) return result;
 
   try {
-    await sendTaskHandoffEmailIfNeeded({ task: updated, previousStatus });
+    await sendTaskHandoffEmailIfNeeded(result);
   } catch (e) {
-    console.error("[match-accept-handoff]", e);
+    logFailure("match-accept-handoff", e);
   }
 
-  return { ok: true, taskId: task.id };
+  return { ok: true, taskId: result.task.id };
 }
 
 export async function declineMatchProposal(input: {
   token: string;
-}): Promise<
-  | { ok: true; taskId: string; rerun: TaskMatchmakingStatus | null }
-  | { ok: false; status: number; message: string }
-> {
+}): Promise<{ ok: true; taskId: string; rerun: TaskMatchmakingStatus | null } | Refusal> {
   const db = getDb();
   if (!db) return { ok: false, status: 503, message: "Database is not configured" };
 
-  const proposalRows = await db
-    .select()
-    .from(matchmakingProposals)
-    .where(eq(matchmakingProposals.token, input.token))
-    .limit(1);
-  const proposal = proposalRows[0];
-  if (!proposal) return { ok: false, status: 404, message: "Offer not found" };
-  if (proposal.status !== "pending") {
-    return { ok: false, status: 400, message: `Offer already ${proposal.status}` };
-  }
+  const held = await db.transaction(async (tx) => {
+    const held = await holdOpenOffer(tx, input.token);
+    if (!held.ok) return held;
+    const { task, proposal } = held;
+    await tx
+      .update(matchmakingProposals)
+      .set({ status: "declined", respondedAt: new Date(), responseSource: "link" })
+      .where(eq(matchmakingProposals.id, proposal.id));
+    await tx
+      .update(networkTasks)
+      .set({ history: withAnswer(task, "match_declined", proposal), updatedAt: new Date() })
+      .where(eq(networkTasks.id, task.id));
+    return held;
+  });
+  if (!held.ok) return held;
 
-  await db
-    .update(matchmakingProposals)
-    .set({
-      status: "declined",
-      respondedAt: new Date(),
-      responseSource: "link",
-    })
-    .where(eq(matchmakingProposals.id, proposal.id));
-
-  const taskRows = await db
-    .select()
-    .from(networkTasks)
-    .where(eq(networkTasks.id, proposal.taskId))
-    .limit(1);
-  const task = taskRows[0];
-  if (!task) return { ok: true, taskId: proposal.taskId, rerun: null };
-
-  const hist = [
-    ...(task.history ?? []),
-    {
-      kind: "match_declined",
-      at: new Date().toISOString(),
-      candidateUserId: proposal.candidateUserId,
-      proposalId: proposal.id,
-    },
-  ];
-  await db
-    .update(networkTasks)
-    .set({ history: hist, updatedAt: new Date() })
-    .where(eq(networkTasks.id, task.id));
-
+  const { task } = held;
   let rerun: TaskMatchmakingStatus | null = null;
   if (RERUN_ON_DECLINE && task.status === "draft") {
     await runMatchmakingForTask({ task, trigger: "rerun" });
     rerun = await getTaskMatchmakingStatus(task.id);
   }
 
-  return { ok: true, taskId: proposal.taskId, rerun };
+  return { ok: true, taskId: task.id, rerun };
 }
 
 export async function getProposalByToken(token: string) {

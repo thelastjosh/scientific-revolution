@@ -1,5 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
-import { networkTasks, organizationMembers } from "@shared/schema";
+import { networkTasks, organizationMembers, organizations, type User } from "@shared/schema";
+import { isAdminUser } from "./admin-access";
 import { getDb } from "./db";
 
 export async function assertUserOrganizationMember(userId: string, organizationId: string): Promise<void> {
@@ -17,6 +18,23 @@ export async function assertUserOrganizationMember(userId: string, organizationI
     (err as { status?: number }).status = 403;
     throw err;
   }
+}
+
+/** The organizations someone may invite people into: their own, or every one for an admin. */
+export async function invitableOrganizationIds(user: User): Promise<string[]> {
+  const db = getDb();
+  if (!db) return [];
+  const rows = isAdminUser(user)
+    ? await db.select({ id: organizations.id }).from(organizations)
+    : await db
+        .select({ id: organizationMembers.organizationId })
+        .from(organizationMembers)
+        .where(eq(organizationMembers.userId, user.id));
+  return rows.map((r) => r.id);
+}
+
+export async function mayInviteInto(user: User, organizationId: string): Promise<boolean> {
+  return (await invitableOrganizationIds(user)).includes(organizationId);
 }
 
 export async function resolveOrganizationIdForTask(task: typeof networkTasks.$inferSelect): Promise<string | null> {
