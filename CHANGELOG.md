@@ -8,13 +8,13 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What we weighed.**
 
-- *A date or a note.* We could have picked a day and listed everyone who joined after it. But a day says nothing about what someone read. So we note it when they join from a page that tells them, and the list goes by that note.
+- *A date or a note.* We could have picked a day and listed everyone who joined after it. But a day says nothing about what someone read. So the page says when it has told someone, we note that as they join, and the list goes by that note.
 - *How to get on it.* The fellowship's page already asks people who are signed in if they want to join the list. That question is for them too, so a yes is all it takes.
 
 **What changed.**
 
-- People an agent introduced are on the list if the page told them who reads their profile before they joined. Everyone who joins through such a link from now on reads that first.
-- People who joined that way earlier aren't on it. If they open the fellowship's page, it asks them, and they're on the list after a yes.
+- People an agent introduced are on the list if the page told them who reads their profile before they joined. That's above the button to create an account or log in.
+- Everyone else who used such a link isn't on it, for example because they joined earlier or were signed in already. If they open the fellowship's page, it asks them, and they're on the list after a yes.
 - The help beside profile.md and the interviewer say so too.
 
 ## December 26, 2026 · Invites and agents that do what they say

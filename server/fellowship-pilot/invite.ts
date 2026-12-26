@@ -84,9 +84,8 @@ const madeByAgentDoor = and(
 )!;
 
 /**
- * What a redemption of an agent's fellowship invite keeps in `session_id`, which nothing else uses: the page said who
- * reads a profile before this person joined. Without it, they joined before we said so, and stay off the list until
- * they say yes on the fellowship's page.
+ * What a redemption of an agent's fellowship invite keeps in `session_id`, which nothing else uses: the page they
+ * joined from showed who reads a profile. Without it, they stay off the list until they say yes on the fellowship's page.
  */
 export const TOLD_WHO_READS = "told-who-reads";
 

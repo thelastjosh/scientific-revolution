@@ -76,9 +76,10 @@ async function insertInvite(row: Partial<typeof onboardingInvites.$inferInsert>)
   return token;
 }
 
-async function join(name: string, inviteToken?: string) {
+/** `toldWhoReads` is what our form sends when it showed who reads a profile. */
+async function join(name: string, inviteToken?: string, toldWhoReads = Boolean(inviteToken)) {
   const r = await call("/api/auth/register", "", {
-    email: address(name), password, firstName: "Ana", lastName: name, inviteToken,
+    email: address(name), password, firstName: "Ana", lastName: name, inviteToken, toldWhoReads,
   });
   assert.equal(r.status, 201, r.text);
   return { id: JSON.parse(r.text).user.id as string, cookie: r.cookie };
@@ -180,7 +181,7 @@ test("the ways an agent writes the fellowship all count, and logging in through 
   await join("member");
   assert.deepEqual(await listed("member"), []);
   const { invite } = await introduce("member", "Policy Fellowship");
-  assert.equal((await call("/api/auth/login", "", { email: address("member"), password, inviteToken: invite.token })).status, 200);
+  assert.equal((await call("/api/auth/login", "", { email: address("member"), password, inviteToken: invite.token, toldWhoReads: true })).status, 200);
   assert.equal((await listed("member"))[0]!.introducedByAgent, true);
 });
 
@@ -215,9 +216,8 @@ test("someone signed in joins the list with a yes, once, and is told where they 
 
 test("someone who joined through an agent's link before the page said who reads it is listed only after a yes", async () => {
   const { invite } = await introduce("untold", FELLOWSHIP_INVITE.token);
-  const { id, cookie } = await join("untold", invite.token);
-  // What joining left behind before we noted who was told.
-  await db.update(inviteRedemptions).set({ sessionId: null }).where(eq(inviteRedemptions.redeemerUserId, id));
+  // A page from before says nothing about it.
+  const { id, cookie } = await join("untold", invite.token, false);
   const you = async () => JSON.parse((await call("/api/fellowship/pilot", cookie)).text).you;
   const stillOff = async (when: string) => {
     assert.deepEqual(await listed("untold"), [], when);
@@ -228,7 +228,7 @@ test("someone who joined through an agent's link before the page said who reads 
   // Coming back through the same link doesn't change that, also not with the note sent along.
   await call("/api/auth/login", "", { email: address("untold"), password, inviteToken: invite.token });
   for (const sessionId of [undefined, "told-who-reads"]) {
-    await call("/api/onboarding/invite/apply", cookie, { inviteToken: invite.token, sessionId });
+    await call("/api/onboarding/invite/apply", cookie, { inviteToken: invite.token, sessionId, toldWhoReads: true });
   }
   await db.update(onboardingInvites).set({ maxUses: null }).where(eq(onboardingInvites.token, invite.token));
   await call("/api/onboarding/invite/apply", cookie, { inviteToken: invite.token, sessionId: "told-who-reads" });
@@ -238,6 +238,29 @@ test("someone who joined through an agent's link before the page said who reads 
   assert.deepEqual(await you(), { id, onList: true });
   // The question on the page doesn't mention the agent, so the list doesn't either.
   assert.equal((await listed("untold"))[0]!.introducedByAgent, false);
+});
+
+test("using an agent's link lists nobody unless the page says it told them, whichever way they use it", async () => {
+  const ways: Record<string, (token: string, email: string) => Promise<{ status: number; text: string }>> = {
+    register: (inviteToken, email) =>
+      call("/api/auth/register", "", { email, password, firstName: "Ana", lastName: "Way", inviteToken }),
+    login: async (inviteToken, email) => {
+      await join("way-login");
+      return call("/api/auth/login", "", { email, password, inviteToken });
+    },
+    apply: async (inviteToken) =>
+      call("/api/onboarding/invite/apply", (await join("way-apply")).cookie, { inviteToken, sessionId: "told-who-reads" }),
+    graduate: async (inviteToken) =>
+      call("/api/onboarding/graduate", (await join("way-graduate")).cookie, { messages: [], inviteToken }),
+  };
+  for (const [way, use] of Object.entries(ways)) {
+    const { invite } = await introduce(`way-${way}`, FELLOWSHIP_INVITE.token);
+    const r = await use(invite.token, address(`way-${way}`));
+    assert.ok(r.status < 300, `${way}: ${r.text}`);
+    const used = await db.select().from(inviteRedemptions).where(eq(inviteRedemptions.inviteToken, invite.token));
+    assert.deepEqual(used.map((u) => u.sessionId), [null], way);
+    assert.deepEqual(await listed(`way-${way}`), [], way);
+  }
 });
 
 test("someone introduced for something else isn't listed, and isn't told about reviewers", async () => {
@@ -296,7 +319,7 @@ test("people who join now through an older link, or one from before the descript
 test("someone who came in both ways is listed once, from the first day", async () => {
   const { invite } = await introduce("both", FELLOWSHIP_INVITE.token);
   const { id } = await join("both", FELLOWSHIP_INVITE.token);
-  await call("/api/auth/login", "", { email: address("both"), password, inviteToken: invite.token });
+  await call("/api/auth/login", "", { email: address("both"), password, inviteToken: invite.token, toldWhoReads: true });
   const [first, later] = ["2026-12-20T10:00:00.000Z", "2026-12-22T10:00:00.000Z"];
   const redemptions = await db.select().from(inviteRedemptions).where(eq(inviteRedemptions.redeemerUserId, id));
   assert.equal(redemptions.length, 2);

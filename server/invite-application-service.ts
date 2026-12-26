@@ -81,6 +81,8 @@ export async function applyInviteContextToUser(input: {
   userEmail: string;
   onboardingStep: string;
   sessionId?: string | null;
+  /** The page says it showed `whoWillRead` before they pressed the button. An older page doesn't, and can't. */
+  toldWhoReads?: boolean;
 }) {
   const db = getDb();
   if (!db) throw new Error("Database is not configured");
@@ -159,8 +161,10 @@ export async function applyInviteContextToUser(input: {
         inviteToken: input.inviteToken,
         redeemerUserId: input.userId,
         redeemerEmail: input.userEmail,
-        // `whoWillRead` was on the page they joined from. The reviewers' list asks for this.
-        sessionId: isAgentFellowshipInvite(invite) ? TOLD_WHO_READS : (input.sessionId ?? null),
+        // The reviewers' list goes by this, so only `toldWhoReads` may set it.
+        sessionId: isAgentFellowshipInvite(invite)
+          ? (input.toldWhoReads ? TOLD_WHO_READS : null)
+          : (input.sessionId ?? null),
       });
     } catch (e) {
       const err = e as { code?: string };

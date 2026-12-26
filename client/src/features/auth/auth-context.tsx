@@ -41,13 +41,14 @@ type AuthContextValue = {
   /** The page is hidden, and asks them to sign in again. */
   askToSignIn: boolean;
   refresh: () => Promise<void>;
-  login: (email: string, password: string, inviteToken?: string | null) => Promise<void>;
+  login: (email: string, password: string, inviteToken?: string | null, toldWhoReads?: boolean) => Promise<void>;
   register: (payload: {
     email: string;
     firstName: string;
     lastName: string;
     password: string;
     inviteToken?: string | null;
+    toldWhoReads?: boolean;
   }) => Promise<void>;
   logout: () => Promise<void>;
 };
@@ -220,9 +221,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const login = useCallback(
-    async (email: string, password: string, inviteToken?: string | null) => {
+    async (email: string, password: string, inviteToken?: string | null, toldWhoReads?: boolean) => {
       await findOutFirst();
-      const { user: u, inviteNotice } = await apiLogin(email, password, inviteToken);
+      const { user: u, inviteNotice } = await apiLogin(email, password, inviteToken, toldWhoReads);
       signedIn(u);
       sayWhyNoInvite(inviteNotice);
       if (startingFreshRef.current) await never();

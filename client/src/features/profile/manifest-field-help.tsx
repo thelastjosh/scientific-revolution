@@ -38,8 +38,8 @@ const HELP: Record<ManifestFieldId, Help> = {
         <p>
           If you're on the Public AI Policy Fellowship's list, its reviewers can read up to the first 6,000 characters.
           You're on it if you created an account or logged in on the fellowship's page or through its link, said yes to
-          joining there, or came in through the link we emailed you after an AI agent introduced you for it. If you
-          joined through that link before its page said who reads your profile, you're not on the list unless you say
+          joining there, or came in through the link we emailed you after an AI agent introduced you for it. If the
+          page didn't tell you who reads your profile before you joined that way, you're not on the list unless you say
           yes on the fellowship's page.
         </p>
         <p>
