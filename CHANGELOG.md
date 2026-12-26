@@ -18,6 +18,37 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - If you've been signed out while you were away, the page notices when you come back to it.
 - If we can't reach the server to check, the page stays as it is, and so does what you were typing.
 
+## December 26, 2026 · Back to the page you came for
+
+**Where it came from.** Reading through how signing in works. If someone sent you a link to a person's profile and you had to sign in first, you always ended up on your dashboard, and had to go and find the link again. The profile page even said so: "Once you're signed in, open this link again."
+
+**What we weighed.**
+
+- *Where to keep the page you came for.* Many sites put it in the address of the sign-in page. Then anyone can write a link that chooses where you go after signing in, and the address ends up in logs. We keep it in your browser's own history instead. The catch: if you open "Sign in" in a new tab, that tab doesn't know where you came from, and you land on the dashboard.
+- *Checking it anyway.* Only a page on Sourceful counts. Anything else, or the sign-in page itself, takes you to the dashboard.
+- *The admin page.* It didn't ask you to sign in, it only showed an error. Now it sends you to sign in, as the dashboard does. If you're signed in without being an admin, it says what it said before.
+
+**What changed.**
+
+- After signing in, you land on the page that asked you to. That also works if you go on to "Create one" and make an account. If no page asked, you land on your dashboard, as before.
+- The back button takes you back past signing in. It used to bring you back to the sign-in form, and from the dashboard you could go round in circles.
+- If you open the sign-in page when you're already signed in, you go straight on.
+
+## December 26, 2026 · A task knows its message went out, even on a bad day
+
+**Where it came from.** The review of "A task remembers every message we sent for it", a few entries below. It asked what happens when something goes wrong just after a message leaves. The answer was that the task could forget it had gone, and the same person could hear from us twice.
+
+**What we weighed.**
+
+- *What to write down first.* After sending, we wrote in our message log and then on the task. Now the task comes first, because that's the note everything else relies on. If the log can't be written, we still hear about it in our error log, and the task is right either way.
+- *Two people at once.* We could have put a "sending" mark on the task before each message. But if we stopped halfway, that mark would stay and hold back a message nobody had sent. Instead, requests that open the same task take turns, and only the first one sends.
+
+**What changed.**
+
+- Once a message has gone out, the task says so, even if our log fails.
+- If two requests open a task at the same moment, or a volunteer says yes just as you open it yourself, one email goes out.
+- If a message couldn't be sent, the task doesn't claim that it was, and opening it again tries again. That was already so, and now a test keeps it that way.
+
 ## December 26, 2026 · Every job beside someone's time off is kept
 
 **Where it came from.** The last review of "Your time off isn't a task", further down, found a sentence that says three things: "Ana will take Friday off, so the slides need sending and Bo will cover the desk." We found Bo's job, and the slides disappeared without a word.
