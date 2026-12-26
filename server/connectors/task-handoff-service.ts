@@ -1,5 +1,6 @@
 import type { ConnectorId } from "@shared/connectors/types";
 import type { networkTasks } from "@shared/schema";
+import { logFailure } from "../errors";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getCommTemplatesForOrg } from "../network-templates-service";
 import {
@@ -40,30 +41,37 @@ export async function sendConnectorHandoffsIfNeeded(input: {
     const sent = await conn.adapter.sendText({ address: conn.address, text });
     if (!sent.ok) continue;
 
-    const traceId = `handoff-${task.id}-${provider}-${Date.now()}`;
-    await appendCommunicationEvent({
-      organizationId: orgId,
-      traceId,
-      dedupeKey: `${provider}:handoff:${sent.externalId}`,
-      direction: "outbound",
-      channel: provider,
-      threadKey: `${provider}:${conn.address}:${sent.externalId}`,
-      taskId: task.id,
-      actorExternalHandle: conn.address,
-      body: `Handoff: ${task.title}`,
-      payload: { externalId: sent.externalId, provider },
-    });
-
-    const saved = await noteHandoff(
-      task.id,
-      {
-        kind: handoffHistoryKind(provider),
-        at: new Date().toISOString(),
-        to: conn.address,
-        externalId: sent.externalId,
-      },
-      { system: provider, id: `handoff:${sent.externalId}` },
-    );
-    if (saved) Object.assign(task, saved);
+    // It went out, whatever fails from here on. The task's own note comes first: reopening relies on it.
+    try {
+      const saved = await noteHandoff(
+        task.id,
+        {
+          kind: handoffHistoryKind(provider),
+          at: new Date().toISOString(),
+          to: conn.address,
+          externalId: sent.externalId,
+        },
+        { system: provider, id: `handoff:${sent.externalId}` },
+      );
+      if (saved) Object.assign(task, saved);
+    } catch (e) {
+      logFailure(`task-handoff/${provider}-note`, e);
+    }
+    try {
+      await appendCommunicationEvent({
+        organizationId: orgId,
+        traceId: `handoff-${task.id}-${provider}-${Date.now()}`,
+        dedupeKey: `${provider}:handoff:${sent.externalId}`,
+        direction: "outbound",
+        channel: provider,
+        threadKey: `${provider}:${conn.address}:${sent.externalId}`,
+        taskId: task.id,
+        actorExternalHandle: conn.address,
+        body: `Handoff: ${task.title}`,
+        payload: { externalId: sent.externalId, provider },
+      });
+    } catch (e) {
+      logFailure(`task-handoff/${provider}-log`, e);
+    }
   }
 }
