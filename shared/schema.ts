@@ -34,7 +34,7 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
-  /** Short bio / profile summary for dashboard and matching */
+  /** The start of `profileMarkdown` as last saved. For matching, see server/matchmaking/profile-text.ts. */
   bio: text("bio"),
   /** Full profile manifest markdown */
   profileMarkdown: text("profile_markdown"),

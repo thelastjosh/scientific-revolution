@@ -2,7 +2,7 @@ import type { MatchmakingInput, MatchmakingOutput } from "@shared/matchmaking";
 import { foldLetters, splitWords, wordForm } from "../word-forms";
 
 export const RULES_V01_ID = "rules-v0.1";
-export const RULES_V01_VERSION = "0.1.5";
+export const RULES_V01_VERSION = "0.1.6";
 
 const MIN_SCORE = 0.12;
 const MIN_MARGIN = 0.03;
@@ -31,6 +31,13 @@ const VERY_LONG_PROFILE_WORDS = 200;
 const LONG_PROFILE_LOSS = 0.2;
 /** With hundreds of words, sharing just one with a task is often chance. */
 const LONG_PROFILE_LOSS_ONE_WORD = 0.35;
+/**
+ * What a match loses when it takes the text of a link or a CV to find it. There are many words in a CV, and one that
+ * fits by chance shouldn't come before what someone says about themselves.
+ */
+const ADDITIONS_LOSS = 0.02;
+/** Lines that say nothing new, in one part. Nobody needs more, and the same line over and over would take very long. */
+const REPEATS_IN_A_PART = 50;
 
 /**
  * Words that say nothing about what a task needs or what a person can do.
@@ -215,16 +222,23 @@ function readProfile(profile: string): { pieces: string[][]; length: number } {
 
 /**
  * Every run of neighboring pieces that holds at most `maxWords`, and every piece by itself. A run that starts or
- * ends with a piece that isn't `useful` is left out: without that piece it says the same in fewer words.
+ * ends with a piece that isn't `useful` is left out: without that piece it says the same in fewer words. So is a run
+ * whose last piece only repeats what is in it.
  */
 function toParts(pieces: string[][], maxWords: number, useful = pieces.map(() => true)): Set<string>[] {
   const parts: Set<string>[] = [];
   for (let from = 0; from < pieces.length; from++) {
     if (!useful[from]) continue;
     const words = new Set<string>();
+    let repeats = 0;
     for (let to = from; to < pieces.length; to++) {
+      const before = words.size;
       for (const word of pieces[to]!) words.add(word);
       if (to > from && words.size > maxWords) break;
+      if (words.size === before) {
+        if (++repeats > REPEATS_IN_A_PART) break;
+        continue;
+      }
       if (useful[to]) parts.push(new Set(words));
     }
   }
@@ -322,6 +336,15 @@ function closestFit(task: TaskParts, profile: string): Fit {
   return best;
 }
 
+/** Someone's own words, or everything with the links and CVs they shared, whichever fits better. */
+function bestFit(task: TaskParts, { bio, additions, skillMarkdown }: MatchmakingInput["candidates"][number]): Fit {
+  const own = closestFit(task, [bio ?? "", skillMarkdown ?? ""].join("\n"));
+  if (!additions) return own;
+  const all = closestFit(task, [bio ?? "", additions, skillMarkdown ?? ""].join("\n"));
+  const score = all.score - ADDITIONS_LOSS;
+  return score > own.score ? { score, before: all.before - ADDITIONS_LOSS } : own;
+}
+
 /**
  * "Arabic translator" shares one word with "Translate a health leaflet into Arabic", and as six words that isn't
  * enough to be asked. In a short profile it can score 0.20, which also keeps it ahead of people who share a word
@@ -359,7 +382,7 @@ export function runRulesV01(input: MatchmakingInput): MatchmakingOutput {
   const scoreDetails: Record<string, string[]> = {};
 
   for (const candidate of eligible) {
-    const fit = closestFit(taskParts, [candidate.bio ?? "", candidate.skillMarkdown ?? ""].join("\n"));
+    const fit = bestFit(taskParts, candidate);
     let score = fit.score;
     const reasons: string[] = [];
 
