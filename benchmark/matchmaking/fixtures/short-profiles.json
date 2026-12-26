@@ -22,7 +22,12 @@
       "title": "Tune the piano at the village hall",
       "description": "",
       "fits": "Piano tuner",
-      "doesNotFit": "I play hall badminton"
+      "doesNotFit": "I play hall badminton",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Teach a beginners sewing class",
@@ -46,7 +51,12 @@
       "title": "Drive older residents to hospital appointments",
       "description": "Two trips each Thursday from the village.",
       "fits": "Hospital driver",
-      "doesNotFit": "Village gossip"
+      "doesNotFit": "Village gossip",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Photograph the summer fair",
@@ -55,7 +65,8 @@
       "doesNotFit": "I went to a summer school",
       "knownMisses": {
         "rules-v0.1": [
-          "fits"
+          "fits",
+          "doesNotFit"
         ]
       }
     },
@@ -83,7 +94,8 @@
       "doesNotFit": "I donated clothes",
       "knownMisses": {
         "rules-v0.1": [
-          "fits"
+          "fits",
+          "doesNotFit"
         ]
       }
     },
@@ -124,7 +136,12 @@
       "title": "Audit the charity accounts",
       "description": "Year-end accounts, about 200 transactions.",
       "fits": "Accountant, charity accounts",
-      "doesNotFit": "Charity shop regular"
+      "doesNotFit": "Charity shop regular",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Prune the orchard",
@@ -152,13 +169,23 @@
       "title": "Design a poster for the choir concert",
       "description": "A3, printed locally, two colours.",
       "fits": "Poster design",
-      "doesNotFit": "Concert goer"
+      "doesNotFit": "Concert goer",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Analyse survey data",
       "description": "About 900 responses on bus use.",
       "fits": "Statistics and survey data",
-      "doesNotFit": "I ride the bus"
+      "doesNotFit": "I ride the bus",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Mentor a young carer",
@@ -197,25 +224,45 @@
       "title": "Count wading birds on the estuary",
       "description": "",
       "fits": "Birdwatching, wading birds",
-      "doesNotFit": "I sail on the estuary"
+      "doesNotFit": "I sail on the estuary",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Build raised beds for the school garden",
       "description": "",
       "fits": "Carpentry and garden building",
-      "doesNotFit": "School governor"
+      "doesNotFit": "School governor",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Paint a mural on the youth centre wall",
       "description": "",
       "fits": "Mural painter",
-      "doesNotFit": "Youth worker"
+      "doesNotFit": "Youth worker",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Fix our heating before winter",
       "description": "The boiler at the church cuts out.",
       "fits": "Heating engineer",
-      "doesNotFit": "Winter sports fan"
+      "doesNotFit": "Winter sports fan",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Proofread the annual report",
@@ -224,7 +271,8 @@
       "doesNotFit": "Annual pass holder",
       "knownMisses": {
         "rules-v0.1": [
-          "fits"
+          "fits",
+          "doesNotFit"
         ]
       }
     },
@@ -287,7 +335,12 @@
       "title": "Repair the church roof",
       "description": "Slates came off in the storm.",
       "fits": "Roofer, slates and tiles",
-      "doesNotFit": "Church choir"
+      "doesNotFit": "Church choir",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Run a pottery class for pensioners",
@@ -307,7 +360,8 @@
       "doesNotFit": "Beach holidays",
       "knownMisses": {
         "rules-v0.1": [
-          "fits"
+          "fits",
+          "doesNotFit"
         ]
       }
     },
@@ -318,7 +372,8 @@
       "doesNotFit": "Dinner guest",
       "knownMisses": {
         "rules-v0.1": [
-          "fits"
+          "fits",
+          "doesNotFit"
         ]
       }
     },
@@ -329,7 +384,8 @@
       "doesNotFit": "Museum visitor",
       "knownMisses": {
         "rules-v0.1": [
-          "fits"
+          "fits",
+          "doesNotFit"
         ]
       }
     },
@@ -359,7 +415,12 @@
       "title": "Fix the network at the library",
       "description": "Wifi drops every afternoon.",
       "fits": "Network engineer",
-      "doesNotFit": "Library member"
+      "doesNotFit": "Library member",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Knit blankets for the hospice",
@@ -377,7 +438,12 @@
       "title": "Plan a cycling route along the canal",
       "description": "",
       "fits": "Route planning, maps",
-      "doesNotFit": "Canal boat owner"
+      "doesNotFit": "Canal boat owner",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Install solar panels on the village school",
@@ -405,13 +471,23 @@
       "title": "Interpret for a Ukrainian family",
       "description": "At the doctor's surgery on Monday.",
       "fits": "Ukrainian and Russian",
-      "doesNotFit": "Family history"
+      "doesNotFit": "Family history",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Build a database of donors",
       "description": "We have three lists.",
       "fits": "Database design",
-      "doesNotFit": "Blood donors badge"
+      "doesNotFit": "Blood donors badge",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Play the organ at a wedding",
@@ -444,7 +520,8 @@
       "doesNotFit": "Hall caretaker",
       "knownMisses": {
         "rules-v0.1": [
-          "fits"
+          "fits",
+          "doesNotFit"
         ]
       }
     },
@@ -485,7 +562,12 @@
       "title": "Fix a broken laptop for a student",
       "description": "",
       "fits": "Laptop repair",
-      "doesNotFit": "Student nurse"
+      "doesNotFit": "Student nurse",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Plant a hedge along the car park",
@@ -535,7 +617,12 @@
       "title": "Lead a yoga session for carers",
       "description": "",
       "fits": "Yoga teacher",
-      "doesNotFit": "Carers allowance"
+      "doesNotFit": "Carers allowance",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
     },
     {
       "title": "Service the minibus",

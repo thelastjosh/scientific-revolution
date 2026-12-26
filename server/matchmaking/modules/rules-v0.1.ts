@@ -14,9 +14,11 @@ const PIECE_WORDS = 8;
 const PROFILE_PART_WORDS = 16;
 /**
  * A shorter part counts as this long. Otherwise one word on a line of its own would look like a perfect fit, and
- * beat someone who says more. See `closestFit` for who is still asked with a shorter one.
+ * beat someone who says more. A few words can be all there is, though: see `shortPartLimit`.
  */
 const PROFILE_PART_COUNTS_AS = 6;
+/** The most a shorter part can score at its real length, in a profile that is just as short. */
+const SHORT_PART_LIMIT = 0.2;
 /** Up to this size a task is about one thing and is read whole. A longer one is also read in parts. */
 const TASK_PART_WORDS = 24;
 const TASK_PART_COUNTS_AS = 12;
@@ -94,44 +96,6 @@ const FILLER_WORDS = new Set(
   provides provided providing share shared learn learned become feel felt say said tell ask asked
   spend spent goes gone went happen happens wish believe
   friend friends idea ideas chance opportunity opportunities whatever whoever anyway
-  `
-    .trim()
-    .split(/\s+/),
-);
-
-/**
- * Words for where a task happens, who it is for or when, and a few that go with any task, such as "certificate".
- * In a profile of a few words they rarely say what the
- * person can do: "Youth club member" shares two words with "Write a grant application for the youth club", and
- * "Grant writing" only one. So a match on nothing else is judged more strictly, but it still counts.
- * Leave out a word that also names a kind of work: "garden", "health", "hospital", "food", "housing", "music".
- */
-const SETTING_WORDS = new Set(
-  `
-  school schools primary secondary nursery college university class classes classroom church
-  churches chapel mosque temple synagogue parish village villages town towns city cities street
-  neighborhood neighbourhood estate estuary canal river beach park hall centre center building
-  buildings library libraries museum museums hospice shelter office shop shops store cafe market
-  club clubs charity charities community society group groups committee trustees trustee council
-  board
-
-  child children kid kids boy boys girl girls youth young teenager teenagers student students
-  pupil pupils parent parents mother mothers father fathers family families carer carers
-  pensioner pensioners elderly older adults resident residents neighbor neighbors neighbour
-  neighbours member members guest guests visitor visitors customer customers client clients
-  donor donors supporter supporters leader leaders worker workers staff volunteer volunteers
-  refugee refugees
-
-  spring summer autumn winter january february march april may june july august september
-  october november december christmas easter annual yearly season seasonal holiday holidays
-
-  event events meeting meetings session sessions party wedding concert fair festival exhibition
-  trip trips visit visits lunch dinner
-
-  certificate certificates certified licence license licensed degree diploma qualified
-  qualification
-
-  donated donation donations bank bus page pages
   `
     .trim()
     .split(/\s+/),
@@ -220,9 +184,8 @@ function toTaskParts(task: MatchmakingInput["task"]): TaskParts {
  * How well the closest part of a profile fits the closest part of a task: the words they share, out of all the
  * words of both. Looking at parts means that whatever else a profile says can't hide the line that fits.
  *
- * "Arabic translator" shares one word with "Translate a health leaflet into Arabic", and as six words that isn't
- * enough. Judged as the two it is, it would beat people who say more. So a short part that names the work can
- * reach the limit for asking, but not go above it: they are asked when nobody fits better.
+ * A part of a few words is also judged at its real length, up to a limit, so that it doesn't beat people who
+ * say more.
  */
 function closestFit(task: TaskParts, profilePieces: string[][]): Fit {
   // Parts that touch the task with the same words differ only in size, and the smallest fits best.
@@ -235,6 +198,7 @@ function closestFit(task: TaskParts, profilePieces: string[][]): Fit {
   }
 
   const profileWords = new Set(profilePieces.flat()).size;
+  const limit = shortPartLimit(profileWords);
   const smallestTask = Math.min(...task.main.map(({ size }) => size));
   const inPart = new Uint16Array(task.sizes.length);
   let best: Fit = { score: 0, before: 0 };
@@ -243,11 +207,10 @@ function closestFit(task: TaskParts, profilePieces: string[][]): Fit {
     const most = shared.length;
     if (most / (Math.max(smallestTask, most) + size - most) <= best.score) continue;
 
-    const namesWork = shared.some((word) => !SETTING_WORDS.has(word));
     const compare = (both: number, taskSize: number) => {
       const asCounted = both / (taskSize + Math.max(size, PROFILE_PART_COUNTS_AS) - both);
       const asWritten = both / (taskSize + size - both);
-      const before = namesWork ? Math.max(asCounted, Math.min(asWritten, MIN_SCORE)) : asCounted;
+      const before = Math.max(asCounted, Math.min(asWritten, limit));
       if (before <= best.score) return;
       const score = afterLength(before, both, profileWords);
       if (score > best.score) best = { score, before };
@@ -265,6 +228,18 @@ function closestFit(task: TaskParts, profilePieces: string[][]): Fit {
     }
   }
   return best;
+}
+
+/**
+ * "Arabic translator" shares one word with "Translate a health leaflet into Arabic", and as six words that isn't
+ * enough to be asked. In a short profile it can score 0.20, which also keeps it ahead of people who share a word
+ * in passing. It comes down word by word as the profile grows, so that one more word hardly matters, and is
+ * down to the limit for asking where a long profile starts to lose a little itself.
+ */
+function shortPartLimit(profileWords: number): number {
+  const shortest = PROFILE_PART_COUNTS_AS - 1;
+  const full = clamp((profileWords - shortest) / (LONG_PROFILE_WORDS - shortest), 0, 1);
+  return SHORT_PART_LIMIT - (SHORT_PART_LIMIT - MIN_SCORE) * full;
 }
 
 /**
