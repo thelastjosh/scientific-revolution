@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -31,11 +31,21 @@ export default function FellowshipReviewPage() {
       .catch((e: Error) => setError({ status: 0, message: e.message }));
   }, []);
 
+  const [signingIn, setSigningIn] = useState(false);
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => void (open.current = false);
+  }, []);
+
   const signIn = async () => {
+    const state = returnHere();
+    setSigningIn(true);
     // If their session ended while this tab was open, we still think they're signed in, and the
     // sign-in page would send them straight back here. So ask again first.
     await refresh();
-    setLocation("/login", { state: returnHere() });
+    // They may have gone elsewhere while we asked.
+    if (open.current) setLocation("/login", { state });
   };
 
   const exportCsv = () => {
@@ -62,7 +72,11 @@ export default function FellowshipReviewPage() {
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
         {error.status === 401 ? (
-          <Button onClick={() => void signIn()} className="rounded-none uppercase tracking-wider text-xs">
+          <Button
+            onClick={() => void signIn()}
+            disabled={signingIn}
+            className="rounded-none uppercase tracking-wider text-xs"
+          >
             Sign in
           </Button>
         ) : null}
