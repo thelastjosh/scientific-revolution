@@ -19,23 +19,26 @@ function onDate(at: Date): string {
 }
 
 /**
- * That a volunteer said yes, and when. It is about that one offer, so it stays true if the task goes back to
- * draft, is offered again or is finished. It never says who.
+ * When a volunteer last said yes. That is about one offer, so what we say of it needs its date: the task may
+ * have gone back to draft, been offered again or been finished since. We never say who.
  */
-function yesText(history: Task["history"]): string | null {
+function lastYes(history: Task["history"]): Date | null {
   const yes = history.findLast((h) => h.kind === "match_accepted");
-  return yes ? `Someone we offered this task to said yes${onDate(new Date(String(yes.at)))}.` : null;
+  return yes ? new Date(String(yes.at)) : null;
 }
 
 /**
  * What a task's owner reads once someone has said yes, or an email reply came that we filed with the task.
- * The page shows this as one note, so with both, the yes comes first.
+ * The page shows this as one note, so with both, they go in the order they came.
  */
 export function confirmedReplyText(history: Task["history"]): string | null {
-  const yes = yesText(history);
+  const yes = lastYes(history);
   const reply = filedReplyText(history);
-  if (yes && !reply) return `${yes} This page doesn't show who it was.`;
-  return [yes, reply].filter(Boolean).join(" ") || null;
+  if (!yes) return reply;
+  const said = `Someone we offered this task to said yes${onDate(yes)}.`;
+  const lastReply = emailReplies(history).filter((r) => r.confirmed).at(-1);
+  if (lastReply && !(yes > lastReply.at)) return `${said} ${reply}`;
+  return `${reply ? `${reply} ` : ""}${said} This page doesn't show who it was.`;
 }
 
 /**
@@ -79,9 +82,17 @@ export function unconfirmedReplyText(history: Task["history"]): string | null {
   return `${came} If you're in touch with the person this task went to, ask them if they wrote. If they did, they can reply again from the address our email went to, or tell you directly.`;
 }
 
-/** The short line in the task list: about the reply that came last, or else that someone said yes. */
+/**
+ * The short line in the task list, about whichever came last: a reply or a yes. The yes has its date here too,
+ * or an old one would look like the answer to a newer offer.
+ */
 export function replyLine(history: Task["history"]): string | null {
+  const yes = lastYes(history);
+  const lastReply = emailReplies(history).at(-1);
+  if (yes && (!lastReply || yes > lastReply.at)) {
+    const day = Number.isNaN(yes.getTime()) ? "" : ` on ${yes.toLocaleDateString(undefined, { dateStyle: "medium" })}`;
+    return `Someone said yes${day}`;
+  }
   if (unconfirmedReplyText(history)) return "A reply came that we couldn't confirm";
-  if (filedReplyText(history)) return "A reply came";
-  return yesText(history) ? "Someone said yes" : null;
+  return filedReplyText(history) ? "A reply came" : null;
 }

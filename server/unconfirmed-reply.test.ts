@@ -182,7 +182,7 @@ test("after a real yes, the owner reads that someone said yes and when, and no n
     const yes = task.history.find((h) => h.kind === "match_accepted")!;
     said = `Someone we offered this task to said yes on ${shown(String(yes.at))}.`;
     assert.equal(confirmedReplyText(task.history), `${said} This page doesn't show who it was.`, path);
-    assert.equal(replyLine(task.history), "Someone said yes", path);
+    assert.equal(replyLine(task.history), `Someone said yes on ${day(String(yes.at))}`, path);
     for (const hidden of ["Maya", "Writer", address("volunteer")]) {
       assert.ok(!JSON.stringify(task).includes(hidden), `${path}: ${hidden}`);
     }
@@ -194,12 +194,16 @@ test("after a real yes, the owner reads that someone said yes and when, and no n
   });
   assert.equal(saved.status, 200);
   await answer(await offer(), "decline");
-  assert.ok(confirmedReplyText((await seen("/api/tasks")).history)!.startsWith(said));
+  const { history } = await seen("/api/tasks");
+  assert.deepEqual(history.map((h) => h.kind).filter((k) => String(k).startsWith("match_")), ["match_accepted", "match_declined"]);
+  assert.ok(confirmedReplyText(history)!.startsWith(said));
+  assert.match(replyLine(history)!, /^Someone said yes on .*\d/, "dated, so it isn't taken for the newer offer");
 });
 
 type Seen = { id: string; history: Record<string, unknown>[] };
 const reply = (at: unknown, extra = {}) => ({ kind: "email_reply_unconfirmed", at, ...extra });
 const shown = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const day = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
 const [first, last] = ["2026-12-20T09:00:00.000Z", "2026-12-24T15:30:00.000Z"];
 
 test("one reply: when it came, and what the owner can do", () => {
@@ -287,11 +291,32 @@ test("a yes, then replies: the list shows the reply, and the task shows both", (
   assert.doesNotMatch(text, /doesn't show who/, "a name is right there");
 });
 
+test("replies, then a yes: the list shows the yes, and the task shows both in that order", () => {
+  const said = `Someone we offered this task to said yes on ${shown(last)}. This page doesn't show who it was.`;
+
+  const unsure = [reply(first), yes(last)];
+  assert.equal(replyLine(unsure), `Someone said yes on ${day(last)}`);
+  assert.equal(confirmedReplyText(unsure), said);
+  assert.match(unconfirmedReplyText(unsure)!, /couldn't confirm/);
+
+  const sure = [confirmed(first), yes(last)];
+  assert.equal(replyLine(sure), `Someone said yes on ${day(last)}`);
+  const text = confirmedReplyText(sure)!;
+  assert.ok(text.startsWith(`An email reply to this task came on ${shown(first)}.`), text);
+  assert.ok(text.endsWith(` ${said}`), text);
+
+  assert.equal(replyLine([confirmed(first), yes(middle), reply(last)]), "A reply came that we couldn't confirm");
+});
+
 test("a yes: nothing else in the entry reaches the note, and a missing time is left out", () => {
   assert.equal(
     confirmedReplyText([yes(undefined, { candidateUserId: "someone-id", name: "Maya Writer", proposalId: "p" })]),
     "Someone we offered this task to said yes. This page doesn't show who it was.",
   );
+});
+
+test("a yes without a time still shows in the list, without a date", () => {
+  assert.equal(replyLine([yes(undefined)]), "Someone said yes");
 });
 
 test("a no, or an agent's step, says nothing about a yes", () => {
