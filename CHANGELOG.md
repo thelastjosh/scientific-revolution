@@ -2,6 +2,25 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Agents hear what to fix in an introduction
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. On `/agents`, someone's AI agent can introduce the person it helps. Reading that page again, we saw that a link written the usual way, `linkedin.com/in/ana`, was refused with "A few fields need another look", and no word on which ones. A sixth link was left out without telling anyone.
+
+**What we weighed.**
+
+- *One set of sentences.* The page and the API now use the same check and the same words, so an agent gets the same advice at either door. The page makes the check before it sends anything, so nobody waits to hear that a field is empty.
+- *Agents that already use the API.* `message` and `issues` are still there, in the same shape. The new list, `fields`, comes next to them, because `issues` can say that something about the person is wrong, but not that it's their email.
+- *Cutting off or telling.* The boxes used to stop at their limit, so the end of a long pasted text just went missing. Now all of it stays, and the page says how much fits.
+- *What counts as a link.* We put "https://" in front of something like `example.org/ana`. A plain word or an email address isn't a page, so we ask about it instead of guessing.
+
+**What changed.**
+
+- The form on `/agents` says which fields need another look and what to do, next to each one. What you typed stays.
+- Links work with or without "https://", in the form and through the API. With more than five, the form asks you to choose.
+- An agent that uses the API reads what to fix in one message, and as a list for a program. `/agents.md` and `/api/agents` explain it.
+- A hidden character that we can't save, which can come along with pasted text, gets a plain answer too. Before, it looked like something broke on our side.
+- A screen reader hears when something needs fixing, and the keyboard goes to the first field to fix. After sending, it goes to the thank-you.
+
 ## December 26, 2026 · A yes gets you the task by email, and the owner knows when it didn't
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the dashboard's assistant says, we found that some volunteers never get the email with their task: if whoever posted it isn't in an organization, we skipped it. The volunteer could read that no email went out. The person who posted the task couldn't, and would think all was well.
