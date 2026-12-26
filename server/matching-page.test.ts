@@ -115,22 +115,23 @@ const person = (userId: string, bio: string): MatchmakingCandidate => ({
   userId, bio, email: `${userId}@example.org`, firstName: userId, lastName: "Example", skillMarkdown: null, organizationIds: [],
 });
 /** The real matcher's notes, so this says so when it words them differently. */
-const notesFor = (...candidates: MatchmakingCandidate[]) => runRulesV01({
+const notesFor = (...candidates: MatchmakingCandidate[]) => notesWithout([], ...candidates);
+const notesWithout = (excludedUserIds: string[], ...candidates: MatchmakingCandidate[]) => runRulesV01({
   moduleId: "rules-v0.1",
   task: { id: "T-1", title: "Look after the beehives", description: "", organizationId: null, ownerUserId: "owner" },
-  candidates, excludedUserIds: [], context: { submittedAt: "2026-12-25T00:00:00.000Z" },
+  candidates, excludedUserIds, context: { submittedAt: "2026-12-25T00:00:00.000Z" },
 });
 
 test("the reason says what it means, and keeps its numbers", () => {
   const found = runInWords(notesFor(person("Ana", "beehives"), person("Ben", "sourdough")));
-  assert.match(found, /^Ana Example fits best\. The score is 0\.\d\d, which is 0\.\d\d ahead of anyone else\.$/);
+  assert.match(found, /^Ana Example fits best of the people we could ask\. The score is 0\.\d\d, which is 0\.\d\d ahead of anyone else we could ask\.$/);
   assert.equal(
     runInWords(notesFor(person("Ben", "sourdough"))),
-    "Nobody fits well enough. The best score was 0.00, and we ask someone from 0.12.",
+    "Nobody we could ask fits well enough. The best score was 0.00, and we ask someone from 0.12.",
   );
   assert.match(
     runInWords(notesFor(person("Ana", "beehives"), person("Cleo", "beehives"))),
-    /^More than one person fits about equally well\. The best score, 0\.\d\d, was 0\.00 ahead of the next, and we ask someone from 0\.03 ahead\.$/,
+    /^More than one person we could ask fits about equally well\. The best score, 0\.\d\d, was 0\.00 ahead of the next, and we ask someone from 0\.03 ahead\.$/,
   );
   assert.match(runInWords(notesFor()), /^There was nobody left to ask\./);
 
@@ -140,6 +141,21 @@ test("the reason says what it means, and keeps its numbers", () => {
   assert.equal(wait("A note from another matcher: 7"), "A note from another matcher: 7");
   assert.equal(wait(), "No reason was saved.");
   assert.equal(runInWords({ decision: "propose", reasons: ["Selected"] }), "Selected");
+});
+
+test("someone who was left out may fit better, so the reason speaks only of the people we could ask", () => {
+  const ana = person("Ana", "beehives");
+  const cleo = person("Cleo", "beehives, gardens, ponds, hedges, compost, orchards");
+  const dan = person("Dan", "beehives, gardens, ponds, hedges, compost, orchards");
+  const ben = person("Ben", "sourdough");
+  assert.equal(notesFor(ana, cleo, ben).proposedUserId, "Ana");
+  for (const [others, says] of [
+    [[cleo, ben], /^Cleo Example fits best of the people we could ask\. .* ahead of anyone else we could ask\.$/],
+    [[ben], /^Nobody we could ask fits well enough\./],
+    [[cleo, dan], /^More than one person we could ask fits about equally well\./],
+  ] as const) {
+    assert.match(runInWords(notesWithout(["Ana"], ana, ...others)), says);
+  }
 });
 
 const run = randomBytes(4).toString("hex");

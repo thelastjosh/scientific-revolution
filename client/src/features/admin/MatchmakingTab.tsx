@@ -68,7 +68,7 @@ function Offers({ totals, rates }: Pick<MatchmakingMetricsPayload, "totals" | "r
     <Section title="How offers end">
       <Note>
         {totals.proposals === 0
-          ? "No offers have gone out yet."
+          ? "Nobody has been asked yet."
           : over === 0
             ? "No offer is over yet, so there are no shares to show."
             : `Shares of the ${count(over, "offer that is", "offers that are")} over. Offers still waiting for an answer aren't part of them. A yes stays a yes if that person no longer has the task.`}
@@ -85,8 +85,7 @@ function Offers({ totals, rates }: Pick<MatchmakingMetricsPayload, "totals" | "r
       ) : null}
       {totals.unsentProposals > 0 ? (
         <Note>
-          {totals.unsentProposals === 1 ? "One more offer" : `${totals.unsentProposals} more offers`} never went out,
-          because our email couldn't be sent. Nobody was asked, so that isn't counted here.
+          {count(totals.unsentProposals, "offer", "offers")} never went out, because our email couldn't be sent. Nobody was asked, so that isn't counted here.
         </Note>
       ) : null}
     </Section>
@@ -177,6 +176,10 @@ function LatestRuns() {
   if (data.runs.length === 0) return <Note>No runs yet.</Note>;
   return (
     <>
+      <Note>
+        Scores compare the people a run could ask. It leaves out whoever posted the task, anyone who turned it down or
+        had it before, and, unless nobody else fits, anyone our email couldn't reach.
+      </Note>
       {data.total > data.runs.length ? <Note>The newest {data.runs.length} of {data.total}.</Note> : null}
       <div className="border border-border overflow-x-auto">
         <Table>
@@ -304,7 +307,7 @@ export default function MatchmakingTab() {
           <Note>No runs yet. The first comes when someone submits a task for matching.</Note>
         ) : (
           <>
-            <Note>Shares of all {count(totals.runs, "run", "runs")}. A task can have several.</Note>
+            <Note>{totals.runs === 1 ? "There has been one run so far." : `Shares of all ${totals.runs} runs.`} A task can have several.</Note>
             <dl className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <Stat
                 label="Chose someone"
