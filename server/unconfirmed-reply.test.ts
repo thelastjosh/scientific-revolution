@@ -1,4 +1,4 @@
-/** What a task's owner is told about email replies, confirmed or not. Needs a migrated, throwaway Postgres on this machine. */
+/** What a task's owner is told about email replies, confirmed or not, and about a yes. Needs a migrated, throwaway Postgres on this machine. */
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
@@ -28,10 +28,10 @@ const { hashPassword } = await import("./auth");
 const { getDb } = await import("./db");
 const { applyInboundTaskEmailReply } = await import("./email/apply-inbound-task-email");
 const { encodeTaskEmailRouteToken } = await import("./task-email-route-token");
-const { emailEvents, networkTasks, users } = await import("@shared/schema");
+const { emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, users } = await import("@shared/schema");
 
 const db = getDb()!;
-const [withReplies, without, answered] = [`T-${run}-1`, `T-${run}-2`, `T-${run}-3`];
+const [withReplies, without, answered, saidYes] = [1, 2, 3, 4].map((n) => `T-${run}-${n}`) as [string, string, string, string];
 let server: Server;
 let base: string;
 let ownerId: string;
@@ -150,9 +150,60 @@ test("of a confirmed reply, the owner's browser gets the name we hold and when, 
   }
 });
 
+test("after a real yes, the owner reads that someone said yes and when, and no name or address", async () => {
+  await db.insert(networkTasks).values({
+    id: saidYes, ownerUserId: ownerId, title: "Task", description: "Task", status: "draft", history: [],
+  });
+  const offer = async () => {
+    const [matching] = await db.insert(matchmakingRuns)
+      .values({ taskId: saidYes, moduleId: "test", moduleVersion: "1", decision: "propose" }).returning();
+    const token = randomBytes(32).toString("hex");
+    await db.insert(matchmakingProposals).values({
+      taskId: saidYes, runId: matching!.id, candidateUserId: volunteerId, token,
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    return token;
+  };
+  const answer = async (token: string, how: "accept" | "decline") =>
+    assert.equal((await fetch(`${base}/api/matchmaking/offer/${token}/${how}`, { method: "POST" })).status, 200);
+  const cookie = await signInOwner();
+  const seen = async (path: string) => {
+    const response = await fetch(base + path, { headers: { cookie } });
+    assert.equal(response.status, 200, path);
+    return ((await response.json()) as { tasks: Seen[] }).tasks.find((t) => t.id === saidYes)!;
+  };
+
+  const token = await offer();
+  assert.equal(confirmedReplyText((await seen("/api/tasks")).history), null, "nothing while the offer is out");
+  await answer(token, "accept");
+  let said = "";
+  for (const path of ["/api/dashboard", "/api/tasks"]) {
+    const task = await seen(path);
+    const yes = task.history.find((h) => h.kind === "match_accepted")!;
+    said = `Someone we offered this task to said yes on ${shown(String(yes.at))}.`;
+    assert.equal(confirmedReplyText(task.history), `${said} This page doesn't show who it was.`, path);
+    assert.equal(replyLine(task.history), `Someone said yes on ${day(String(yes.at))}`, path);
+    for (const hidden of ["Maya", "Writer", address("volunteer")]) {
+      assert.ok(!JSON.stringify(task).includes(hidden), `${path}: ${hidden}`);
+    }
+  }
+
+  // Put back to draft and offered again, and this time the answer is no. The yes still happened.
+  const saved = await fetch(`${base}/api/tasks/${saidYes}`, {
+    method: "PUT", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify({ status: "draft" }),
+  });
+  assert.equal(saved.status, 200);
+  await answer(await offer(), "decline");
+  const { history } = await seen("/api/tasks");
+  assert.deepEqual(history.map((h) => h.kind).filter((k) => String(k).startsWith("match_")), ["match_accepted", "match_declined"]);
+  assert.ok(confirmedReplyText(history)!.startsWith(said));
+  assert.match(replyLine(history)!, /^Someone said yes on .*\d/, "dated, so it isn't taken for the newer offer");
+});
+
 type Seen = { id: string; history: Record<string, unknown>[] };
 const reply = (at: unknown, extra = {}) => ({ kind: "email_reply_unconfirmed", at, ...extra });
 const shown = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const day = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
 const [first, last] = ["2026-12-20T09:00:00.000Z", "2026-12-24T15:30:00.000Z"];
 
 test("one reply: when it came, and what the owner can do", () => {
@@ -220,5 +271,57 @@ test("a confirmed reply's address, subject and service stay out of the note, and
 test("a task without a reply gets no note", () => {
   for (const history of [[], [{ kind: "handoff_email_sent", at: last }]]) {
     assert.deepEqual([confirmedReplyText(history), unconfirmedReplyText(history), replyLine(history)], [null, null, null]);
+  }
+});
+
+const yes = (at: unknown, extra = {}) => ({ kind: "match_accepted", at, ...extra });
+
+test("a yes, then replies: the list shows the reply, and the task shows both", () => {
+  const unsure = [yes(first), reply(last)];
+  assert.equal(replyLine(unsure), "A reply came that we couldn't confirm");
+  assert.ok(confirmedReplyText(unsure)!.startsWith(`Someone we offered this task to said yes on ${shown(first)}.`));
+  assert.match(unconfirmedReplyText(unsure)!, /couldn't confirm/);
+
+  const sure = [yes(first), confirmed(last, { name: "Maya Writer" })];
+  assert.equal(replyLine(sure), "A reply came");
+  const text = confirmedReplyText(sure)!;
+  assert.ok(text.startsWith(
+    `Someone we offered this task to said yes on ${shown(first)}. Maya Writer replied to this task by email on ${shown(last)}.`,
+  ), text);
+  assert.doesNotMatch(text, /doesn't show who/, "a name is right there");
+});
+
+test("replies, then a yes: the list shows the yes, and the task shows both in that order", () => {
+  const said = `Someone we offered this task to said yes on ${shown(last)}. This page doesn't show who it was.`;
+
+  const unsure = [reply(first), yes(last)];
+  assert.equal(replyLine(unsure), `Someone said yes on ${day(last)}`);
+  assert.equal(confirmedReplyText(unsure), said);
+  assert.match(unconfirmedReplyText(unsure)!, /couldn't confirm/);
+
+  const sure = [confirmed(first), yes(last)];
+  assert.equal(replyLine(sure), `Someone said yes on ${day(last)}`);
+  const text = confirmedReplyText(sure)!;
+  assert.ok(text.startsWith(`An email reply to this task came on ${shown(first)}.`), text);
+  assert.ok(text.endsWith(` ${said}`), text);
+
+  assert.equal(replyLine([confirmed(first), yes(middle), reply(last)]), "A reply came that we couldn't confirm");
+});
+
+test("a yes: nothing else in the entry reaches the note, and a missing time is left out", () => {
+  assert.equal(
+    confirmedReplyText([yes(undefined, { candidateUserId: "someone-id", name: "Maya Writer", proposalId: "p" })]),
+    "Someone we offered this task to said yes. This page doesn't show who it was.",
+  );
+});
+
+test("a yes without a time still shows in the list, without a date", () => {
+  assert.equal(replyLine([yes(undefined)]), "Someone said yes");
+});
+
+test("a no, or an agent's step, says nothing about a yes", () => {
+  for (const kind of ["match_declined", "agent_offer_working", "agent_offer_done"]) {
+    const history = [{ kind, at: last }];
+    assert.deepEqual([confirmedReplyText(history), replyLine(history)], [null, null], kind);
   }
 });
