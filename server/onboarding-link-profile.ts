@@ -1,3 +1,4 @@
+import { decodeCharacters } from "./html-characters";
 import { askModel, logModelFailure } from "./model-reply";
 import { getAnthropicModel } from "./onboarding-chat";
 import { readPublicPage, type PublicPage } from "./public-page";
@@ -24,7 +25,8 @@ function withoutBlocks(html: string, tag: "script" | "style"): string {
 /** The words on a page. Pages can be long and untidy, so every step here reads the text once. */
 export function stripTagsAndCollapse(html: string): string {
   const noTags = withoutBlocks(withoutBlocks(html, "script"), "style").replace(/<[^<>]+>/g, " ");
-  return noTags.replace(/\s+/g, " ").trim();
+  // After the tags, so that a page that writes about "<b>" keeps it.
+  return decodeCharacters(noTags).replace(/\s+/g, " ").trim();
 }
 
 /** True for a text file that is written in HTML, or has some in it. A lone "<" or "<name>" isn't enough. */
@@ -37,10 +39,10 @@ export function extractTitle(html: string): string | null {
   const m = html.match(
     /<title[^<>]*>([^<]+)<\/title>/i,
   )?.[1];
-  if (m) return m.replace(/\s+/g, " ").trim() || null;
+  if (m) return decodeCharacters(m).replace(/\s+/g, " ").trim() || null;
   for (const tag of html.match(/<meta\s[^<>]{1,2000}>/gi) ?? []) {
     const og = /property=["']og:title["']/i.test(tag) && /\scontent=(["'])([^\n]*?)\1/i.exec(tag)?.[2];
-    if (og) return og.trim() || null;
+    if (og) return decodeCharacters(og).replace(/\s+/g, " ").trim() || null;
   }
   return null;
 }
@@ -107,14 +109,14 @@ function fallbackProfile(
   sourceUrl: string,
   pageText: string,
   title: string | null,
-  cv?: true,
+  cv?: PublicPage["cv"],
 ): { displayName: string; title: string | null; summary: string } {
   const host = new URL(sourceUrl).hostname.replace(/^www\./, "");
   const snippet = pageText.slice(0, 500).trim();
   let summary = "Little readable text was returned (the site may require login or block automated access).";
   if (cv) summary = pageText.slice(0, MAX_CV_SUMMARY).trim();
   else if (snippet) summary = `From page text: ${snippet}…`;
-  return { displayName: title?.split(/[|–-]/)[0]?.trim() || host, title, summary };
+  return { displayName: title?.split(/[|–—]|--|\s-|-\s/)[0]?.trim() || host, title, summary };
 }
 
 export type LinkProfileBuildResult = {
@@ -136,7 +138,8 @@ export async function buildProfileFromPublicUrl(
     !cv && (/html|xml/i.test(body.slice(0, 500)) || (/<[a-z]/i.test(body) && body.includes(">")));
   const pageTitle = isHtml ? extractTitle(body) : null;
   let plain = body;
-  if (isHtml || (cv && hasTags(body))) plain = stripTagsAndCollapse(body);
+  // A PDF or DOCX has no tags, only words that may look like them.
+  if (isHtml || (cv === "text" && hasTags(body))) plain = stripTagsAndCollapse(body);
   else if (cv) plain = body.replace(/\s+/g, " ").trim();
 
   return {

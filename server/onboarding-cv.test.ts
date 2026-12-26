@@ -296,7 +296,7 @@ test("a link to a CV gives the words in it", async (t) => {
   for (const [what, path, type, content] of cases) {
     put(type, content);
     const read = await open(path);
-    assert.equal(read.cv, true, what);
+    assert.ok(read.cv, what);
     assert.equal(read.body.trim(), words, what);
     assert.equal((await profile(path)).summary, words, what);
   }
@@ -429,4 +429,174 @@ test("only the page someone links to is opened, and a file keeps the address it 
   assert.equal((await profile("/share/cv?id=7")).sourceUrl, `${base}/share/cv?id=7`);
   assert.equal((await profile("/moved")).sourceUrl, `${base}/ada`);
   assert.deepEqual(seen, ["/share/cv?id=7", "/kept/for-an-hour?at=1", "/moved", "/ada"]);
+});
+
+/** `text` in an older character set, made by looking up which bytes each character is read from. */
+function inSet(set: string, text: string): Buffer {
+  const read = new TextDecoder(set);
+  const bytes = new Map<string, number[]>();
+  for (let a = 0x80; a < 0x100; a++) {
+    for (let b = 0x40; b < 0x100; b++) bytes.set(read.decode(Uint8Array.of(a, b)), [a, b]);
+  }
+  for (let a = 0; a < 0x100; a++) bytes.set(read.decode(Uint8Array.of(a)), [a]);
+  return Buffer.from(Array.from(text).flatMap((c) => bytes.get(c) ?? assert.fail(`${c} isn't in ${set}`)));
+}
+
+/** Japanese for older email and sites: only seven bits, with a sign at every change of alphabet. */
+function inJis(text: string): Buffer {
+  return Buffer.concat(text.split(/([^\x00-\x7f]+)/).map((part, i) => i % 2
+    ? Buffer.concat([Buffer.from("\x1b$B"), Buffer.from(inSet("euc-jp", part).map((b) => b & 0x7f)), Buffer.from("\x1b(B")])
+    : Buffer.from(part)));
+}
+
+const people: [string, string, string][] = [
+  ["windows-1252", "Zoë Müller", "Universität Köln, “Straßen” – 5 €"],
+  ["iso-8859-2", "Łucja Dvořák", "Żółta łódź i kůň"],
+  ["windows-1254", "Çağla Işık", "Şişli, İstanbul"],
+  ["iso-8859-7", "Ελένη Παππά", "Βοτανολόγος στην Αθήνα"],
+  ["windows-1251", "Анна Щукина", "Ботаник, Київ і Москва"],
+  ["koi8-r", "Анна Щукина", "Ботаник из Москвы"],
+  ["windows-1255", "דנה לוי", "חוקרת צמחים"],
+  ["windows-1256", "ليلى حداد", "باحثة في النبات"],
+  ["windows-874", "สมศรี ใจดี", "นักพฤกษศาสตร์"],
+  ["shift_jis", "山田花子", "植物学者です。いつも表を作っています"],
+  ["euc-jp", "山田花子", "植物学者です。カフェも好き"],
+  ["gbk", "王小明", "植物学家，住在北京"],
+  ["gb18030", "王小明", "植物学家，住在北京"],
+  ["big5", "陳怡君", "植物學家，住在臺北"],
+  ["euc-kr", "김민수", "식물학자, 서울"],
+];
+
+test("a page is read in the character set it names", async (t) => {
+  const { put, open, profile } = await shelf(t);
+  const page = (name: string, about: string, head = "") => `<html>${head}<title>${name} | ${about}</title><p>${about}</html>`;
+  const check = async (what: string, name: string, about: string) => {
+    const made = await profile("/me");
+    const summary = made.summary.replace("<!-- --> ", "");
+    assert.deepEqual([made.displayName, summary], [name, `From page text: ${name} | ${about} ${about}…`], what);
+  };
+  for (const [set, name, about] of people) {
+    const other = set === "koi8-r" ? "windows-1251" : "koi8-r";
+    const older = `<META content='text/html; charset=${set}' http-equiv=Content-Type>`;
+    const ways: [string, string, string][] = [
+      ["header", `text/html; charset=${set}`, ""],
+      ["header in quotes and capitals", `Text/HTML;Charset="${set.toUpperCase()}"`, ""],
+      ["page", "text/html", `<meta charset="${set}">`],
+      ["older way in a page", "text/html", older],
+      ["XML line", "application/xhtml+xml", `<?xml version="1.0" encoding='${set}'?>`],
+      ["both", `text/html; charset=${set}`, older],
+      ["both, and the header counts", `text/html; charset=${set}`, `<meta charset=${other}>`],
+      ["a header we don't know", "text/html; charset=made-up", older],
+      ["a comment and a description first", "text/html",
+        `<!-- <meta charset=${other}> --><meta name=description content="charset=${other}"><meta charset=made-up>${older}`],
+    ];
+    for (const [how, type, head] of ways) {
+      put(type, inSet(set, page(name, about, head)));
+      await check(`${set}, ${how}`, name, about);
+    }
+    // Some servers name one set for every page.
+    put(`text/html; charset=${set}`, page(name, about, `<meta charset=${other}>`));
+    await check(`UTF-8 that's called ${set}`, name, about);
+    put(`text/plain; charset=${set}`, inSet(set, `${name}, ${about}`));
+    assert.equal((await profile("/cv.txt")).summary, `${name}, ${about}`, `a text file in ${set}`);
+  }
+  const [name, about] = ["山田花子", "植物学者です"];
+  put("text/html; charset=iso-2022-jp", inJis(page(name, about)));
+  await check("the header, for seven-bit Japanese", name, about);
+  const wide = Buffer.from(`\ufeff${page(name, about)}`, "utf16le");
+  for (const [how, type, content] of [
+    ["a mark at the start", "text/html; charset=utf-8", wide],
+    ["a mark at the start, big endian", "text/html", Buffer.from(wide).swap16()],
+    ["no mark", "text/html; charset=utf-16le", wide.subarray(2)],
+  ] as const) {
+    put(type, content);
+    await check(`UTF-16 with ${how}`, name, about);
+  }
+  put("text/html; charset=utf-16", page(name, about, "<meta charset=utf-16>"));
+  await check("UTF-8 that's called UTF-16", name, about);
+  // Some Windows editors start a file with a mark that says UTF-8, and it counts before any name.
+  for (const set of ["iso-8859-1", "windows-1251", "gbk"]) {
+    for (const [type, head] of [[`text/html; charset=${set}`, ""], ["text/html", `<meta charset=${set}>`]] as const) {
+      put(type, `\ufeff${page("Jane Doe", "Gardener", head)}`);
+      await check(`plain letters after a UTF-8 mark, called ${set}`, "Jane Doe", "Gardener");
+    }
+    put(`text/plain; charset=${set}`, "\ufeffJane Doe, gardener");
+    assert.equal((await profile("/cv.txt")).summary, "Jane Doe, gardener", set);
+  }
+  // Nobody says, or nobody we understand: UTF-8, as before.
+  for (const type of ["text/html", "text/html; charset=", "text/html; charset=made-up"]) {
+    put(type, page(name, about));
+    await check(type, name, about);
+    put(type, Buffer.from("<p>Zoë", "latin1"));
+    assert.equal((await open("/me")).body, "<p>Zo\ufffd", type);
+  }
+  put("text/html; charset=windows-1251", Buffer.concat([Buffer.from(page(name, about)), Buffer.from([0xe9])]));
+  assert.match((await open("/me")).body, /^<html><title>山田花子/);
+});
+
+test("a picture isn't a page, whatever character set it comes with", async (t) => {
+  const { put, open } = await shelf(t);
+  const mark = Buffer.from([0xff, 0xfe]);
+  for (const set of [...people.map(([name]) => name), "iso-2022-jp", "utf-16le", "utf-16be", "made-up"]) {
+    put(`text/html; charset=${set}`, picture);
+    await assert.rejects(open("/me"), { status: 422, message: LINK_NOT_READABLE }, set);
+    put("text/html", Buffer.concat([Buffer.from(`<meta charset=${set}>`), picture]));
+    await assert.rejects(open("/me"), { status: 422, message: LINK_NOT_READABLE }, `${set} in the page`);
+    put(`text/plain; charset=${set}`, picture);
+    await assert.rejects(open("/cv.txt"), { status: 400, message: CV_NOT_TEXT }, `${set} as text`);
+  }
+  put("text/html", Buffer.concat([mark, picture]));
+  await assert.rejects(open("/me"), { status: 422, message: LINK_NOT_READABLE });
+});
+
+test("coded characters on a page are shown as what they stand for", async (t) => {
+  const { put, profile } = await shelf(t);
+  for (const [title, name] of [
+    ["Ana&#8217;s lab &amp; garden &mdash; home", "Ana’s lab & garden"],
+    ["Jo&atilde;o Magalh&#xE3;es | Porto", "João Magalhães"],
+    ["&Lstrok;ucja Dvo&rcaron;&aacute;k", "Łucja Dvořák"],
+    ["Zo&euml M&uuml;ller", "Zoë Müller"],
+    ["Anne-Marie O&#146;Neil - Home", "Anne-Marie O’Neil"],
+    ["Jane Doe--Home", "Jane Doe"],
+    ["&lt;b&gt; explained", "<b> explained"],
+    ["&amp;lt; explained", "&lt; explained"],
+    ["R&D at A&B; a?x=1&lang=en &constructor;", "R&D at A&B; a?x=1&lang=en &constructor;"],
+    ["Ada&#0;&#xD800;&#99999999999; &#x1F331;", "Ada\ufffd\ufffd\ufffd 🌱"],
+  ] as const) {
+    for (const page of [`<title>${title}</title><p>${title}`, `<meta property="og:title" content="${title}"><p>${title}`]) {
+      put("text/html", page);
+      const made = await profile("/me");
+      assert.equal(made.displayName, name, page);
+      assert.ok(made.summary.includes(name), made.summary);
+    }
+  }
+  put("text/html", "<title>A\0da</title><p>Bot\0anist &lt;script&gt; and &lt;/p&gt;&nbsp;&nbsp;fan" + " of plants".repeat(9));
+  const made = await profile("/me");
+  assert.deepEqual([made.displayName, made.summary], ["Ada", "From page text: Ada Botanist <script> and </p> fan" + " of plants".repeat(9) + "…"]);
+});
+
+test("a PDF or DOCX that writes about tags keeps its words", async (t) => {
+  const { put, profile } = await shelf(t);
+  const cv = "Ada <ada@example.org> fixed </style> and </p> &amp; more <b>";
+  const inWord = cv.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  for (const [type, content] of [
+    ["application/pdf", pdf(`BT /F1 5 Tf 5 100 Td (${cv}) Tj ET`)], [DOCX, docx(inWord)],
+  ] as const) {
+    put(type, content);
+    assert.equal((await profile("/cv")).summary, cv, type);
+  }
+});
+
+test("long and untidy pages stay quick in every character set", async (t) => {
+  const { put, profile } = await shelf(t);
+  const size = 1_500_000;
+  for (const set of ["utf-8", "windows-1251", "shift_jis", "iso-2022-jp", "gb18030", "utf-16le", "made-up"]) {
+    for (const piece of ["&", "&#", "&#1", "&#x1f331;", "&eacute;", "&a", "<!--", "<meta a", "charset=", "\x1b$B", "\xe9", "\x81\x30"]) {
+      const start = process.cpuUsage().user;
+      put(`text/html; charset=${set}`, Buffer.from(piece.repeat(size / piece.length), "latin1"));
+      await profile("/me").catch((e) => assert.equal(e.message, LINK_NOT_READABLE));
+      const ms = (process.cpuUsage().user - start) / 1000;
+      assert.ok(ms < 2_000, `${JSON.stringify(piece)} in ${set}: ${ms} ms`);
+    }
+  }
 });
