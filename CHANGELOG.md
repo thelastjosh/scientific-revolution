@@ -2,15 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
-## December 25, 2026 · Keeping an interview going
+## December 26, 2026 · A task remembers every message we sent for it
 
-**Where it came from.** While checking how people could join by chat or email, we found two ways they could be left waiting. The interviewer had run out of credit, and our setup notes pointed people to an address where Vercel couldn't receive mail.
+**Where it came from.** Reading the code behind "Your links stay in your email", just below. A task can go out by email and on Telegram at the same time. The Telegram step then saved an older copy of the task's history, and the note about the email was gone.
 
-**What we weighed.** Trying another model on the same account can help on a busy day. It can't help when the credit runs out. A second service could answer then, but it would see the person's conversation, including anything they shared from a CV. So the team running Sourceful chooses whether to use one.
+**What we weighed.**
 
-We first divided the waiting time equally. In a test, that cut off a reply after six seconds when it only needed seven. Now a quick refusal leaves the next interviewer more time to answer.
+- *Passing the newer copy along.* That would have fixed these two steps, but anything else noted while a message was on its way would still be lost. So each step now adds its own line to what is there, and never saves the whole list again.
+- *The same habit elsewhere.* We looked at everything that writes to a task's history or references. Two more places saved an old copy: references sent by an organization's agent, and starting the matching demo over. Both are fixed too.
 
-**What changed.** The team can choose a backup interviewer for the web and email. The interview stays within the same time limit. The setup notes now show where each mail service should send replies, and the server says what's missing at startup without printing private settings.
+**What changed.**
+
+- A task that goes out by email and on Telegram keeps a note of both.
+- When someone answers the email, their answer joins the task.
+- Putting a task back to draft and opening it again doesn't send the same messages twice.
 
 ## December 26, 2026 · The dashboard, by ear and in high contrast
 
@@ -71,6 +76,16 @@ We first divided the waiting time equally. In a test, that cut off a reply after
 - On your dashboard, a task says when a reply came that we couldn't confirm.
 - It suggests asking the person the task went to whether they wrote. If they did, they can reply again from the address our email went to, or tell you directly.
 - There is no new email, and tasks without such a reply look the same.
+
+## December 25, 2026 · Keeping an interview going
+
+**Where it came from.** While checking how people could join by chat or email, we found two ways they could be left waiting. The interviewer had run out of credit, and our setup notes pointed people to an address where Vercel couldn't receive mail.
+
+**What we weighed.** Trying another model on the same account can help on a busy day. It can't help when the credit runs out. A second service could answer then, but it would see the person's conversation, including anything they shared from a CV. So the team running Sourceful chooses whether to use one.
+
+We first divided the waiting time equally. In a test, that cut off a reply after six seconds when it only needed seven. Now a quick refusal leaves the next interviewer more time to answer.
+
+**What changed.** The team can choose a backup interviewer for the web and email. The interview stays within the same time limit. The setup notes now show where each mail service should send replies, and the server says what's missing at startup without printing private settings.
 
 ## December 25, 2026 · We say when an organization already has an agent
 
