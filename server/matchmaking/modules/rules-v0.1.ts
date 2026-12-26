@@ -1,11 +1,28 @@
 import type { MatchmakingInput, MatchmakingOutput } from "@shared/matchmaking";
 
 export const RULES_V01_ID = "rules-v0.1";
-export const RULES_V01_VERSION = "0.1.3";
+export const RULES_V01_VERSION = "0.1.4";
 
 const MIN_SCORE = 0.12;
 const MIN_MARGIN = 0.03;
 const ORG_BOOST = 0.15;
+
+// Sizes are in words that count: each once, without the filler below.
+/** A sentence longer than this is cut up, so a CV pasted as one line can still be read in parts. */
+const PIECE_WORDS = 8;
+/** The most a part of a profile holds, unless it's a single piece. About two or three sentences. */
+const PROFILE_PART_WORDS = 16;
+/** A shorter part counts as this long. Otherwise one word on a line of its own would look like a perfect fit. */
+const PROFILE_PART_COUNTS_AS = 6;
+/** Up to this size a task is about one thing and is read whole. A longer one is also read in parts. */
+const TASK_PART_WORDS = 24;
+const TASK_PART_COUNTS_AS = 12;
+/** A profile longer than the first number starts to lose a little, and loses the most at the second. */
+const LONG_PROFILE_WORDS = 60;
+const VERY_LONG_PROFILE_WORDS = 200;
+const LONG_PROFILE_LOSS = 0.2;
+/** With hundreds of words, sharing just one with a task is often chance. */
+const LONG_PROFILE_LOSS_ONE_WORD = 0.35;
 
 /**
  * Words that say nothing about what a task needs or what a person can do.
@@ -90,14 +107,102 @@ function tokenize(text: string): Set<string> {
   return new Set(tokens);
 }
 
-function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 && b.size === 0) return 0;
-  let intersection = 0;
-  for (const t of Array.from(a)) {
-    if (b.has(t)) intersection++;
+/** The words of each sentence or line, in order. Long ones are cut into pieces. */
+function toPieces(text: string): string[][] {
+  const pieces: string[][] = [];
+  for (const sentence of text.split(/\n+|(?<=[.!?;])\s+/)) {
+    const words = Array.from(tokenize(sentence));
+    for (let i = 0; i < words.length; i += PIECE_WORDS) pieces.push(words.slice(i, i + PIECE_WORDS));
   }
-  const union = a.size + b.size - intersection;
-  return union === 0 ? 0 : intersection / union;
+  return pieces;
+}
+
+/** Every run of neighboring pieces that holds at most `maxWords`, and every piece by itself. */
+function toParts(pieces: string[][], maxWords: number): Set<string>[] {
+  const parts: Set<string>[] = [];
+  for (let from = 0; from < pieces.length; from++) {
+    const words = new Set<string>();
+    for (let to = from; to < pieces.length; to++) {
+      for (const word of pieces[to]!) words.add(word);
+      if (to > from && words.size > maxWords) break;
+      parts.push(new Set(words));
+    }
+  }
+  return parts;
+}
+
+/** `before` is the score before allowing for a long profile. */
+type Fit = { score: number; before: number };
+
+/** `partsWith` finds the parts that hold a word, so that a long task doesn't mean reading all of it per person. */
+type TaskParts = { all: Set<string>; parts: { words: Set<string>; size: number }[]; partsWith: Map<string, number[]> };
+
+/**
+ * What a profile is compared with: the whole task, the task without the document it came from, and for a
+ * long task its title with each part of the rest. A task can sit in the middle of a long page of notes.
+ */
+function toTaskParts(task: MatchmakingInput["task"]): TaskParts {
+  const source = task.rawSourceDocExcerpt ?? "";
+  const all = tokenize([task.title, task.description, source].join(" "));
+  const parts = [all, tokenize(`${task.title} ${task.description}`)].map((words) => ({ words, size: words.size }));
+  if (all.size > TASK_PART_WORDS) {
+    const title = tokenize(task.title);
+    const add = (words: Set<string>) => parts.push({ words, size: Math.max(words.size, TASK_PART_COUNTS_AS) });
+    add(title);
+    for (const part of toParts(toPieces(`${task.description}\n${source}`), TASK_PART_WORDS)) {
+      add(new Set([...Array.from(title), ...Array.from(part)]));
+    }
+  }
+  const partsWith = new Map<string, number[]>();
+  parts.forEach(({ words }, i) => {
+    words.forEach((word) => {
+      const found = partsWith.get(word);
+      if (found) found.push(i);
+      else partsWith.set(word, [i]);
+    });
+  });
+  return { all, parts, partsWith };
+}
+
+/**
+ * How well the closest part of a profile fits the closest part of a task: the words they share, out of all the
+ * words of both. Looking at parts means that whatever else a profile says can't hide the line that fits.
+ */
+function closestFit(task: TaskParts, profilePieces: string[][]): Fit {
+  // Parts that touch the task with the same words differ only in size, and the smallest fits best.
+  const smallest = new Map<string, { shared: string[]; size: number }>();
+  for (const part of toParts(profilePieces, PROFILE_PART_WORDS)) {
+    const shared = Array.from(part).filter((word) => task.all.has(word)).sort();
+    if (shared.length === 0) continue;
+    const key = shared.join(" ");
+    const size = Math.max(part.size, PROFILE_PART_COUNTS_AS);
+    if (size < (smallest.get(key)?.size ?? Infinity)) smallest.set(key, { shared, size });
+  }
+
+  const profileWords = new Set(profilePieces.flat()).size;
+  let best: Fit = { score: 0, before: 0 };
+  for (const { shared, size } of Array.from(smallest.values())) {
+    const sharedWith = new Uint16Array(task.parts.length);
+    for (const word of shared) for (const i of task.partsWith.get(word)!) sharedWith[i]! += 1;
+    sharedWith.forEach((both, i) => {
+      const before = both / (task.parts[i]!.size + size - both);
+      if (before <= best.score) return;
+      const score = afterLength(before, both, profileWords);
+      if (score > best.score) best = { score, before };
+    });
+  }
+  return best;
+}
+
+/**
+ * Someone who mentions a bit of everything has a line for every task, so between two people who fit equally
+ * well, the one with the very long profile comes second. If they share more than one word with the task, this
+ * never takes them below the limit for asking: a longer profile must not be why nobody is asked.
+ */
+function afterLength(fit: number, sharedWords: number, profileWords: number): number {
+  const long = clamp((profileWords - LONG_PROFILE_WORDS) / (VERY_LONG_PROFILE_WORDS - LONG_PROFILE_WORDS), 0, 1);
+  if (sharedWords < 2) return fit * (1 - LONG_PROFILE_LOSS_ONE_WORD * long);
+  return Math.max(fit * (1 - LONG_PROFILE_LOSS * long), Math.min(fit, MIN_SCORE));
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -108,24 +213,21 @@ export function runRulesV01(input: MatchmakingInput): MatchmakingOutput {
   const excluded = new Set([...input.excludedUserIds, input.task.ownerUserId]);
   const eligible = input.candidates.filter((c) => !excluded.has(c.userId));
 
-  const taskText = [
-    input.task.title,
-    input.task.description,
-    input.task.rawSourceDocExcerpt ?? "",
-  ].join(" ");
-  const taskTokens = tokenize(taskText);
+  const taskParts = toTaskParts(input.task);
 
   const scores: Record<string, number> = {};
   const scoreDetails: Record<string, string[]> = {};
 
   for (const candidate of eligible) {
-    const profileText = [candidate.bio ?? "", candidate.skillMarkdown ?? ""].join(" ");
-    const profileTokens = tokenize(profileText);
-    let score = jaccard(taskTokens, profileTokens);
+    const pieces = toPieces([candidate.bio ?? "", candidate.skillMarkdown ?? ""].join("\n"));
+    const fit = closestFit(taskParts, pieces);
+    let score = fit.score;
     const reasons: string[] = [];
 
+    // why-you.ts reads these notes by how they begin.
     if (score > 0) {
-      reasons.push(`skill overlap score ${score.toFixed(2)}`);
+      const before = score < fit.before ? ` (${fit.before.toFixed(2)} before allowing for a long profile)` : "";
+      reasons.push(`skill overlap score ${score.toFixed(2)}${before}`);
     }
 
     // Sharing an organization strengthens a match but never makes one: on its own

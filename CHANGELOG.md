@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Telling us more doesn't cost you a match
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Trying the matcher on longer profiles, we found that the more you told us about yourself, the less likely you were to be asked. We counted the words you share with a task out of all the words of both, so every extra line sank the score. A made-up translator was a clear match with one line about translating. After adding a CV, they lost the task to someone who had only written that they like Portuguese food.
+
+**What we weighed.**
+
+- *Counting only how much of the task you cover.* Then nothing you add can hurt. But a very long profile that mentions everything would cover a little of every task, and come first too often.
+- *Letting the length of a profile count for less.* A discount gentle enough for a translator with a CV did little to hold back someone who mentions everything.
+- *Looking at the closest part.* This is what we chose. We look for the two or three sentences of your profile that fit the task best, and judge those. Whatever else you've written can't hide them.
+- *When two people fit equally well.* A very long profile has a line for nearly everything, so it loses up to a fifth of its score, and a bit more if it shares only one word with the task. That can cost someone with a long CV a close call. If they share more than one word with the task, it's never the reason that nobody is asked.
+
+**What changed.**
+
+- Adding a CV or a link to your profile no longer spoils a good match.
+- A long task, or one that comes with pages of notes, now finds the person it needs. That was one of our known misses.
+- A profile of only one or two words scores a little lower than before.
+- Six new examples check this: one line, the same person with a CV, a long task, a bit of everything, and two where a word in passing isn't enough. Sourceful gets 28 of 30 right, and the other two are still listed as known misses.
+
 ## December 26, 2026 · If an offer never went out, you hear about it and can ask again
 
 **Where it came from.** The review of "If our own record of an email can't be saved, the server log says so", below. When you ask for a match, we email an offer to a volunteer. If the mail service refused that email, nobody had been asked, but your task still said that an offer was waiting for an answer. You couldn't ask again until it ran out a week later.
