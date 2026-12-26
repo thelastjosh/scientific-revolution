@@ -5,7 +5,7 @@ import { getDb } from "../db";
 import { logFailure } from "../errors";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { decodeTaskEmailRouteToken, tokenFromReplyLocalPart } from "../task-email-route-token";
-import { resolveOrganizationIdForTask } from "../task-organization";
+import { handoffEmailsToHolder, resolveOrganizationIdForTask } from "../task-organization";
 import { dispatchToOrgAgent } from "../network-dispatch-service";
 import { getAgentByOrganizationId } from "../organization-agent-service";
 import type { EmailProviderId } from "./email-provider";
@@ -45,9 +45,9 @@ export function inboundBodyText(text: string | null | undefined, html: string | 
 const deliveryHash = (input: { provider: EmailProviderId; externalEmailId: string }) =>
   createHash("sha256").update(`${input.provider}:${input.externalEmailId}`).digest("hex");
 
-/** The address our handoff email went to. */
+/** The address our handoff email went to, for whoever has the task now. A reply from someone who had it before is set aside. */
 function handoffAddress(task: NetworkTask): string | undefined {
-  const sent = task.history.filter((h) => h?.kind === "handoff_email_sent").at(-1);
+  const sent = handoffEmailsToHolder(task).at(-1);
   return typeof sent?.to === "string" ? senderAddress(sent.to) : undefined;
 }
 

@@ -23,6 +23,11 @@ export function closedText(status: string, expiresAt: string): string[] {
         "If it isn't in your inbox or spam folder after a few minutes, you don't need to wait for it. The task is described below, so you can start from there. The link you used opens this page again.",
         "We don't send a message to the person who posted the task. If you know who that is, it helps to tell them you said yes.",
       ];
+    case "released":
+      return [
+        "You said yes to this task, and thank you for that. It has moved on since, so it isn't with you any more.",
+        "If we sent you an email with the task, we can't pass on replies to it now. If you know who posted the task, you can talk to them directly. You don't need to do anything else.",
+      ];
     case "declined":
       return ["You said no to this task, and that's fine. Thank you for thinking about it. You don't need to do anything else."];
     case "expired": {
