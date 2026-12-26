@@ -1,5 +1,5 @@
-import mammoth from "mammoth";
 import {
+  CV_BUSY,
   CV_EMPTY,
   CV_NO_TEXT,
   CV_NOT_TEXT,
@@ -9,42 +9,43 @@ import {
   cvKind,
   cvTypeProblem,
 } from "@shared/cv-file";
-import { logFailure } from "./errors";
-
-let canvasPolyfillReady = false;
-
-async function ensurePdfCanvasPolyfills(): Promise<void> {
-  if (canvasPolyfillReady) return;
-  const canvasMod = await import("@napi-rs/canvas");
-  const g = globalThis as {
-    DOMMatrix?: unknown;
-    ImageData?: unknown;
-    Path2D?: unknown;
-  };
-  if (!g.DOMMatrix && "DOMMatrix" in canvasMod) g.DOMMatrix = canvasMod.DOMMatrix;
-  if (!g.ImageData && "ImageData" in canvasMod) g.ImageData = canvasMod.ImageData;
-  if (!g.Path2D && "Path2D" in canvasMod) g.Path2D = canvasMod.Path2D;
-  canvasPolyfillReady = true;
-}
+import { readPacked } from "./cv-reader";
+import { ForThePerson } from "./errors";
 
 /** A problem with the file itself, in words for the person who sent it. */
 function fileProblem(message: string): Error {
   return Object.assign(new Error(message), { status: 400 });
 }
 
-/** Far more than a CV has, and few enough to read in a moment. */
-const MAX_PDF_PAGES = 200;
+/** Files read at once. Each has its own process, so this also limits their memory together. */
+const MAX_AT_ONCE = 2;
+const MAX_WAIT_MS = 20_000;
+let reading = 0;
+const waiting: (() => void)[] = [];
 
-async function readPdf(buffer: Buffer): Promise<string> {
-  await ensurePdfCanvasPolyfills();
-  const { PDFParse } = await import("pdf-parse");
-  const parser = new PDFParse({ data: buffer });
+/** Runs `work` when it's this file's turn, in the order they came. */
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (reading < MAX_AT_ONCE) reading += 1;
+  else {
+    await new Promise<void>((resolve, reject) => {
+      const start = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        waiting.splice(waiting.indexOf(start), 1);
+        reject(new ForThePerson(CV_BUSY));
+      }, MAX_WAIT_MS);
+      waiting.push(start);
+    });
+  }
   try {
-    // By default the parser adds "-- 1 of 2 --" after each page, which would hide an empty scan.
-    const parsed = await parser.getText({ pageJoiner: "", first: MAX_PDF_PAGES });
-    return parsed.text ?? "";
+    return await work();
   } finally {
-    await parser.destroy();
+    // The next one takes this one's place.
+    const next = waiting.shift();
+    if (next) next();
+    else reading -= 1;
   }
 }
 
@@ -87,12 +88,8 @@ export async function extractCvText(input: {
     text = readPlainText(buffer);
     if (text === null) throw fileProblem(CV_NOT_TEXT);
   } else {
-    try {
-      text = kind === "pdf" ? await readPdf(buffer) : (await mammoth.extractRawText({ buffer })).value ?? "";
-    } catch (error) {
-      logFailure("onboarding-cv", error);
-      throw fileProblem(kind === "pdf" ? CV_UNREADABLE_PDF : CV_UNREADABLE_DOCX);
-    }
+    text = await inTurn(() => readPacked(kind, buffer));
+    if (text === null) throw fileProblem(kind === "pdf" ? CV_UNREADABLE_PDF : CV_UNREADABLE_DOCX);
   }
 
   const summary = text.replace(/\s+/g, " ").trim().slice(0, 3000);

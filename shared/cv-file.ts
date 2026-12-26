@@ -21,6 +21,9 @@ export const CV_UNREADABLE_PDF = "We couldn't read that PDF. Please try a DOCX o
 export const CV_UNREADABLE_DOCX = "We couldn't read that file. Please try a DOCX, PDF or TXT file.";
 export const CV_NOT_TEXT =
   "That file is named like a text file, but there's something else inside. Please open it in the app it came from and save it as a PDF or DOCX.";
+/** When many files arrive at once, and when one person sends many. */
+export const CV_BUSY = "We're reading a lot of files right now. Please try again in a minute.";
+export const CV_TOO_MANY = "That's a lot of files and links in a short time. Please try again in a few minutes.";
 
 /** For a link to something that is neither a page nor a CV. */
 export const LINK_NOT_READABLE =
