@@ -164,7 +164,7 @@ test("a failed save can be tried again, also when only the answer got lost", asy
 test("a profile without room says so and stays whole", async () => {
   const full = { ...own, profileMarkdown: "x".repeat(49_990) };
   await write(full);
-  await assert.rejects(addToProfile(cv, userId), /no room for your CV \(cv\.pdf\).*50,000 characters/);
+  await assert.rejects(addToProfile(cv, userId), /no room.*50,000 characters/);
   assert.equal(writes, 0);
   assert.deepEqual(await saved(), full);
 

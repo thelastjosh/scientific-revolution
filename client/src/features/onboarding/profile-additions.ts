@@ -7,6 +7,7 @@
 import { z } from "zod";
 import type { LinkDerivedProfile } from "@shared/link-profile";
 import { saveProfileDraft } from "@/lib/dashboard-api";
+import { reached, SIGNED_OUT, whatWentWrong } from "@/lib/form-errors";
 
 export const profileAdditionSchema = z.object({
   kind: z.enum(["link", "cv"]),
@@ -32,9 +33,6 @@ const profileSchema = z.object({
 });
 
 type CurrentProfile = z.infer<typeof profileSchema>;
-
-/** A problem we can explain to the person it happened to. */
-export class ProfileAdditionError extends Error {}
 
 /** Postgres can't keep a null character, and cutting a text short can leave half an emoji at the end. */
 function storable(text: string): string {
@@ -97,8 +95,8 @@ export function mergeAddition(
   }
   const profileMarkdown = own ? `${own}\n\n${toMarkdown(addition)}` : toMarkdown(addition);
   if (profileMarkdown.length > MAX_PROFILE) {
-    throw new ProfileAdditionError(
-      `There's no room for ${nameOf(addition)} on your profile, which can hold ${MAX_PROFILE.toLocaleString("en-US")} characters. We left it as it was. Shorten it on your dashboard, then try again.`,
+    throw new Error(
+      `There's no room: a profile can hold ${MAX_PROFILE.toLocaleString("en-US")} characters. Shorten it on your dashboard, then try again.`,
     );
   }
   return hasBio
@@ -111,19 +109,18 @@ export function nameOf(addition: ProfileAddition): string {
 }
 
 async function readProfile(userId: string): Promise<CurrentProfile> {
-  const r = await fetch("/api/auth/me", { credentials: "include", cache: "no-store" });
-  if (r.status === 401) {
-    throw new ProfileAdditionError('You\'re signed out, so we couldn\'t add this to your profile yet. Once you\'re signed in again, press "Try again".');
-  }
-  if (!r.ok) throw new Error(`Reading the profile failed (${r.status})`);
+  const r = await reached(fetch("/api/auth/me", { credentials: "include", cache: "no-store" }));
+  if (r.status === 401) throw new Error(SIGNED_OUT);
+  const data: unknown = await r.json().catch(() => null);
   // A profile with a part missing must not pass for an empty one.
-  const { user } = z.object({ user: profileSchema }).parse(await r.json());
-  if (user.id !== userId) {
-    throw new ProfileAdditionError(
-      "Someone else is signed in to this browser now, so we didn't add it. Reload the page to carry on.",
-    );
+  const parsed = z.object({ user: profileSchema }).safeParse(data);
+  if (!r.ok || !parsed.success) {
+    throw new Error(whatWentWrong(r.status, data, "We couldn't read your profile. Please try again in a moment."));
   }
-  return user;
+  if (parsed.data.user.id !== userId) {
+    throw new Error("Someone else is signed in to this browser now. Reload the page to carry on.");
+  }
+  return parsed.data.user;
 }
 
 let lastInThisTab: Promise<unknown> = Promise.resolve();

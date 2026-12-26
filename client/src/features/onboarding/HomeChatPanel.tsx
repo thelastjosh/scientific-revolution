@@ -23,7 +23,6 @@ import {
   cvAddition,
   linkAddition,
   nameOf,
-  ProfileAdditionError,
   withAddition,
   withoutAddition,
   type ProfileAddition,
@@ -412,10 +411,7 @@ export function HomeChatPanel({
       } catch (e) {
         if (!next || conversation !== conversationRef.current) return;
         const name = nameOf(next);
-        const text =
-          e instanceof ProfileAdditionError
-            ? e.message
-            : `We couldn't add ${name} to your profile. Everything you wrote is still there.`;
+        const text = `We couldn't add ${name} to your profile. Everything you wrote is still there. ${(e as Error).message}`;
         setSaveProblem({ addition: next, text });
         if (!mountedRef.current) {
           toast({ title: `We couldn't add ${name}`, description: text, variant: "destructive" });
