@@ -2,15 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
-## December 25, 2026 · Connect Telegram with a tap
+## December 26, 2026 · A task remembers every message we sent for it
 
-**Where it came from.** After we added email interviews, the organizers wanted people to be able to start in a direct message too. Telegram could already send a task, but first we asked each person to look up their chat ID.
+**Where it came from.** Reading the code behind "Your links stay in your email", just below. A task can go out by email and on Telegram at the same time. The Telegram step then saved an older copy of the task's history, and the note about the email was gone.
 
-**What we weighed.** We tried keeping the box for that number alongside a link. A mistyped number could send a task to someone else. When you tap Start, the bot can tell which chat is yours, so we took the box out. We kept sign-up on the web so you can read over the conversation before you join.
+**What we weighed.**
 
-**What changed.** Choose **Connect Telegram** in Connectors and tap **Start**. The dashboard lets you know when you're connected. If the organizers turn on interviews, newcomers can share a CV in a private chat and follow a private link to finish on Sourceful within seven days.
+- *Passing the newer copy along.* That would have fixed these two steps, but anything else noted while a message was on its way would still be lost. So each step now adds its own line to what is there, and never saves the whole list again.
+- *The same habit elsewhere.* We looked at everything that writes to a task's history or references. Two more places saved an old copy: references sent by an organization's agent, and starting the matching demo over. Both are fixed too.
 
-**What we caught in review.** Replying to a task started an interview, so the bot now points connected members back to the dashboard. It also tells newcomers when a CV needs to be a PDF or DOCX up to 4 MiB. People who connected earlier can still disable or disconnect Telegram before the new tables are in place.
+**What changed.**
+
+- A task that goes out by email and on Telegram keeps a note of both.
+- When someone answers the email, their answer joins the task.
+- Putting a task back to draft and opening it again doesn't send the same messages twice.
 
 ## December 26, 2026 · The dashboard, by ear and in high contrast
 
@@ -71,6 +76,16 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - On your dashboard, a task says when a reply came that we couldn't confirm.
 - It suggests asking the person the task went to whether they wrote. If they did, they can reply again from the address our email went to, or tell you directly.
 - There is no new email, and tasks without such a reply look the same.
+
+## December 25, 2026 · Connect Telegram with a tap
+
+**Where it came from.** After we added email interviews, the organizers wanted people to be able to start in a direct message too. Telegram could already send a task, but first we asked each person to look up their chat ID.
+
+**What we weighed.** We tried keeping the box for that number alongside a link. A mistyped number could send a task to someone else. When you tap Start, the bot can tell which chat is yours, so we took the box out. We kept sign-up on the web so you can read over the conversation before you join.
+
+**What changed.** Choose **Connect Telegram** in Connectors and tap **Start**. The dashboard lets you know when you're connected. If the organizers turn on interviews, newcomers can share a CV in a private chat and follow a private link to finish on Sourceful within seven days.
+
+**What we caught in review.** Replying to a task started an interview, so the bot now points connected members back to the dashboard. It also tells newcomers when a CV needs to be a PDF or DOCX up to 4 MiB. People who connected earlier can still disable or disconnect Telegram before the new tables are in place.
 
 ## December 25, 2026 · We say when an organization already has an agent
 

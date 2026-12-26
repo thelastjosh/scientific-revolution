@@ -1,5 +1,5 @@
 import { randomBytes } from "crypto";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type {
   MatchmakingInput,
   MatchmakingOutput,
@@ -526,24 +526,14 @@ export async function resetTaskMatchmakingForDemo(taskId: string): Promise<void>
       and(eq(matchmakingProposals.taskId, taskId), eq(matchmakingProposals.status, "pending")),
     );
 
-  const taskRows = await db
-    .select()
-    .from(networkTasks)
-    .where(eq(networkTasks.id, taskId))
-    .limit(1);
-  const task = taskRows[0];
-  if (!task) return;
-
+  const entry = { kind: "matchmaking_demo_reset", at: new Date().toISOString() };
   await db
     .update(networkTasks)
     .set({
       status: "draft",
       assigneeUserId: null,
       updatedAt: new Date(),
-      history: [
-        ...(task.history ?? []),
-        { kind: "matchmaking_demo_reset", at: new Date().toISOString() },
-      ],
+      history: sql`${networkTasks.history} || ${JSON.stringify([entry])}::jsonb`,
     })
     .where(eq(networkTasks.id, taskId));
 }
