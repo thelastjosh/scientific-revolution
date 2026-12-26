@@ -1103,6 +1103,14 @@ We first divided the waiting time equally. In a test, that cut off a reply after
 
 **What we caught in review.** Replying to a task started an interview, so the bot now points connected members back to the dashboard. It also tells newcomers when a CV needs to be a PDF or DOCX up to 4 MiB. People who connected earlier can still disable or disconnect Telegram before the new tables are in place.
 
+## December 25, 2026 · Say hello to Sourceful in Slack
+
+**Where it came from.** During the Public AI Policy Fellowship call, organizers wanted people to start an interview where they were already writing. We tried email first. For people who work together in Slack, a direct message was a natural next step.
+
+**What we weighed.** Sending people straight to the site would mean asking them to tell their story twice. We carry the conversation over and leave the decision to join until they get there. For task updates, a mistyped Slack ID could send someone else your work, so we ask you to confirm a code first.
+
+**What changed.** If your workspace turns this on, you can chat privately with Sourceful in Slack and attach a PDF or Word CV. A private link gives you seven days to finish signing up on the site. In review, we caught Slack’s formatting showing up in the conversation. Links, email addresses and symbols like “&” now read naturally on both sides. Already a member? You can connect Slack in your dashboard and get a direct message when you open a task.
+
 ## December 25, 2026 · We say when an organization already has an agent
 
 **Where it came from.** The review of "Error messages on the admin side" (the network pages) tried to register a second agent for an organization. The answer was "Please try again in a moment", which would never have worked.

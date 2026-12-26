@@ -44,7 +44,10 @@ export async function isTelegramConnected(chatId: string) {
       eq(channelCredentials.provider, provider), eq(channelCredentials.status, "active"),
       like(channelCredentials.credentialRef, `%${chatId}%`),
     ));
-  return rows.some(({ ref }) => telegramAdapter.parseCredentialRef(ref)?.chatId === chatId);
+  return rows.some(({ ref }) => {
+    const credential = telegramAdapter.parseCredentialRef(ref);
+    return credential && "chatId" in credential && credential.chatId === chatId;
+  });
 }
 
 export async function connectTelegram(

@@ -126,12 +126,13 @@ test("a volunteer, the next volunteer and a contact read the same true words", a
   }
 });
 
-test("the owner's Telegram message has the same words", async () => {
+test("the owner's Telegram message says who posted the task, and where to follow up", async () => {
   const task = await newTask({});
   await sendConnectorHandoffsIfNeeded({ task, previousStatus: "draft" });
   assert.equal(chats.length, 1);
   const { text } = chats[0]!;
-  assert.ok(text.includes(`\n\n${FIRST}\n\n`) && text.includes(`\n\n${LAST}\n\n`), text);
+  assert.ok(text.includes(`\n\n${FIRST}\n\n`) && text.includes("\n\nOpen your Sourceful dashboard to follow up."), text);
+  assert.ok(!text.includes("reply to this task's email"), text);
 });
 
 test("a task without an organization names one its owner is in", async () => {

@@ -1,3 +1,4 @@
+import { consumeSlackCode } from "../slack/connector-code";
 import { and, eq } from "drizzle-orm";
 import type { ConnectorId, UserConnectorDto } from "@shared/connectors/types";
 import { isConnectorId } from "@shared/connectors/types";
@@ -66,6 +67,7 @@ export async function upsertUserConnector(input: {
   provider: ConnectorId;
   accountLabel: string;
   credential: unknown;
+  code?: string;
 }, db: ConnectorDb | undefined = getDb()): Promise<{ ok: true; connector: UserConnectorDto } | { ok: false; message: string; status?: number }> {
   if (!isConnectorAvailableForSetup(input.provider)) {
     return { ok: false, message: "Connector is not available for setup", status: 400 };
@@ -77,6 +79,10 @@ export async function upsertUserConnector(input: {
   if (!validated.ok) return { ok: false, message: validated.message, status: 400 };
 
   if (!db) return { ok: false, message: "database_not_configured", status: 503 };
+
+  if (input.provider === "slack" && !await consumeSlackCode(input.userId, validated.address, input.code)) {
+    return { ok: false, message: "Enter the current code from your Slack DM.", status: 400 };
+  }
 
   const credentialRef = JSON.stringify(validated.normalized);
   const label = input.accountLabel.trim() || getCatalogEntry(input.provider).label;

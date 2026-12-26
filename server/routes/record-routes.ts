@@ -42,6 +42,7 @@ const CHANGES: Record<string, (t: Told) => string> = {
     `${t.detail("cleared") === "true" ? "removed" : "saved"} the phone number of ${t.person}`,
   admin_test_email: (t) => `sent a test email to ${t.person}`,
   admin_test_telegram: (t) => `sent a test Telegram message to ${t.person}`,
+  admin_test_slack: (t) => `sent a test Slack message to ${t.person}`,
   admin_test_workspace_message: (t) => `sent a test workspace message to ${t.person}`,
   experiment_change: (t) => {
     const enabled = t.detail("enabled");
