@@ -50,7 +50,7 @@ function unsentText(history: Task["history"]): string | null {
   if (!unsent) return null;
   const failed = `Our email with this task didn't go out${onDate(new Date(String(unsent.at)))}.`;
   if (unsent.kind === EMAIL_NEEDS_ORGANIZATION) {
-    return `${failed} We only write to a notify email when the task has an organization, or you belong to one. Once you do, set the status to draft and save, then to open and save, and we'll try again. Finding a volunteer works without an organization: set the status to draft and save, then submit the task for matching.`;
+    return `${failed} We only write to a notify email when the task has an organization. Once you've chosen one you belong to, set the status to draft and save, then to open and save, and we'll try again. Finding a volunteer works without an organization: set the status to draft and save, then submit the task for matching.`;
   }
   const stillThere = yesHolds(history) ? " The person who said yes can still read the task on the page where they answered." : "";
   return `${failed}${stillThere} To try again, set the status to draft and save, then to open and save. If it fails again, ask an admin.`;

@@ -2,7 +2,11 @@ import type { ConnectorId, ConnectorCredentialPayload, SendResult } from "@share
 import type { networkTasks } from "@shared/schema";
 import type { getCommTemplatesForOrg } from "../network-templates-service";
 
-export type CommTemplates = Awaited<ReturnType<typeof getCommTemplatesForOrg>>;
+type OrgTemplates = Awaited<ReturnType<typeof getCommTemplatesForOrg>>;
+/** What a handoff message needs of an organization's templates. A task without one has its own words for these. */
+export type CommTemplates = {
+  firstContactEmail: Pick<OrgTemplates["firstContactEmail"], "openingLine" | "replyExpectation">;
+};
 
 export type ConnectorAdapter = {
   id: ConnectorId;

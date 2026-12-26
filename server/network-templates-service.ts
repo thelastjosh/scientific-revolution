@@ -20,6 +20,16 @@ export const volunteerEmailWithoutOrganization = {
 };
 
 /**
+ * The words on Telegram for the owner of a task without an organization. That message only goes out when they set
+ * the task to open themselves.
+ */
+export const ownerMessageWithoutOrganization = {
+  openingLine: "You set this task to open on Sourceful.",
+  replyExpectation:
+    "This message is only for you. If a volunteer has the task and replies to our email about it, your dashboard shows that a reply came, but not what they wrote.",
+};
+
+/**
  * Sourceful's own copy snippets for external comms (agents fetch via signed internal API).
  * Extend with CMS or org markdown later.
  */

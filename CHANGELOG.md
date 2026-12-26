@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A task counts for the organization you choose
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. When you make a task, you can choose an organization for it, or "(none)". We went through everything that depends on that choice, so that it means the same everywhere.
+
+**What we weighed.**
+
+- *What "(none)" means.* No organization. You can choose one at any time, on the task itself.
+- *Writing to a notify email.* That still takes an organization. If a task has a notify email but no organization, the task says that our email didn't go out, and what to do.
+- *Your own Telegram message.* It's only for you, so it doesn't need an organization. It now comes either way.
+
+**What changed.**
+
+- A task counts for an organization when you've chosen that organization for it.
+- If you've connected Telegram, you get a message when you set a task to open, also without an organization.
+- Where you choose, the page says what choosing an organization does, and that a notify email needs one.
+- The assistant on your dashboard explains it the same way.
+- Tasks that have an organization work as before.
+
 ## December 26, 2026 · One name, and one sentence about what Sourceful is
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. We looked at what a friend sees when you send them a link to Sourceful: "A coordination platform for distributed, intrinsically motivated movements." Few people could tell from that whether it's for them. Search engines got no description at all, and a few places still used names from before we settled on Sourceful.

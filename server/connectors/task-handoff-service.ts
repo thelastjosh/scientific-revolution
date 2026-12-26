@@ -2,10 +2,9 @@ import type { ConnectorId } from "@shared/connectors/types";
 import type { networkTasks } from "@shared/schema";
 import { logFailure } from "../errors";
 import { appendCommunicationEvent } from "../network-communication-service";
-import { getCommTemplatesForOrg } from "../network-templates-service";
+import { getCommTemplatesForOrg, ownerMessageWithoutOrganization } from "../network-templates-service";
 import {
   noteHandoff,
-  resolveOrganizationIdForTask,
   taskHandoffAlreadySent,
   warnUnrecordedHandoff,
   withMissedHandoffs,
@@ -25,8 +24,8 @@ export async function sendConnectorHandoffsIfNeeded(input: {
   if (task.status !== "open") return;
   if (previousStatus === "open") return;
 
-  const orgId = await resolveOrganizationIdForTask(task);
-  const templates = orgId ? await getCommTemplatesForOrg(orgId) : null;
+  const orgId = task.organizationId;
+  const templates = orgId ? await getCommTemplatesForOrg(orgId) : { firstContactEmail: ownerMessageWithoutOrganization };
 
   for (const provider of listSendCapableConnectorIds()) {
     if (taskHandoffAlreadySent(task, provider)) continue;
@@ -36,8 +35,6 @@ export async function sendConnectorHandoffsIfNeeded(input: {
 
     const adapter = getAdapter(provider);
     if (!adapter || !adapter.isPlatformConfigured()) continue;
-
-    if (!orgId || !templates) continue;
 
     if (taskHandoffAlreadySent(await withMissedHandoffs(task), provider)) continue;
 
@@ -63,24 +60,27 @@ export async function sendConnectorHandoffsIfNeeded(input: {
     } catch (e) {
       logFailure(`task-handoff/${provider}-note`, e);
     }
-    try {
-      await appendCommunicationEvent({
-        organizationId: orgId,
-        traceId: `handoff-${task.id}-${provider}-${Date.now()}`,
-        // Message numbers can repeat between chats, so the task is in the key too.
-        dedupeKey: `${provider}:handoff:${task.id}:${sent.externalId}`,
-        direction: "outbound",
-        channel: provider,
-        threadKey: `${provider}:${conn.address}:${sent.externalId}`,
-        taskId: task.id,
-        actorExternalHandle: conn.address,
-        body: `Handoff: ${task.title}`,
-        payload: { externalId: sent.externalId, provider },
-        ownHandoff: true,
-      });
-      noted = true;
-    } catch (e) {
-      logFailure(`task-handoff/${provider}-log`, e);
+    // The message log belongs to an organization, so without one the task's note has to do.
+    if (orgId) {
+      try {
+        await appendCommunicationEvent({
+          organizationId: orgId,
+          traceId: `handoff-${task.id}-${provider}-${Date.now()}`,
+          // Message numbers can repeat between chats, so the task is in the key too.
+          dedupeKey: `${provider}:handoff:${task.id}:${sent.externalId}`,
+          direction: "outbound",
+          channel: provider,
+          threadKey: `${provider}:${conn.address}:${sent.externalId}`,
+          taskId: task.id,
+          actorExternalHandle: conn.address,
+          body: `Handoff: ${task.title}`,
+          payload: { externalId: sent.externalId, provider },
+          ownHandoff: true,
+        });
+        noted = true;
+      } catch (e) {
+        logFailure(`task-handoff/${provider}-log`, e);
+      }
     }
     if (!noted) warnUnrecordedHandoff(task.id, provider);
   }

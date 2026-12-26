@@ -19,7 +19,6 @@ import {
   noteHandoff,
   noteUnsentEmail,
   parseFirstEmailChannel,
-  resolveOrganizationIdForTask,
   taskHandoffAlreadySent,
   warnUnrecordedHandoff,
   withMissedHandoffs,
@@ -161,7 +160,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
 
   // For `taskEmailWentOut`: whom an email that didn't go out was for, and after which yes.
   const about = { taskId: task.id, assigneeUserId: task.assigneeUserId, proposalId: theirYes(task)?.proposalId };
-  const orgId = await resolveOrganizationIdForTask(task);
+  const orgId = task.organizationId;
   if (!orgId && !recipient.saidYes) {
     await recordEmail({
       userId: task.ownerUserId,

@@ -10,7 +10,6 @@ import {
   handoffEmailsToHolder,
   letGoUserIds,
   parseFirstEmailChannel,
-  resolveOrganizationIdForTask,
   withMissedHandoffs,
 } from "../task-organization";
 import { dispatchToOrgAgent } from "../network-dispatch-service";
@@ -165,7 +164,7 @@ export async function applyInboundTaskEmailReply(received: {
   }
 
   const name = await handoffName(task, address);
-  const orgId = await resolveOrganizationIdForTask(task);
+  const orgId = task.organizationId;
   const traceId = `inbound-${deliveryHash(input).slice(0, 32)}`;
   const dedupeKey = `${input.provider}:inbound:${input.externalEmailId}`;
 

@@ -48,19 +48,6 @@ export async function mayInviteInto(user: User, organizationId: string): Promise
   return (await invitableOrganizationIds(user)).includes(organizationId);
 }
 
-export async function resolveOrganizationIdForTask(task: typeof networkTasks.$inferSelect): Promise<string | null> {
-  if (task.organizationId) return task.organizationId;
-  const db = getDb();
-  if (!db) return null;
-  const rows = await db
-    .select({ organizationId: organizationMembers.organizationId })
-    .from(organizationMembers)
-    .where(eq(organizationMembers.userId, task.ownerUserId))
-    .orderBy(asc(organizationMembers.createdAt))
-    .limit(1);
-  return rows[0]?.organizationId ?? null;
-}
-
 /**
  * Task history as the task's owner sees it: what happened and when, by which mail service, and the name we
  * hold for someone who wrote back. Of the people a task was offered to, only the one who took it on.
