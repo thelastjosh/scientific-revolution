@@ -265,7 +265,7 @@ test("the CSV says who was introduced in its last column, and a name can't act a
       { ...person, name: "Ben", introducedByAgent: false },
     ], "https://sourceful.org"),
     [
-      "name,email,joined,bio,profile_url,introduced_by_ai_agent",
+      "name,email,joined_utc,bio,profile_url,introduced_by_ai_agent",
       `"'=HYPERLINK(""https://example.org"",""Ana"")",a@example.org,2026-12-26,,https://sourceful.org/node/1,yes`,
       "Ben,a@example.org,2026-12-26,,https://sourceful.org/node/1,no",
     ].join("\n"),

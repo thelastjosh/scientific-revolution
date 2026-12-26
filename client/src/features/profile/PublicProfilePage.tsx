@@ -6,6 +6,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { returnHere } from "@/features/auth/return-to";
 import { fetchMe } from "@/lib/auth-api";
 import { fetchDashboard } from "@/lib/dashboard-api";
+import { joinedDay, profileTexts } from "@/lib/fellowship-list";
 import type { FellowshipPerson } from "@shared/fellowship-pilot";
 
 const btnCls = "rounded-none uppercase tracking-wider text-xs";
@@ -73,10 +74,10 @@ async function loadPerson(id: string, viewerId: string): Promise<Person | null> 
     isYou: false,
     email: member.email ?? applicant?.email,
     joinedAt: applicant?.joinedAt,
-    sections: toSections([
-      ["About", member.bio ?? applicant?.bio],
-      ["From their profile", applicant?.profileExcerpt],
-    ]),
+    sections: profileTexts(member.bio ?? applicant?.bio, applicant?.profileExcerpt).map((text, i) => ({
+      title: i === 0 ? "About" : "From their profile",
+      text,
+    })),
   };
 }
 
@@ -164,7 +165,7 @@ export default function PublicProfile() {
         {person.email ? (
           <p className="text-xs text-muted-foreground break-words">
             {person.email}
-            {person.joinedAt ? ` · joined the fellowship list ${person.joinedAt.slice(0, 10)}` : null}
+            {person.joinedAt ? ` · joined the fellowship list ${joinedDay(person.joinedAt)}` : null}
           </p>
         ) : null}
         {person.isYou ? (

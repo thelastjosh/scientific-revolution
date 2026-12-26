@@ -2,6 +2,28 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A fellowship list you can read
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The reviewers of the Public AI Policy Fellowship will read their list of people a lot around January 15, when the call closes. We looked at it with their eyes. Most people's words were there twice, one long text could push everyone else off the screen, and there was no way to find someone.
+
+**What we weighed.**
+
+- *Once, with nothing left out.* The two texts we have about someone usually overlap, but not always from the first word: a CV has a heading and a file name above it in one of them. So we put them together where they overlap. When they really differ, both stay.
+- *Folding.* You see the start of a long text and open the rest. The button is above the text, so it stays where it is when the text opens, and a screen reader goes on into the text.
+- *Whose day it is.* Someone who joins in the evening in Washington used to be listed under the next day. The page now uses the reader's own time zone and names it. The page still gives only the day. The exact time is in the CSV, as before.
+- *No more than before.* The page gets the same details about people as it did.
+
+**What changed.**
+
+- Each text is there once, with its line breaks. Long ones are folded, and "Show all" opens them.
+- You can search by name or email address, and see how many people there are. "jose" finds José.
+- Someone with an account but no text gets a line that says so.
+- When the list can't be loaded, there's a "Try again". Someone who isn't a reviewer reads what the page is for.
+- In the CSV, the column "joined" is now called "joined_utc". It's in the same place, with the same times.
+- The page about one person puts the texts together in the same way, and uses your own time zone too.
+
+We checked this in Chromium with made-up people: nobody, one, five and 305 of them, on a computer and at a phone's width, and with the keyboard alone. We haven't tried a real screen reader, Safari or Firefox.
+
 ## December 26, 2026 · Hear it when the page changes
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While giving each page its own name, we noticed that nobody who listens to Sourceful hears that name when they follow a link. Inside Sourceful, one page takes the place of another without a reload, and a browser says nothing about that. The link you pressed is gone too, and the keyboard's place with it.
