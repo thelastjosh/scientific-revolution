@@ -145,6 +145,14 @@ test("every other mistake has its own sentence", async () => {
     assert.match(problem.message, /hidden character/, JSON.stringify(more));
     assert.equal(others.length, 0);
   }
+  // A number is not a page, and the limit counts what they wrote.
+  const problem = "This isn't a web address we can read. Write it like https://example.org/ana.";
+  assert.deepEqual(await wrong({ links: ["1.", "2024", "5551234", "3.5", "192.0.2.1"] }),
+    [0, 1, 2, 3, 4].map((n) => ({ field: `links.${n}`, message: problem })));
+  const long = (length: number) => "example.org/".padEnd(length, "a");
+  assert.deepEqual(await wrong({ links: [long(500), long(501)] }), [
+    { field: "links.1", message: "This is too long. Keep it to 500 characters or fewer." },
+  ]);
   assert.equal(emails.length, 0);
 });
 
@@ -178,6 +186,10 @@ test("links go through with or without https://, and as they were written", asyn
 test("the form says what to fix before it sends anything", () => {
   assert.equal(checkIntroduction(form("ok")), null);
   assert.equal(checkIntroduction(form("ok", { links: "a.org, b.org\nhttps://c.org; d.org/e,f e.org" })), null);
+  for (const links of ["1. a.org\n2. b.org\n3) c.org", "- a.org\n* b.org\n• c.org\n- d.org", "a.org/".padEnd(500, "a")]) {
+    assert.equal(checkIntroduction(form("ok", { links })), null, links);
+  }
+  assert.deepEqual(Object.keys(checkIntroduction(form("ok", { links: "a.org 2024" }))!.fields), ["links"]);
   assert.deepEqual(checkIntroduction(emptyIntro)!.fields, {
     agentName: "This is missing. Please add it.",
     firstName: "This is missing. Please add it.",

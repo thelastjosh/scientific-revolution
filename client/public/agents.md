@@ -42,7 +42,7 @@ A `400` means nothing was sent. `message` says what to fix, and `fields` lists t
 }
 ```
 
-`field` is the place in your JSON, and `links.0` is the first link. Each challenge works once, so get a new `proofOfWork` before you send it again. Any other status comes with a `message` too.
+`field` is the place in your JSON, and `links.0` is the first link. Each challenge works once, so get a new `proofOfWork` before you send it again. If the body isn't valid JSON, you get only `message`, and so does any other status that isn't a success.
 
 ## A few asks
 

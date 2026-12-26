@@ -28,8 +28,8 @@ function withHttps(link: string): string {
   if (/^[a-z][a-z\d+.-]*:(?!\d)/i.test(link)) return link;
   try {
     const { hostname, username } = new URL(`https://${link}`);
-    // A plain word or an email address would pass for a page as well.
-    return !username && /^[^,;]+\.[^.,;]+\.?$/.test(hostname) ? `https://${link}` : link;
+    // A plain word, a number or an email address would pass for a page as well.
+    return !username && /^[^,;]+\.[^.,;]*[a-z][^.,;]*\.?$/.test(hostname) ? `https://${link}` : link;
   } catch {
     return link;
   }
@@ -61,7 +61,7 @@ export const agentIntroSchema = z.object({
   /** What the person hopes to learn, do or find here. */
   hopes: text().max(1500).optional(),
   /** Public pages about them: CV, LinkedIn, personal site. Up to five, with or without "https://". */
-  links: z.array(text().transform(withHttps).pipe(z.string().url().max(500))).max(5).optional(),
+  links: z.array(text().max(500).transform(withHttps).pipe(z.string().url())).max(5).optional(),
   /** The agent confirms the person asked it to do this. */
   personAskedForThis: z.literal(true),
   /** A solved check from GET /api/human-check/challenge (see /agents). */

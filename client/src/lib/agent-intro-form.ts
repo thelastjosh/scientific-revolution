@@ -53,12 +53,12 @@ export class IntroNotSent extends Error {
   }
 }
 
-/** Separated by spaces or new lines, and often by a comma as well. */
+/** Separated by spaces or new lines, and often by a comma as well, or written as a list: "1. example.org". */
 const linksIn = (typed: string) =>
   typed
     .split(/\s+/)
     .map((link) => link.replace(/[,;]+$/, ""))
-    .filter(Boolean);
+    .filter((link) => link && !/^(?:\d{1,2}[.)]|[-*•])$/.test(link));
 
 function introduction(f: IntroForm) {
   const links = linksIn(f.links);

@@ -41,7 +41,7 @@ function agentGuide() {
     ],
     whatHappensNext: `We email the person a private link that works for ${AGENT_INTRO_LINK_DAYS} days. When they open it, our interviewer sees your notes and checks them with the person. You won't receive the link, and one introduction per person per day is enough.`,
     ifSomethingNeedsFixing:
-      "A 400 means nothing was sent. message says what to fix, and fields lists it as [{ field, message }], where field is the place in your JSON, e.g. person.email, or links.0 for the first link. Then send it again with a fresh proofOfWork, because each challenge works once.",
+      "A 400 means nothing was sent. message says what to fix, and fields lists it as [{ field, message }], where field is the place in your JSON, e.g. person.email, or links.0 for the first link. Then send it again with a fresh proofOfWork, because each challenge works once. If the body isn't valid JSON, you get only message.",
     please: [
       "Only introduce someone who asked you to.",
       "Write what you actually know; the person will see and correct it.",
