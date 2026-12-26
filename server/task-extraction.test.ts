@@ -1282,6 +1282,13 @@ test("a job we can't read beside time off stays, also when we find another job i
     ["Ana will take Friday off, please cover the desk and Bo will open up.", "Take Friday off, please cover the desk / null / low", "Open up / Bo / high"],
     ["Bo will cover the desk and Ana will take Friday off, so the slides need sending and Femi will open up.", "Cover the desk / Bo / high", "Take Friday off, so the slides need sending / null / low", "Open up / Femi / high"],
     ["Ana will take Friday off and Femi will open up and Bo will take Monday off, so the slides need sending.", "Open up / Femi / high", "Take Monday off, so the slides need sending / null / low"],
+    ...[
+      "don't forget to send the slides", "don’t forget the bins", "do not forget the bins", "never forget the bins", "we must not forget the bins", "we can't forget the bins",
+      "not forgetting the bins", "not to forget the bins", "don't let the slides slip", "never let the slides slip", "don't leave the desk empty", "we mustn't leave the desk empty",
+    ].flatMap((ask) => [", ", ", so ", " and "].map((join) =>
+      [`Ana will take Friday off${join}${ask}, and Bo will open up.`, `Take Friday off${join}${ask} / null / low`, "Open up / Bo / high"])),
+    ["Ana will take Friday off, so don't forget to send the slides and Bo will cover the desk.", "Take Friday off, so don't forget to send the slides / null / low", "Cover the desk / Bo / high"],
+    ["Ana will take Friday off without sending the slides and Bo will open up.", "Take Friday off without sending the slides / null / low", "Open up / Bo / high"],
     // Beside a clear job it's still only a maybe, in a to-do list, under decisions or later in a bullet.
     ...["- [ ] ", "Next steps\n- ", "Decisions\n- ", "- The rota is done. ", "Action: ", "Ana\n- "].map((start) =>
       [`${start}Ana will take Friday off, so the slides need sending and Bo will cover the desk.`, "Take Friday off, so the slides need sending / null / low", "Cover the desk / Bo / high"]),
@@ -1296,6 +1303,12 @@ test("when only the time off and what leads up to the job are left, the job stan
     ["Ana will take Friday off, she needs a rest, so Bo will cover the desk.", "Cover the desk / Bo / high"],
     ["Ana will take Friday off and Bo will take Monday off and Femi will cover the desk.", "Cover the desk / Femi / high"],
     ["Ana will take a week off with Bo and Femi to open up.", "Open up / Femi / high"],
+    ["Ana will take Friday off, she must not travel, and Bo will cover the desk.", "Cover the desk / Bo / high"],
+    ["Ana will take Friday off, don't worry, and Bo will cover the desk.", "Cover the desk / Bo / high"],
+    ["Ana will take Friday off, do not worry, and Bo will cover the desk.", "Cover the desk / Bo / high"],
+    ["Ana will take Friday off and won't send the slides, so Bo will cover the desk.", "Cover the desk / Bo / high"],
+    ["Ana will take Friday off without pay and Bo will cover the desk.", "Cover the desk / Bo / high"],
+    ["Ana will take Friday off, don't forget to lock up.", "Lock up / null / medium"],
   ]) assert.deepEqual(inShort(line!), [task], line);
 });
 
@@ -1312,6 +1325,8 @@ test("a job after someone else's isn't for the person who is away", () => {
 test("a question or an everyday job beside time off keeps the line, but news in the same words stays out", () => {
   for (const line of [
     "Take Friday off, who will cover the desk?",
+    "Take Friday off, don't forget the bins",
+    "Take Friday off, do not forget the bins",
     "Take Friday off but will attend the course on Monday",
     "Take Friday off and her sister will look after the house",
   ]) {
@@ -1442,7 +1457,7 @@ test("50,000 awkward characters stay quick, whatever they are", (t) => {
     "A\n\n", `${"Aa ".repeat(20)}\n`, `${"a ".repeat(30)}\n`, "todo - a\nb\n",
     "next steps - ", "- Agenda\n  - a\n", "✅ Tasks\n", "please could a ", "agreed Aa would ",
     "you need to ", "you need to send me x, ", "Aa, you need to ", "have a look at ", "have a a look at a and ", "Aa said she will ", "Aa said she would send x and ", "Aa told us ",
-    "you must ", "you must send me x, ", "Aa said she will take a few days off and ", "Aa said she will take a ", "Aa said she will start work on ", "I'll take Monday and ", "I'll take Monday off and ", "I'll take Monday off and Aa to ", "I'll take Monday off, bake a ", "I'll take a break to ", "I'll take Monday off, so the a need aing and Aa will send x, ", "I'll take Monday off, please ", "I'll take Monday off, who will a? ", "I'll take Monday off and will attend the ", "I'll start work on Monday on ",
+    "you must ", "you must send me x, ", "Aa said she will take a few days off and ", "Aa said she will take a ", "Aa said she will start work on ", "I'll take Monday and ", "I'll take Monday off and ", "I'll take Monday off and Aa to ", "I'll take Monday off, bake a ", "I'll take a break to ", "I'll take Monday off, so the a need aing and Aa will send x, ", "I'll take Monday off, please ", "I'll take Monday off, don't forget the a and Aa will send x, ", "I'll take Monday off, never ", "I'll take Monday off, who will a? ", "I'll take Monday off and will attend the ", "I'll start work on Monday on ",
     "Aa to send x. Deadline is 1 May. ", "Deadline is ",
   ];
   const starts = ["", "- ", "Next steps:\n", "Next steps\n\n", "TODO: ", "Attendees: "];

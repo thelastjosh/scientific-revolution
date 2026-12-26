@@ -548,7 +548,7 @@ const SAID = words("said says mentioned confirmed promised agreed told");
 const NOT_A_JOB =
   /^(?:go (?!through\b|over\b|and\b)|(?:start|stop|finish|move|run|walk|return|close|open) (?:in|on|at|to|late|later|early|soon|home|back|again|next|this|from|around)\b|meet (?!with\b)|turn \d)/i;
 /** What can come after time off. "Take the day off the rota" and "take the holiday rota" are jobs. */
-const NOT_A_THING = String.raw`(?=[^\p{L}\d\s'’-]|$|[-–—]{2}| [-–—] | \(| (?:and|but|or|so|then|soon|again|early|late|later|today|tomorrow|in|on|at|by|before|after|until|once|when|while|with|for|because|since|as|if|during|over|around|together|instead|(?:this|next) (?:\p{L}{1,20} )?(?:day|week|weekend|month|term|year|time|spring|summer|autumn|winter|${DAY}|${MONTH}))(?![\p{L}\d])| to (?!(?:the|a|an|our|my|your|his|her|their) ))`;
+const NOT_A_THING = String.raw`(?=[^\p{L}\d\s'’-]|$|[-–—]{2}| [-–—] | \(| (?:and|but|or|so|then|soon|again|early|late|later|today|tomorrow|in|on|at|by|before|after|until|once|when|while|with|without|for|because|since|as|if|during|over|around|together|instead|(?:this|next) (?:\p{L}{1,20} )?(?:day|week|weekend|month|term|year|time|spring|summer|autumn|winter|${DAY}|${MONTH}))(?![\p{L}\d])| to (?!(?:the|a|an|our|my|your|his|her|their) ))`;
 const A_FEW = String.raw`(?:a|an|the|some|any|his|her|their|my|our|this|next|another|few|couple|lot|bit|rest|all|most|much|more|of|whole|entire|full|half|extra|long|first|last|one|two|three|four|five|six|ten|\d{1,2}|nice|well|earned|deserved|much-needed|well-earned|well-deserved|unpaid)`;
 const DAYS = String.raw`(?:time|hours?|mornings?|afternoons?|evenings?|nights?|days?|weeks?|weekends?|months?|terms?|semesters?|years?|(?:${CALENDAR}|${DAY}|${MONTH})(?: (?:and|to|or) (?:${CALENDAR}|${DAY}|${MONTH}))?(?: (?:morning|afternoon|evening))?|the \d{1,2}(?:st|nd|rd|th))`;
 /** "Take some time off to rest", "take Friday off", but not "take Friday off the rota". */
@@ -625,6 +625,23 @@ const EVERYDAY_JOB = /^(?:attend|visit|see|start|finish|take|get|look after|care
 /** What someone will do, unless it's only the reason: "so she can finish the course", "because she will". */
 const WILL_DO = words("will can should must shall");
 const REASONS = words("because since as if when until");
+/** "Don't worry", "don't know when she's back": no one has to do anything. */
+const NO_MATTER = words("worry panic mind know think ask");
+
+/** "And won't send the slides" says what doesn't happen. "Don't forget the slides" and "never let them slip" ask for something. */
+function refuses(tokens: Token[], i: number): boolean {
+  const { lower } = tokens[i]!;
+  if (!/^(?:not|never|cannot)$|n't$/.test(lower)) return false;
+  const after = skipFillers(tokens, i + 1);
+  const next = tokens[tokens[after]?.lower === "to" ? after + 1 : after]?.lower ?? "";
+  if (/^(?:forget|forgetting|let|letting)$/.test(next)) return false;
+  // "We mustn't leave the desk empty", "we should not leave it". "She mustn't travel" is about her.
+  const must = ["must", "should"].includes(tokens[i - 1]?.lower ?? "") ? i - 1 : /^(?:mustn't|shouldn't)$/.test(lower) ? i : -1;
+  if (must >= 0) return ["he", "she"].includes(tokens[must - 1]?.lower ?? "");
+  // "Don't leave the desk empty" is an order. In "they don't work on Fridays", someone comes first.
+  const order = (["don't", "never"].includes(lower) && startsClause(tokens, i)) || (lower === "not" && tokens[i - 1]?.lower === "do" && startsClause(tokens, i - 1));
+  return !order || NO_MATTER.has(next);
+}
 
 /** Is this only about when and why, from one token to another? Names of people we know never are. */
 function isPlain(tokens: Token[], from: number, to: number, people: People): boolean {
@@ -636,9 +653,9 @@ function isPlain(tokens: Token[], from: number, to: number, people: People): boo
     const mine = OWN.has(before) || (OWN.has(tokens[i - 2]?.lower ?? "") && (HER_BIG.has(before) || before.endsWith("'s")));
     // "To Spain", "at Hillside".
     const place = looksLikeName(word) && ["to", "in", "at", "from", "around", "near"].includes(before);
-    const plain = !word || PLAIN.has(lower) || OWN.has(lower) || /^\d/.test(word) || A_DAY.test(word) || mine || place;
-    // "And won't send the slides".
-    if (/^(?:not|never|cannot|without)$|n't$/.test(lower)) refused = true;
+    const unpaid = before === "without" && ["pay", "notice"].includes(lower);
+    const plain = !word || unpaid || (lower === "do" && tokens[i + 1]?.lower === "not") || PLAIN.has(lower) || OWN.has(lower) || /^\d/.test(word) || A_DAY.test(word) || mine || place;
+    if (refuses(tokens, i)) refused = true;
     if (REASONS.has(lower) || (lower === "so" && PRONOUNS_OR_I.has(tokens[i + 1]?.lower ?? "") && ["can", "could"].includes(tokens[i + 2]?.lower ?? ""))) reason = true;
     const does = WILL_DO.has(lower) || (lower === "to" && ["needs", "need", "has", "have"].includes(before));
     if (does && !reason && !refused) {
@@ -693,6 +710,8 @@ function readJob(text: string, tokens: Token[], verb: number, people: People, pl
     while (["and", "then", "but", "so", "plus", "to", ""].includes(tokens[next]?.lower ?? "x")) next += 1;
     // "Off, please cover the desk" asks someone else.
     if (tokens[next]?.lower === "please" && isVerb(tokens[next + 1])) break;
+    // So does "off, do not forget the bins".
+    if (tokens[next]?.lower === "do" && tokens[next + 1]?.lower === "not") break;
     next = skipFillers(tokens, next);
     const promised = readPromise(tokens, next);
     if (promised) next = promised.verb;
