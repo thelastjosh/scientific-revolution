@@ -38,7 +38,7 @@ const TOO_OFTEN = "That's a lot of tries in a short time. Wait a few minutes, th
 const NOT_FROM_HERE = "Sourceful didn't let that through. Changing what you typed won't help, so keep a copy of it and try again later.";
 /** For a page with something typed on it, so it doesn't send anyone away from their words. */
 export const SIGNED_OUT =
-  "You've been signed out, so that didn't go through. Keep this page open, sign in again in another tab, then try again here.";
+  "You've been signed out, so that didn't go through. Sign in again, then try again here.";
 
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

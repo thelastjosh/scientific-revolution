@@ -17,6 +17,43 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - This covers the email with a task, the offer of a task, and an admin's test email to a member. They now share one piece of code instead of three copies.
 - We found one more slip on the way. If an offer went out but the organization's message log couldn't be written, we noted the offer as failed. Now it counts as sent.
 
+## December 26, 2026 · A reply without a name isn't taken for the volunteer's
+
+**Where it came from.** Reviewing "When a volunteer drops out, someone else can take the task". If you posted a task, its page tells you when someone says yes, and that it doesn't show who it was. Once an email reply came, that last part went away, even when we had no name for the writer. The note then read as if your volunteer had written, and it may have been the task's own contact.
+
+**What we weighed.** We could have only kept the sentence that was lost. But a yes with a reply right behind it still reads like one person, so the note now says that it may not be. We could also have said that it was the contact, but we don't always know that.
+
+**What changed.**
+
+- After a yes, a reply without a name comes with "It may not be from the person who said yes."
+- The note goes on saying that the page doesn't show who said yes, unless the latest reply since then has their name.
+
+## December 26, 2026 · The old dossier page opens your dashboard
+
+**Where it came from.** Reading through the code, we found a page that nothing links to any more. It said "Task execution moved off-platform", which wouldn't mean much to anyone who landed on it.
+
+**What we weighed.** We could have removed the address along with the page. But someone may still have it bookmarked, and "page not found" is no help to them.
+
+**What changed.** The page is gone. An old link to it now opens your dashboard. If you aren't signed in, you're asked to sign in first, and then you go on to the dashboard.
+
+## December 26, 2026 · A fresh page when you sign in or out
+
+**Where it came from.** Going over what happens on the page around signing in and out.
+
+**What we weighed.**
+
+- *Resetting each part, or loading the page again.* We could have reset every part of the page by itself, but each new part would have to be added to that list. Loading the page again needs no list. It takes a moment, and only when someone signs out or changes accounts.
+- *What you were typing.* Our first version loaded the page again when your sign-in ran out too, and that threw away anything half-written. Now the page waits for you instead.
+- *Your conversation.* If you start a conversation and then create an account or sign in, it stays with you, as before.
+
+**What changed.**
+
+- The page starts fresh when you sign out, when you sign in with another account, and when your role changes.
+- Other tabs you have open follow along.
+- If your sign-in runs out, the page asks you to sign in again right where you are. Then you carry on, with what you were typing still there, and a link or CV that was waiting is added.
+- The fellowship review page asks you to sign in first, as the admin page does, and brings you back.
+- If we can't reach the server to check, the page stays as it is, and so does what you were typing.
+
 ## December 26, 2026 · When a volunteer drops out, someone else can take the task
 
 **Where it came from.** Trying out what happens after "If you posted a task, you can see that someone said yes", below. We put a task back to draft and offered it to a second volunteer. They said yes, and read that the task had already found someone. The first volunteer still had it, and nobody could change that.
