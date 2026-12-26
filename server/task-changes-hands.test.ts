@@ -126,8 +126,8 @@ const accept = (token: string) => call("POST", `/api/matchmaking/offer/${token}/
 const decline = (token: string) => call("POST", `/api/matchmaking/offer/${token}/decline`);
 /** What the page behind an offer's link says once it's closed. */
 async function offerPage(token: string) {
-  const { status, expiresAt } = (await call("GET", `/api/matchmaking/offer/${token}`)).json.offer.proposal;
-  return status === "pending" ? "" : closedText(status, expiresAt).join(" ");
+  const { proposal: { status, expiresAt }, taskEmailSent } = (await call("GET", `/api/matchmaking/offer/${token}`)).json.offer;
+  return status === "pending" ? "" : closedText(status, expiresAt, taskEmailSent).join(" ");
 }
 async function newestOffer(taskId: string) {
   const [offer] = await db.select().from(matchmakingProposals).where(eq(matchmakingProposals.taskId, taskId))
@@ -186,7 +186,7 @@ test("when a volunteer drops out, someone else can take the task and gets its em
   await save(id, { status: "draft", title: `${words[0]} ${words[1]} again` });
   assert.equal((await stored(id)).holder, "ada");
   assert.deepEqual(await reply(id, "ada"), confirmed("ada"));
-  assert.match(await offerPage(adas), /you may get an email/);
+  assert.match(await offerPage(adas), /we've sent you an email/);
   await save(id, { status: "open" });
   assert.equal((await stored(id)).holder, "ada");
   assert.equal(mails.length, 1);
@@ -213,7 +213,7 @@ test("when a volunteer drops out, someone else can take the task and gets its em
   });
   assert.deepEqual(await reply(id, "ada"), setAside);
   assert.deepEqual(await reply(id, "ben"), confirmed("ben"));
-  assert.match(await offerPage(bens), /you may get an email/);
+  assert.match(await offerPage(bens), /we've sent you an email/);
   assert.match(await offerPage(adas), /isn't with you any more/);
 
   // The owner's page: Ada wrote while it was hers, so her name is there as before. Nothing names who was let go.
@@ -329,7 +329,7 @@ test("someone who was let go and says yes again has the task again, with the ema
   assert.deepEqual(mails.map((m) => m.to), [address("ada"), address("ben")]);
   assert.deepEqual(await reply(id, "ben"), setAside);
   assert.deepEqual(await reply(id, "ada"), confirmed("ada"));
-  assert.match(await offerPage(first), /you may get an email/);
+  assert.match(await offerPage(first), /we've sent you an email/);
 });
 
 test("a new match while the first email is still on its way out doesn't cost the next volunteer theirs", async () => {

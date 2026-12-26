@@ -253,7 +253,10 @@ test("the offer page shows the task and nothing about its owner", async () => {
     const r = await read(token);
     assert.equal(r.status, 200);
     const { offer } = r.json;
-    assert.deepEqual(Object.keys(offer).sort(), ["candidate", "proposal", "reasons", "task"]);
+    // Email isn't set up here, so after the yes the page hears that none went out.
+    const afterYes = status === "accepted" ? ["taskEmailSent"] : [];
+    assert.deepEqual(Object.keys(offer).sort(), ["candidate", "proposal", "reasons", "task", ...afterYes]);
+    assert.equal(offer.taskEmailSent, status === "accepted" ? false : undefined);
     assert.deepEqual(offer.task, {
       id: taskId, title: words.slice(0, 2).join(" "), description: words.slice(2).join(" "),
       organizationId: orgId,
@@ -299,7 +302,7 @@ test("saying yes gives you the task", async () => {
   const { taskId, token } = await offeredTask();
   const r = await accept(token);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { ok: true, taskId });
+  assert.deepEqual(r.json, { ok: true, taskId, taskEmailSent: false });
   assert.deepEqual(await saved(taskId), {
     status: "open", assignee: ids.first, history: [["match_accepted", ids.first]],
     offers: [[ids.first, "accepted"]], runs: 1,

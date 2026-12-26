@@ -24,6 +24,18 @@ type ExpectedLabel = Answer & {
 /** A task, plus the people who have already said no to it. */
 type TaskFixture = MatchmakingTaskSnapshot & { declinedUserIds?: string[] };
 
+/** One person with a profile of a few words, asked about one task, by themselves. */
+type ShortProfile = {
+  title: string;
+  description: string;
+  /** Should be asked, also with the CV added. */
+  fits: string;
+  /** Shouldn't be asked, also with the CV added. */
+  doesNotFit: string;
+  /** By matchmaker id, which of the two it gets wrong today. */
+  knownMisses?: Record<string, ("fits" | "doesNotFit")[]>;
+};
+
 type BenchResult = {
   taskId: string;
   moduleId: string;
@@ -101,6 +113,41 @@ function checkFixtures(tasks: TaskFixture[], candidates: MatchmakingCandidate[])
     console.error(`Fix these fixtures first:\n- ${problems.join("\n- ")}`);
     process.exit(1);
   }
+}
+
+/** How many short profiles get the right answer, and what isn't as recorded. */
+function checkShortProfiles(mod: ReturnType<typeof listMatchmakers>[number]) {
+  const { cv, examples } = JSON.parse(readFileSync(join(FIXTURES, "short-profiles.json"), "utf8")) as {
+    cv: string[];
+    examples: ShortProfile[];
+  };
+  const counts = { examples: examples.length, fitsAsked: 0, doesNotFitAsked: 0 };
+  const surprises: string[] = [];
+  for (const { title, description, knownMisses, ...profiles } of examples) {
+    for (const who of ["fits", "doesNotFit"] as const) {
+      const asked = [profiles[who], [profiles[who], ...cv].join("\n")].map((bio) => {
+        const { decision } = mod.run({
+          moduleId: mod.id,
+          task: { id: "short-profile", title, description, organizationId: null, ownerUserId: "owner-1" },
+          candidates: [
+            { userId: "short", email: "short@example.com", firstName: "Ash", lastName: "Example", bio, skillMarkdown: null, organizationIds: [] },
+          ],
+          excludedUserIds: [],
+          context: { submittedAt: new Date().toISOString() },
+        });
+        return decision === "propose";
+      });
+      if (asked[0]) counts[who === "fits" ? "fitsAsked" : "doesNotFitAsked"]++;
+      const knownMiss = knownMisses?.[mod.id]?.includes(who) ?? false;
+      const expected = (who === "fits") !== knownMiss;
+      asked.forEach((answer, i) => {
+        if (answer === expected) return;
+        const profile = `"${profiles[who]}"${i === 1 ? " with a CV" : ""}`;
+        surprises.push(`${title}: ${profile} was ${answer ? "asked" : "not asked"}${knownMiss ? ", which is right now, so take it out of knownMisses" : ""}`);
+      });
+    }
+  }
+  return { counts, surprises };
 }
 
 function parseArgs(): { moduleFilter?: string } {
@@ -189,6 +236,8 @@ function main() {
     }
   }
 
+  const shortProfiles = modules.flatMap((mod) => (mod ? [{ moduleId: mod.id, ...checkShortProfiles(mod) }] : []));
+
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   mkdirSync(OUT_DIR, { recursive: true });
   const outPath = join(OUT_DIR, `${timestamp}.json`);
@@ -198,6 +247,7 @@ function main() {
     results,
     moduleStats: Object.fromEntries(moduleStats),
     disagreementTasks: disagreement,
+    shortProfiles,
   };
   writeFileSync(outPath, JSON.stringify(payload, null, 2));
 
@@ -215,7 +265,18 @@ function main() {
   for (const r of results.filter((r) => r.knownMiss)) {
     console.log(`Known miss: ${r.taskId} (${r.moduleId}) said ${r.decision} ${r.proposedUserId ?? ""}`.trimEnd());
   }
+  for (const { moduleId, counts } of shortProfiles) {
+    console.log(
+      `Short profiles (${moduleId}), of ${counts.examples}: asks ${counts.fitsAsked} who fit and ${counts.doesNotFitAsked} who don't`,
+    );
+  }
   console.log(`\nWrote ${outPath}\n`);
+
+  for (const { moduleId, surprises } of shortProfiles) {
+    if (surprises.length === 0) continue;
+    console.error(`Short profiles (${moduleId}) that aren't as recorded:\n- ${surprises.join("\n- ")}`);
+    process.exitCode = 1;
+  }
 
   const wrong = results.filter((r) => r.labelMatch === false && !r.knownMiss);
   if (wrong.length > 0) {
