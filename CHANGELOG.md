@@ -2,6 +2,17 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A reply without a name isn't taken for the volunteer's
+
+**Where it came from.** Reviewing "When a volunteer drops out, someone else can take the task". If you posted a task, its page tells you when someone says yes, and that it doesn't show who it was. Once an email reply came, that last part went away, even when we had no name for the writer. The note then read as if your volunteer had written, and it may have been the task's own contact.
+
+**What we weighed.** We could have only kept the sentence that was lost. But a yes with a reply right behind it still reads like one person, so the note now says that it may not be. We could also have said that it was the contact, but we don't always know that.
+
+**What changed.**
+
+- After a yes, a reply without a name comes with "It may not be from the person who said yes."
+- The note goes on saying that the page doesn't show who said yes, unless the latest reply since then has their name.
+
 ## December 26, 2026 · The old dossier page opens your dashboard
 
 **Where it came from.** Reading through the code, we found a page that nothing links to any more. It said "Task execution moved off-platform", which wouldn't mean much to anyone who landed on it.
