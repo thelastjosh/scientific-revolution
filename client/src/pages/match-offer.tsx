@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  answerErrorText,
+  closedText,
+  LINK_NOT_FOUND,
+  loadErrorText,
+  openUntilText,
+  type Answer,
+} from "@/features/match-offer/offer-text";
 
 type OfferPayload = {
   offer: {
@@ -12,32 +20,24 @@ type OfferPayload = {
   };
 };
 
-async function fetchOffer(token: string): Promise<OfferPayload["offer"]> {
-  const r = await fetch(`/api/matchmaking/offer/${encodeURIComponent(token)}`);
-  const data = (await r.json().catch(() => ({}))) as { message?: string; offer?: OfferPayload["offer"] };
-  if (!r.ok || !data.offer) {
-    throw new Error(data.message ?? `Offer not found (${r.status})`);
-  }
+type Offer = OfferPayload["offer"];
+
+/** The message is always one a person can read. */
+async function fetchOffer(token: string): Promise<Offer> {
+  const r = await fetch(`/api/matchmaking/offer/${encodeURIComponent(token)}`).catch(() => null);
+  const data = (await r?.json().catch(() => null)) as { offer?: Offer } | null | undefined;
+  if (!r?.ok || !data?.offer) throw new Error(loadErrorText(r?.status));
   return data.offer;
 }
-
-type Answer = "accept" | "decline";
 
 async function postOfferAction(token: string, action: Answer) {
   const r = await fetch(`/api/matchmaking/offer/${encodeURIComponent(token)}/${action}`, {
     method: "POST",
-  });
-  const data = (await r.json().catch(() => ({}))) as { message?: string; ok?: boolean };
-  if (!r.ok) {
-    throw new Error(data.message ?? `${action} failed (${r.status})`);
-  }
+  }).catch(() => null);
+  if (r?.ok) return;
+  const data = (await r?.json().catch(() => null)) as { message?: string } | null | undefined;
+  throw new Error(answerErrorText(r?.status, data?.message));
 }
-
-const closedMessages: Record<string, string> = {
-  accepted: "You've accepted this task.",
-  declined: "You've declined this offer.",
-  expired: "This offer has expired, so it can't be answered any more.",
-};
 
 export default function MatchOfferPage() {
   const [, setLocation] = useLocation();
@@ -45,7 +45,7 @@ export default function MatchOfferPage() {
   const [, params] = useRoute("/match/offer/:token");
   const token = params?.token ?? "";
 
-  const [offer, setOffer] = useState<OfferPayload["offer"] | null>(null);
+  const [offer, setOffer] = useState<Offer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
@@ -57,7 +57,7 @@ export default function MatchOfferPage() {
 
   useEffect(() => {
     if (!token) {
-      setError("Invalid offer link");
+      setError(LINK_NOT_FOUND);
       setLoading(false);
       return;
     }
@@ -70,14 +70,16 @@ export default function MatchOfferPage() {
   const answer = async (choice: Answer) => {
     setActing(true);
     setError(null);
+    const status = choice === "accept" ? "accepted" : "declined";
     try {
       await postOfferAction(token, choice);
-      const status = choice === "accept" ? "accepted" : "declined";
       setOffer((prev) => (prev ? { ...prev, proposal: { ...prev.proposal, status } } : prev));
     } catch (e) {
-      setError((e as Error).message);
       // It may have been answered in another tab, or run out while this page was open.
-      await fetchOffer(token).then(setOffer).catch(() => {});
+      // Or the answer did come in, and only the reply to it got lost.
+      const now = await fetchOffer(token).catch(() => null);
+      if (now) setOffer(now);
+      if (now?.proposal.status !== status) setError((e as Error).message);
     } finally {
       setActing(false);
     }
@@ -95,8 +97,8 @@ export default function MatchOfferPage() {
     offer?.proposal.status === "pending" && Date.parse(offer.proposal.expiresAt) < Date.now()
       ? "expired"
       : offer?.proposal.status;
-  const closedMessage =
-    status && status !== "pending" ? (closedMessages[status] ?? "This offer is closed.") : null;
+  const closed =
+    offer && status && status !== "pending" ? closedText(status, offer.proposal.expiresAt) : null;
   const labels: Record<Answer, string> = {
     accept: suggested === "accept" ? "Yes, accept this task" : "Accept",
     decline: suggested === "decline" ? "Yes, decline this offer" : "Decline",
@@ -109,14 +111,17 @@ export default function MatchOfferPage() {
 
       {error ? (
         <Alert variant="destructive" className="mb-4">
-          <AlertTitle>Error</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
-      {closedMessage ? (
+      {closed ? (
         <Alert className="mb-4">
-          <AlertDescription>{closedMessage}</AlertDescription>
+          <AlertDescription className="space-y-2">
+            {closed.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
+          </AlertDescription>
         </Alert>
       ) : null}
 
@@ -139,11 +144,9 @@ export default function MatchOfferPage() {
               </ul>
             </div>
           ) : null}
-          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">
-            Status: {status} · expires {offer.proposal.expiresAt.slice(0, 10)}
-          </p>
           {status === "pending" ? (
             <div className="space-y-3 pt-2">
+              <p className="text-xs text-muted-foreground">{openUntilText(offer.proposal.expiresAt)}</p>
               {suggested ? (
                 <p className="text-sm">
                   {suggested === "accept"

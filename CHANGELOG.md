@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · After you say yes, you know what happens next
+
+**Where it came from.** Reading the offer page the way a volunteer would. If you said yes, it answered "You've accepted this task." and stopped there. Until then it said "Status: pending · expires 2026-01-02", which is how computers talk to each other.
+
+**What we weighed.**
+
+- *Promising the email.* A yes sends the volunteer an email with the task, but not always: email may be switched off, sending may fail, or the task's email may have gone out before. The page isn't told which it was. So it says an email may come, and that nobody has to wait for it.
+- *Telling the page whether it went out.* That would be clearer still, and needs a change behind the page. We left it for later, so this one stays small.
+
+**What changed.**
+
+- After a yes, the page thanks you, says what may land in your inbox and what to do if nothing does, and tells you the person who posted the task can see that someone said yes.
+- After a no, it thanks you, and you're done.
+- The last moment to answer is written out, like "January 2, 2027 at 1:40 AM", in your own time zone.
+- If the link is wrong, the connection drops or something breaks on our side, you read a plain sentence about what to do. If your yes came in and only our reply got lost, the page notices and shows your yes.
+
 ## December 26, 2026 · A task knows its message went out, even on a bad day
 
 **Where it came from.** The review of "A task remembers every message we sent for it", a few entries below. It asked what happens when something goes wrong just after a message leaves. The answer was that the task could forget it had gone, and the same person could hear from us twice.
