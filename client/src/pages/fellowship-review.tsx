@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useAuth } from "@/features/auth/auth-context";
+import { returnHere } from "@/features/auth/return-to";
 import { csvCell } from "@/lib/csv";
 import type { FellowshipPerson } from "@shared/fellowship-pilot";
 
@@ -9,6 +11,7 @@ const btnCls = "rounded-none uppercase tracking-wider text-[10px] h-7 px-2";
 
 export default function FellowshipReviewPage() {
   const [, setLocation] = useLocation();
+  const { refresh } = useAuth();
   const [people, setPeople] = useState<FellowshipPerson[] | null>(null);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
 
@@ -27,6 +30,13 @@ export default function FellowshipReviewPage() {
       })
       .catch((e: Error) => setError({ status: 0, message: e.message }));
   }, []);
+
+  const signIn = async () => {
+    // If their session ended while this tab was open, we still think they're signed in, and the
+    // sign-in page would send them straight back here. So ask again first.
+    await refresh();
+    setLocation("/login", { state: returnHere() });
+  };
 
   const exportCsv = () => {
     const header = ["name", "email", "joined", "bio", "profile_url"];
@@ -52,7 +62,7 @@ export default function FellowshipReviewPage() {
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
         {error.status === 401 ? (
-          <Button onClick={() => setLocation("/login")} className="rounded-none uppercase tracking-wider text-xs">
+          <Button onClick={() => void signIn()} className="rounded-none uppercase tracking-wider text-xs">
             Sign in
           </Button>
         ) : null}

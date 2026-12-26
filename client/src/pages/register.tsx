@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
 import { useAuth } from "@/features/auth/auth-context";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,8 @@ import {
 } from "@/components/ui/card";
 
 export default function RegisterPage() {
-  const [, setLocation] = useLocation();
+  // Which page to open afterwards. SignedOutOnly goes there once they are signed in.
+  const returnState: unknown = useHistoryState();
   const { register } = useAuth();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -35,7 +37,6 @@ export default function RegisterPage() {
         password,
       });
       toast({ title: "Account created" });
-      setLocation("/dashboard");
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Registration failed";
@@ -125,7 +126,7 @@ export default function RegisterPage() {
             </Button>
             <p className="text-sm text-muted-foreground text-center">
               Already have an account?{" "}
-              <Link href="/login" className="text-primary underline">
+              <Link href="/login" replace state={returnState} className="text-primary underline">
                 Sign in
               </Link>
             </p>
