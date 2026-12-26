@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Whose reply is it?
+
+**Where it came from.** Following a volunteer's email reply through Sourceful, from their inbox to the task they took on. We wanted to be sure that a reply filed under someone's name is really from them, and that nobody's words go missing.
+
+**What we weighed.**
+
+- *Whose name to show.* An email carries whatever name its writer's mail program puts there. We use the name we already have for the person who took the task on. If we don't have one, we don't show one.
+- *Replies from another address.* Plenty of people have two inboxes. Turning those replies away would lose what they wrote, and guessing who wrote them could put words in someone's mouth. So we keep the reply aside, and the task's history notes that a reply came that we couldn't confirm. We thought about writing back to ask, and left that for later, because it would be a new email to people.
+
+**What changed.**
+
+- A reply joins the task when it comes from the address we wrote to, and the mail service confirms where it was sent from.
+- Any other reply is kept aside for the Sourceful team. Mail that the service marks as spam or unverified isn't taken in.
+- An organization's own agent gets the reply with the person's name, and without their address.
+- We now read the newer messages from AgentMail, one of our mail services, which carry a few extra details.
+
 ## December 25, 2026 · The message log says what happened
 
 **Where it came from.** Reviewing "A task's owner gets what the page needs", which gave match offers a short entry in an organization's message log. We asked what the other entries need to say, and gave them the same treatment.
