@@ -11,7 +11,7 @@ import { isDisabledAccount, isReservedEmail, requireRole } from "./admin-access"
 import { recordRead } from "./admin-events";
 import { createUserEdge, listEdgesForUser } from "./graph-service";
 import { storage } from "./storage";
-import { applyInviteContextToUser } from "./invite-application-service";
+import { applyInviteContextToUser, hasUsedInvite } from "./invite-application-service";
 import { normalizeInviteToken } from "./onboarding-invite-service";
 
 const nameField = z
@@ -137,6 +137,13 @@ export function registerAuthRoutes(app: Express): void {
       return res.status(401).json({ message: "Not signed in" });
     }
     res.json({ user: req.user });
+  });
+
+  /** Only ever about the person asking, so it can't be used to find out who else came in. */
+  app.get("/api/invites/:token/used", async (req: Request, res: Response) => {
+    if (!req.userId) return res.status(401).json({ message: "Sign in required" });
+    const token = normalizeInviteToken(req.params.token as string);
+    res.json({ used: token ? await hasUsedInvite(token, req.userId) : false });
   });
 
   app.get("/api/users", requireRole("admin"), async (req: Request, res: Response) => {

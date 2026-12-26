@@ -10,6 +10,18 @@ import { getDb } from "./db";
 import { evaluateInviteValidity } from "./invite-lifecycle-service";
 import type { OnboardingInvite } from "@shared/schema";
 
+/** Whether this person came in through this invite, whatever has happened to it since. */
+export async function hasUsedInvite(inviteToken: string, userId: string): Promise<boolean> {
+  const db = getDb();
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db
+    .select({ id: inviteRedemptions.id })
+    .from(inviteRedemptions)
+    .where(and(eq(inviteRedemptions.inviteToken, inviteToken), eq(inviteRedemptions.redeemerUserId, userId)))
+    .limit(1);
+  return Boolean(rows[0]);
+}
+
 export async function applyInviteContextToUser(input: {
   inviteToken: string;
   userId: string;

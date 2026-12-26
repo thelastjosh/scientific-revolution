@@ -18,6 +18,43 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - If the volunteer writes back, their reply still finds the task, also when the note is missing.
 - If nothing could be saved, the server log says that a second copy may go out, and for which task. It doesn't say to whom.
 
+## December 26, 2026 · If your invite link doesn't work, we say so
+
+**Where it came from.** Trying invite links on a copy of the site. Someone who opened one that had expired, was used up or was cancelled saw the ordinary home page. Only after "Help me onboard" did a line such as "INVITE STATUS: EXPIRED TIME" turn up, and a link with a piece missing said nothing at all.
+
+**What we weighed.**
+
+- *One sentence for everything.* Simpler, but what helps is different each time. If part of the link is missing, opening it again may be enough. If it was used up, it may have been you who used it.
+- *Not letting people in.* No. You can always carry on without an invite, and the note says so.
+- *People who come back.* An invite for one person stops working once that person has used it. If you're logged in and came in through it, it did its job, so we don't mention it.
+- *When we can't tell.* If the check itself goes wrong, we say that, and don't call your invite bad.
+
+**What changed.**
+
+- A note above the first message says that the invite doesn't work, why, and what you can do. There is one for each case: expired, already used, cancelled, or a link that isn't complete.
+- An invite that works no longer shows "INVITE STATUS: VALID", since there's nothing you need to do about it.
+- The fellowship page brings its own invite, so its note doesn't tell you to ask whoever sent it.
+- If you carry on without it, you start fresh: we don't greet you with the name on the invite, and you type your own name and email. Before, an invite someone else had used kept their address in the form, and you couldn't change it.
+- Which invites work hasn't changed.
+
+## December 26, 2026 · If an offer never went out, you hear about it and can ask again
+
+**Where it came from.** The review of "If our own record of an email can't be saved, the server log says so", below. When you ask for a match, we email an offer to a volunteer. If the mail service refused that email, nobody had been asked, but your task still said that an offer was waiting for an answer. You couldn't ask again until it ran out a week later.
+
+**What we weighed.**
+
+- *When we can't be sure.* If the connection drops while we're sending, the volunteer may have the email. Then the offer stays open, so that their yes still counts. We only take an offer back when the mail service said no, or when email isn't set up.
+- *Closing the offer or removing it.* A closed offer would have to be called "ran out" or "turned down", and neither happened. So we remove it. We still keep a note that we tried.
+- *Asking the next volunteer right away by ourselves.* If the trouble is with our email and not with one address, that would try one person after another for nothing. For now you decide when to ask again.
+- *Who gets asked next.* Someone we couldn't reach goes to the back of the line for that task, so one bad address can't hold it up. If nobody else fits, we try again, starting with whoever we tried longest ago. Our first version went back to the best fit each time, and the review found that this could leave someone waiting for good. If the trouble was on our side, like a wrong key, nobody loses their place.
+
+**What changed.**
+
+- If the email didn't go out, you read that nobody has been asked, and you can ask for a match again right away. It doesn't say who it would have been.
+- Someone who never got the email doesn't count as asked, or as having said no.
+- If a volunteer says no and the email to the next one is refused, their no is still saved, and they don't see an error.
+- Pressing the button twice at the same moment sends one offer, not two.
+
 ## December 26, 2026 · Keep typing when you get a new role
 
 **Where it came from.** Reviewing "A fresh page when you sign in or out", below. When an admin gave you a role, your open page loaded again by itself, and anything half-written was gone.
