@@ -52,7 +52,11 @@ const HELP: Record<ManifestFieldId, Help> = {
         <p>
           If you share a link or a CV in the interview, we add it at the end. For a link, that's a short summary, which
           an AI service may write, or the start of the page. For a CV file, it's the first 3,000 characters, word for
-          word, so check it for things like your address or phone number.
+          word.
+        </p>
+        <p>
+          A CV you share as a link can be copied word for word too. So check what we added for things like your address
+          or phone number.
         </p>
         <p>We don't copy the rest of the interview into this text.</p>
         <p>What we add may not count for matching until you press "Save Profile" under this text.</p>
@@ -108,7 +112,8 @@ export function ManifestFieldHelpTooltip({ field }: { field: ManifestFieldId }) 
       <DialogTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-foreground rounded-sm"
+          // The area around it counts as well, so it's easy to tap.
+          className="relative before:absolute before:-inset-y-3.5 before:-left-1.5 before:-right-6 inline-flex items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-foreground rounded-sm"
           aria-label={`About ${name}`}
         >
           <CircleHelp className="w-3.5 h-3.5" aria-hidden />
