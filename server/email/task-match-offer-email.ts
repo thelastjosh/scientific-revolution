@@ -1,5 +1,5 @@
 import type { MatchmakingProposal, NetworkTask, User } from "@shared/schema";
-import { sendAppEmail, type SendAppEmailResult } from "./send-app-email";
+import { sendAppEmail, type NeverSent, type SendAppEmailResult } from "./send-app-email";
 import { escapeHtml, escapeLines } from "./html";
 import { recordEmail } from "./email-record";
 import { getEmailProvider } from "./email-provider";
@@ -40,7 +40,7 @@ export async function sendTaskMatchOfferEmail(input: {
   candidate: User;
   reasons: string[];
   organizationDisplayName: string | null;
-}): Promise<{ ok: true; skipped?: boolean } | { ok: false; reason: string; neverSent?: true }> {
+}): Promise<{ ok: true; skipped?: boolean } | { ok: false; reason: string; neverSent?: NeverSent }> {
   const { task, proposal, candidate, reasons, organizationDisplayName } = input;
   const to = candidate.email.trim();
   const subject = `[Match] ${task.title}`;
@@ -69,7 +69,7 @@ export async function sendTaskMatchOfferEmail(input: {
       errorMessage: "EMAIL_PROVIDER not configured",
       payload: { taskId: task.id, proposalId: proposal.id },
     });
-    return { ok: false, reason: "email_not_configured", neverSent: true };
+    return { ok: false, reason: "email_not_configured", neverSent: "our side" };
   }
 
   const orgLine = organizationDisplayName

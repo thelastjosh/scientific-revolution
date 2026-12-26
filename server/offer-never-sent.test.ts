@@ -47,7 +47,8 @@ const orgId = `unsent-${run}`;
 const ids: Record<string, string> = {};
 const mails: { to: string; token: string }[] = [];
 /** What the mail service does with an email. A status is its answer. */
-let answer: (to: string) => number | "takes it" | "connection lost" | Promise<"takes it">;
+type Answer = number | { status: number; name: string } | "takes it" | "connection lost";
+let answer: (to: string) => Answer | Promise<Answer>;
 const refuses = (...names: string[]) => (to: string) => names.some((n) => to === address(n)) ? 422 : "takes it";
 const realFetch = globalThis.fetch;
 // After a lost connection, AgentMail's client leaves a one-minute timer behind. The tests needn't wait for it.
@@ -72,7 +73,8 @@ before(async () => {
     if (said === "connection lost") throw new TypeError("fetch failed");
     const id = `mail-${run}-${randomBytes(4).toString("hex")}`;
     if (said === "takes it") return Response.json({ id, message_id: id, thread_id: id });
-    return Response.json({ name: "refused", statusCode: said, message: `Private words about ${to}` }, { status: said });
+    const { status, name } = typeof said === "number" ? { status: said, name: "refused" } : said;
+    return Response.json({ name, statusCode: status, message: `Private words about ${to}` }, { status });
   };
   const passwordHash = await hashPassword(password);
   const person = (name: string, skills: string[]) => ({
@@ -230,10 +232,47 @@ test("when nobody else fits, asking again tries the same people, one email each 
     saysNobodyWasAsked(await submit(id));
     assert.equal(mails.length, n);
   }
-  assert.deepEqual(askedInTurn(), ["ada", "ben", "ada", "ada"]);
+  assert.deepEqual(askedInTurn(), ["ada", "ben", "ada", "ben"], "whoever was tried longest ago comes first");
   answer = () => "takes it";
   assert.equal((await submit(id)).status, 200);
   assert.deepEqual(await offers(id), ["ada pending"]);
+});
+
+test("someone whose email was refused once isn't stuck behind an address that is always refused", async () => {
+  answer = refuses("ada", "ben");
+  const id = await newTask();
+  for (let n = 1; n <= 2; n++) saysNobodyWasAsked(await submit(id));
+  // Ben's trouble has passed. Ada, the better fit, still can't be reached.
+  answer = refuses("ada");
+  saysNobodyWasAsked(await submit(id));
+  assert.equal((await submit(id)).status, 200);
+  assert.deepEqual(askedInTurn(), ["ada", "ben", "ada", "ben"]);
+  assert.deepEqual(await offers(id), ["ben pending"]);
+});
+
+test("trouble on our side doesn't count against whoever was picked", async () => {
+  const id = await newTask();
+  useMail({});
+  saysNobodyWasAsked(await submit(id));
+  useMail(services.resend);
+  for (const trouble of [401, 429, { status: 403, name: "invalid_api_key" }]) {
+    answer = () => trouble;
+    saysNobodyWasAsked(await submit(id));
+  }
+  answer = () => "takes it";
+  assert.equal((await submit(id)).status, 200);
+  assert.deepEqual(askedInTurn(), ["ada", "ada", "ada", "ada"]);
+
+  // It doesn't clear an address that was refused before, either.
+  const other = await newTask();
+  mails.length = 0;
+  for (const said of [422, 429]) {
+    answer = () => said;
+    saysNobodyWasAsked(await submit(other));
+  }
+  answer = () => "takes it";
+  assert.equal((await submit(other)).status, 200);
+  assert.deepEqual(askedInTurn(), ["ada", "ben", "ben"]);
 });
 
 test("once someone has been reached after all, they count like anyone else", async () => {
@@ -274,7 +313,7 @@ test("pressing twice at the same time asks one person once", async () => {
     // The first email waits until the other requests have had their answer.
     let release = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
-    answer = async () => { await held; return outcome as "takes it"; };
+    answer = async () => { await held; return outcome; };
     const id = await newTask();
     let settled = 0;
     const presses = [1, 2, 3].map(() => submit(id).then((r) => {

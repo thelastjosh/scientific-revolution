@@ -4,14 +4,14 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 ## December 26, 2026 · If an offer never went out, you hear about it and can ask again
 
-**Where it came from.** The review of the change just below, about our record of emails. When you ask for a match, we email an offer to a volunteer. If the mail service refused that email, nobody had been asked, but your task still said that an offer was waiting for an answer. You couldn't ask again until it ran out a week later.
+**Where it came from.** The review of "If our own record of an email can't be saved, the server log says so", below. When you ask for a match, we email an offer to a volunteer. If the mail service refused that email, nobody had been asked, but your task still said that an offer was waiting for an answer. You couldn't ask again until it ran out a week later.
 
 **What we weighed.**
 
 - *When we can't be sure.* If the connection drops while we're sending, the volunteer may have the email. Then the offer stays open, so that their yes still counts. We only take an offer back when the mail service said no, or when email isn't set up.
 - *Closing the offer or removing it.* A closed offer would have to be called "ran out" or "turned down", and neither happened. So we remove it. We still keep a note that we tried.
 - *Asking the next volunteer right away by ourselves.* If the trouble is with our email and not with one address, that would try one person after another for nothing. For now you decide when to ask again.
-- *Who gets asked next.* Someone we couldn't reach goes to the back of the line for that task, so one bad address can't hold it up. If nobody else fits, we try them again.
+- *Who gets asked next.* Someone we couldn't reach goes to the back of the line for that task, so one bad address can't hold it up. If nobody else fits, we try again, starting with whoever we tried longest ago. Our first version went back to the best fit each time, and the review found that this could leave someone waiting for good. If the trouble was on our side, like a wrong key, nobody loses their place.
 
 **What changed.**
 

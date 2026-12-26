@@ -25,6 +25,7 @@ import {
   matchOfferUrls,
   shouldSkipMatchOfferEmail,
 } from "../email/task-match-offer-email";
+import type { NeverSent } from "../email/send-app-email";
 import { sendTaskHandoffEmailIfNeeded } from "../email/task-handoff-email";
 import { letGoUserIds, MATCH_RELEASED } from "../task-organization";
 
@@ -51,6 +52,9 @@ const NEVER_SENT: Refusal = {
   status: 503,
   message: "We found a possible match, but our email didn't go out, so nobody has been asked. You can ask for a match again.",
 };
+
+/** Noted with a run when its email didn't go out because of us, and not because of who it was for. */
+const OUR_SIDE = "emailTroubleOnOurSide";
 
 function confidenceToStored(confidence: number): number {
   return Math.round(Math.max(0, Math.min(1, confidence)) * 1000);
@@ -129,21 +133,32 @@ async function loadExcludedUserIds(task: NetworkTask): Promise<string[]> {
 }
 
 /**
- * People whose last offer of this task never went out, because the email to them was refused. An offer like that
- * is taken back (see `takeBack`), so what's left is a run that chose someone and has no offer.
+ * People whose last offer of this task never went out, because the email to them was refused. Whoever we tried
+ * longest ago comes first. An offer like that is taken back (see `takeBack`), so what's left is a run that chose
+ * someone and has no offer. Trouble on our side says nothing about them, so it doesn't count.
  */
 async function loadUnreachedUserIds(taskId: string): Promise<string[]> {
   const db = getDb();
   if (!db) return [];
 
   const rows = await db
-    .select({ userId: matchmakingRuns.proposedUserId, offerId: matchmakingProposals.id })
+    .select({
+      userId: matchmakingRuns.proposedUserId,
+      offerId: matchmakingProposals.id,
+      snapshot: matchmakingRuns.inputSnapshot,
+    })
     .from(matchmakingRuns)
     .leftJoin(matchmakingProposals, eq(matchmakingProposals.runId, matchmakingRuns.id))
     .where(and(eq(matchmakingRuns.taskId, taskId), eq(matchmakingRuns.decision, "propose")))
     .orderBy(matchmakingRuns.createdAt);
-  const reached = new Map(rows.map((r) => [r.userId, r.offerId !== null]));
-  return Array.from(reached).flatMap(([userId, wasReached]) => (userId && !wasReached ? [userId] : []));
+  const unreached = new Set<string>();
+  for (const { userId, offerId, snapshot } of rows) {
+    if (!userId || snapshot[OUR_SIDE]) continue;
+    // Taken out first, so that someone tried again moves to the end.
+    unreached.delete(userId);
+    if (!offerId) unreached.add(userId);
+  }
+  return Array.from(unreached);
 }
 
 /** The offer someone can still answer, if there is one. */
@@ -332,8 +347,15 @@ async function openOffer(input: {
  * Removes an offer whose email certainly didn't go out. Nobody was asked, so it must not count as open, run out or
  * turned down, and its link must not work. The run stays, for admins and for `loadUnreachedUserIds`.
  */
-async function takeBack(offer: MatchmakingProposal): Promise<void> {
-  await getDb()!.delete(matchmakingProposals).where(eq(matchmakingProposals.id, offer.id));
+async function takeBack(offer: MatchmakingProposal, why: NeverSent): Promise<void> {
+  await getDb()!.transaction(async (tx) => {
+    await tx.delete(matchmakingProposals).where(eq(matchmakingProposals.id, offer.id));
+    if (why !== "our side") return;
+    await tx
+      .update(matchmakingRuns)
+      .set({ inputSnapshot: sql`${matchmakingRuns.inputSnapshot} || ${JSON.stringify({ [OUR_SIDE]: true })}::jsonb` })
+      .where(eq(matchmakingRuns.id, offer.runId));
+  });
 }
 
 /** Looks for a volunteer and emails the offer to at most one. The task has to be a draft that nobody has. */
@@ -345,11 +367,13 @@ async function runMatchmakingForTask(input: {
   const module = getActiveMatchmaker();
   const everyone = await buildInput(task, trigger);
   const unreached = await loadUnreachedUserIds(task.id);
-  let matchInput = { ...everyone, excludedUserIds: [...everyone.excludedUserIds, ...unreached] };
+  // Someone we couldn't reach shouldn't keep the task from everyone else, so they are left out. When nobody else
+  // fits, we let them back in one by one, starting with whoever we tried longest ago.
+  const without = (left: string[]) => ({ ...everyone, excludedUserIds: [...everyone.excludedUserIds, ...left] });
+  let matchInput = without(unreached);
   let output = module.run(matchInput);
-  // Someone we couldn't reach shouldn't keep the task from everyone else. When nobody else fits, we try them again.
-  if (output.decision === "wait" && unreached.length > 0) {
-    matchInput = everyone;
+  for (let back = 1; output.decision === "wait" && back <= unreached.length; back++) {
+    matchInput = without(unreached.slice(back));
     output = module.run(matchInput);
   }
 
@@ -369,10 +393,10 @@ async function runMatchmakingForTask(input: {
         reasons: output.reasons,
         organizationDisplayName: matchInput.context.organizationDisplayName ?? null,
       })
-    : { ok: false as const, neverSent: true };
+    : { ok: false as const, neverSent: "refused" as const };
   // When we can't tell, the offer stays open: someone may have the link.
   if (!sent.ok && sent.neverSent) {
-    await takeBack(offer);
+    await takeBack(offer, sent.neverSent);
     return NEVER_SENT;
   }
   return { ok: true, decision: "propose", runId: offer.runId };
