@@ -91,7 +91,7 @@ export async function completeOnboardingReply(
       ? entryOpeningLine
       : openingMessageFromInvite(invite);
   const variant = resolveOnboardingPromptVariant();
-  const system = assembleOnboardingSystemPrompt(invite, openingLine, variant);
+  const system = assembleOnboardingSystemPrompt(invite, openingLine, variant, directInterview ? "messages" : "page");
   const anthropicMessages = toAnthropicMessages(messages);
 
   if (anthropicMessages.length === 0) {

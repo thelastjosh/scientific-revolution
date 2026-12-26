@@ -28,7 +28,7 @@ export function isHomeOpeningMessageVariant(s: string): s is HomeOpeningMessageV
 export const USER_EDIT_PROFILE_MESSAGE = "I'd like to edit my profile";
 
 const EDIT_PROFILE_AGENT_REPLY =
-  "Tell me what edits you'd like to make and I'll update your profile.";
+  "I can't change your profile from here, but you can. Once you have an account, open your dashboard, go to Profile, change the text and press Save Profile. If you tell me what you'd like it to say, I can help with the words.";
 
 export function isUserEditProfileMessage(text: string): boolean {
   return text.trim().toLowerCase() === USER_EDIT_PROFILE_MESSAGE.toLowerCase();

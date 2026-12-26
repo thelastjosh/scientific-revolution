@@ -1,4 +1,5 @@
 import type { NetworkTask } from "@shared/schema";
+import { INVISIBLE, quoted } from "../as-data";
 
 /** One of the person's own tasks, with what their task list and the task itself show about it. */
 export type AssistantTask = {
@@ -27,8 +28,6 @@ const MAX_READ = 2_000;
 const LINK = new RegExp("(?:https?://|www\\.)\\S+|[\\p{L}\\p{N}-]+(?:\\.[\\p{L}\\p{N}-]+)*\\.\\p{L}{2,}(?:/\\S*|[?#]\\S+|:\\d+\\S*)", "giu");
 /** With the wide "@" that some keyboards type, too. */
 const EMAIL = /[^\s@\uFF20\uFE6B<>()"',;:]+[@\uFF20\uFE6B][^\s@\uFF20\uFE6B<>()"',;:]+/g;
-/** Letters from the "tag" block, which people can't see but a model can read. */
-const INVISIBLE = new RegExp("[\\u{E0000}-\\u{E007F}]+", "gu");
 const LINE_BREAKS_AND_CONTROLS = new RegExp("[\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}\\s]+", "gu");
 
 /** Words someone typed, on one line and not too long. Addresses and links stay here: the model has no use for them. */
@@ -43,9 +42,6 @@ function typed(text: string): string {
   const letters = Array.from(line);
   return letters.length > MAX_TITLE ? `${letters.slice(0, MAX_TITLE - 1).join("")}…` : line;
 }
-
-/** As JSON, so a title can't end its own quotes. Without "<", it can't end the list either. */
-const quoted = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 const day = (at: Date) => at.toISOString().slice(0, 10);
 
