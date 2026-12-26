@@ -1,10 +1,9 @@
-import { eq } from "drizzle-orm";
 import type { ConnectorId } from "@shared/connectors/types";
-import { networkTasks } from "@shared/schema";
+import type { networkTasks } from "@shared/schema";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getCommTemplatesForOrg } from "../network-templates-service";
-import { getDb } from "../db";
 import {
+  noteHandoff,
   resolveOrganizationIdForTask,
   taskHandoffAlreadySent,
 } from "../task-organization";
@@ -55,31 +54,16 @@ export async function sendConnectorHandoffsIfNeeded(input: {
       payload: { externalId: sent.externalId, provider },
     });
 
-    const db = getDb();
-    if (db) {
-      const refs = [
-        ...(task.externalRefs ?? []),
-        { system: provider, id: `handoff:${sent.externalId}` },
-      ];
-      const hist = [
-        ...(task.history ?? []),
-        {
-          kind: handoffHistoryKind(provider),
-          at: new Date().toISOString(),
-          to: conn.address,
-          externalId: sent.externalId,
-        },
-      ];
-      await db
-        .update(networkTasks)
-        .set({
-          externalRefs: refs,
-          history: hist,
-          updatedAt: new Date(),
-        })
-        .where(eq(networkTasks.id, task.id));
-      task.externalRefs = refs;
-      task.history = hist;
-    }
+    const saved = await noteHandoff(
+      task.id,
+      {
+        kind: handoffHistoryKind(provider),
+        at: new Date().toISOString(),
+        to: conn.address,
+        externalId: sent.externalId,
+      },
+      { system: provider, id: `handoff:${sent.externalId}` },
+    );
+    if (saved) Object.assign(task, saved);
   }
 }

@@ -2,13 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
-## December 25, 2026 · Say hello to Sourceful in Slack
+## December 26, 2026 · A task remembers every message we sent for it
 
-**Where it came from.** During the Public AI Policy Fellowship call, organizers wanted people to start an interview where they were already writing. We tried email first. For people who work together in Slack, a direct message was a natural next step.
+**Where it came from.** Reading the code behind "Your links stay in your email", just below. A task can go out by email and on Telegram at the same time. The Telegram step then saved an older copy of the task's history, and the note about the email was gone.
 
-**What we weighed.** Sending people straight to the site would mean asking them to tell their story twice. We carry the conversation over and leave the decision to join until they get there. For task updates, a mistyped Slack ID could send someone else your work, so we ask you to confirm a code first.
+**What we weighed.**
 
-**What changed.** If your workspace turns this on, you can chat privately with Sourceful in Slack and attach a PDF or Word CV. A private link gives you seven days to finish signing up on the site. In review, we caught Slack’s formatting showing up in the conversation. Links, email addresses and symbols like “&” now read naturally on both sides. Already a member? You can connect Slack in your dashboard and get a direct message when you open a task.
+- *Passing the newer copy along.* That would have fixed these two steps, but anything else noted while a message was on its way would still be lost. So each step now adds its own line to what is there, and never saves the whole list again.
+- *The same habit elsewhere.* We looked at everything that writes to a task's history or references. Two more places saved an old copy: references sent by an organization's agent, and starting the matching demo over. Both are fixed too.
+
+**What changed.**
+
+- A task that goes out by email and on Telegram keeps a note of both.
+- When someone answers the email, their answer joins the task.
+- Putting a task back to draft and opening it again doesn't send the same messages twice.
 
 ## December 26, 2026 · The dashboard, by ear and in high contrast
 
@@ -69,6 +76,14 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - On your dashboard, a task says when a reply came that we couldn't confirm.
 - It suggests asking the person the task went to whether they wrote. If they did, they can reply again from the address our email went to, or tell you directly.
 - There is no new email, and tasks without such a reply look the same.
+
+## December 25, 2026 · Say hello to Sourceful in Slack
+
+**Where it came from.** During the Public AI Policy Fellowship call, organizers wanted people to start an interview where they were already writing. We tried email first. For people who work together in Slack, a direct message was a natural next step.
+
+**What we weighed.** Sending people straight to the site would mean asking them to tell their story twice. We carry the conversation over and leave the decision to join until they get there. For task updates, a mistyped Slack ID could send someone else your work, so we ask you to confirm a code first.
+
+**What changed.** If your workspace turns this on, you can chat privately with Sourceful in Slack and attach a PDF or Word CV. A private link gives you seven days to finish signing up on the site. In review, we caught Slack’s formatting showing up in the conversation. Links, email addresses and symbols like “&” now read naturally on both sides. Already a member? You can connect Slack in your dashboard and get a direct message when you open a task.
 
 ## December 25, 2026 · We say when an organization already has an agent
 
