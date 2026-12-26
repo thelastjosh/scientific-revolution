@@ -2,6 +2,27 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Telling us more doesn't cost you a match
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Trying the matcher on longer profiles, we found that the more you told us about yourself, the less likely you were to be asked. We counted the words you share with a task out of all the words of both, so every extra line sank the score. A made-up translator was a clear match with one line about translating. After adding a CV, they lost the task to someone who had only written that they like Portuguese food.
+
+**What we weighed.**
+
+- *Counting only how much of the task you cover.* Then nothing you add can hurt. But a made-up person who mentions a bit of everything came first for seven of our 30 examples, and Sourceful got only 15 right.
+- *Letting the length of a profile count for less.* We tried it two ways and got 25 right each time. The translator with a CV still lost to the one who likes Portuguese food.
+- *Looking at the closest part.* This is what we chose. We look for the two or three sentences of your profile that fit the task best, and judge those. Whatever else you've written can't hide them.
+- *When a profile is only a few words.* The reviews caught us twice here. In our first version, "Arabic translator" was no longer enough to be asked to translate a leaflet into Arabic. In the second it was, but only if no other member shared even a word with the task. We also tried a list of words that say where a task is or who it's for, like "club" and "village", to ask fewer people who don't fit. On new examples it turned away as many who do, like a bus driver for the community bus, so we dropped it. Now a few words can score well by themselves, a little less with everything you add, and never as well as a full description can.
+- *When two people fit equally well.* A very long profile has a line for nearly everything, so it loses up to a fifth of its score, and a bit more if it shares only one word with the task. That can cost someone with a long CV a close call. If they share more than one word with the task, it's never the reason that nobody is asked.
+
+**What changed.**
+
+- Adding a CV or a link to your profile no longer spoils a good match.
+- A long task, or one that comes with pages of notes, now finds the person it needs. That was one of our known misses.
+- If your profile is only a few words, you're asked about as often as before, also when many other members share a word with the task. That now holds after you add a CV too, though not every time.
+- We still ask people who don't fit when a word happens to match, as often as before: "Minibus passenger" and "Minibus mechanic" look alike to a matcher that only compares words. That's for a next change.
+- We added 66 tasks, each with a short profile that fits and one that doesn't, and tests that put people among 20 other members.
+- Six new examples check the rest: one line, the same person with a CV, a long task, a bit of everything, and two where a word in passing isn't enough. Sourceful gets 28 of 30 right, and the other two are still listed as known misses.
+
 ## December 26, 2026 · The invite page gets just what it shows
 
 **Where it came from.** Tidying up after "If your invite link doesn't work, we say so", below. The invite page was handed a long list of fields, and used only a few.
