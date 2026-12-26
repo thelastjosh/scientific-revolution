@@ -147,6 +147,7 @@ test("if the profile can't be read, nothing is written", async () => {
   }
   assert.equal(writes, 0);
   assert.deepEqual(await saved(), own);
+  intercept = () => {};
   await assert.rejects(addToProfile(site, "bo"), /Someone else is signed in/);
   assert.equal(writes, 0);
 });
