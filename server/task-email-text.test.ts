@@ -156,12 +156,22 @@ test("without any organization, a volunteer who said yes reads words that are tr
   ]);
 
   // The reply is filed as the email says.
-  const reply = await applyInboundTaskEmailReply({
+  const deliver = () => applyInboundTaskEmailReply({
     provider: "resend", externalEmailId: `no-org-${run}`, from: address("ada"), senderConfirmed: true,
     subject: "Re: Task", bodyText: "Private words", bodyHtml: null, messageIdForThread: `no-org-${run}`,
     recipientAddresses: mails[0]!.reply_to,
   });
-  assert.deepEqual(reply, { routed: true, taskId: task.id });
+  // Mail services may deliver the same message more than once, also at the same time.
+  for (const reply of [...await Promise.all([deliver(), deliver()]), await deliver()]) {
+    assert.deepEqual(reply, { routed: true, taskId: task.id });
+  }
+  // Without a message log, our list of emails keeps the words, once.
+  const kept = await db.select().from(emailEvents).where(eq(emailEvents.emailType, "task_reply"));
+  assert.deepEqual(
+    kept.filter((e) => e.payload?.taskId === task.id).map((e) => [e.recipient, e.subject, e.payload!.body]),
+    [[address("ada"), "Re: Task", "Private words"]],
+  );
+  assert.equal((await stored(task.id)).history.filter((h) => h.kind === "email_reply_received").length, 1);
   const { history } = taskForOwner(await stored(task.id));
   assert.match(confirmedReplyText(history)!, /ada Writer replied to this task by email/);
   assert.ok(!JSON.stringify(history).includes("Private words"));

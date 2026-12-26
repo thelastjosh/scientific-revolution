@@ -130,7 +130,7 @@ async function tasksForAssistant(userId: string): Promise<Pick<WorkspaceContext,
   const never: TaskMatchmakingStatus = { latestRun: null, pendingProposal: null, waitingForMatch: false, lastOffer: null };
 
   const tasks = rows.map(({ id, title, status, history, createdAt }): AssistantTask => {
-    const reply = replyLine(visibleTaskHistory(history));
+    const reply = replyLine(visibleTaskHistory(history, status));
     return {
       title,
       status,

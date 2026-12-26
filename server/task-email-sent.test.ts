@@ -387,6 +387,20 @@ test("a refusal that comes in after the task has passed on, or after another try
   assert.equal(await saysUnsent(twice), false);
 });
 
+test("once a task is over, nobody is told to try its email again, until it's open work again", async () => {
+  const id = await newTask();
+  answers = [422];
+  await yes(await offerTo(id, "ada"));
+  for (const status of ["completed", "archived"]) {
+    await save(id, { status });
+    const { line, note } = await ownerReads(id);
+    assert.match(line!, /^Someone said yes on /);
+    assert.doesNotMatch(note!, /didn't go out|try again/);
+  }
+  await save(id, { status: "draft" });
+  assert.equal(await saysUnsent(id), true);
+});
+
 test("a task whose notify address was taken off has no email to miss", async () => {
   const id = await newTask({ deliveryChannels: [{ kind: "email", address: address("contact") }] });
   answers = [422];

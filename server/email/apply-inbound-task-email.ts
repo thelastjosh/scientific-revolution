@@ -76,6 +76,23 @@ async function replyAddresses(task: NetworkTask): Promise<Set<string>> {
   return new Set([holderCounts ? holder : undefined, left.has(contact) ? undefined : contact].filter((a) => a !== undefined));
 }
 
+type Tx = Parameters<Parameters<NonNullable<ReturnType<typeof getDb>>["transaction"]>[0]>[0];
+
+/** Keeps a reply's sender and words in `email_events`, once per delivery. Answers whether they weren't there yet. */
+async function keepWords(
+  tx: Tx,
+  task: NetworkTask,
+  input: { provider: EmailProviderId; externalEmailId: string; from: string; subject: string | null | undefined },
+  body: string,
+  emailType: "task_reply" | "task_reply_unconfirmed",
+): Promise<boolean> {
+  const rows = await tx.insert(emailEvents).values({
+    id: "task-reply:" + deliveryHash(input), emailType, recipient: input.from, subject: input.subject ?? "",
+    status: "received", payload: { taskId: task.id, provider: input.provider, emailId: input.externalEmailId, body },
+  }).onConflictDoNothing().returning({ id: emailEvents.id });
+  return rows.length > 0;
+}
+
 /** The name we hold for whoever took the task on, when the handoff went to their own address. */
 async function handoffName(task: NetworkTask, address: string): Promise<string | null> {
   if (!task.assigneeUserId) return null;
@@ -93,14 +110,9 @@ async function setAside(
   input: { provider: EmailProviderId; externalEmailId: string; from: string; subject: string | null | undefined },
   body: string,
 ) {
-  const id = "task-reply:" + deliveryHash(input);
   const entry = { kind: "email_reply_unconfirmed", at: new Date().toISOString(), provider: input.provider };
   await getDb()!.transaction(async (tx) => {
-    const [claimed] = await tx.insert(emailEvents).values({
-      id, emailType: "task_reply_unconfirmed", recipient: input.from, subject: input.subject ?? "", status: "received",
-      payload: { taskId: task.id, provider: input.provider, emailId: input.externalEmailId, body },
-    }).onConflictDoNothing().returning({ id: emailEvents.id });
-    if (!claimed) return;
+    if (!(await keepWords(tx, task, input, body, "task_reply_unconfirmed"))) return;
     await tx.update(networkTasks).set({
       history: sql`${networkTasks.history} || ${JSON.stringify([entry])}::jsonb`,
       updatedAt: new Date(),
@@ -163,14 +175,19 @@ export async function applyInboundTaskEmailReply(received: {
     subject: input.subject, emailId: input.externalEmailId, provider: input.provider,
   };
   const ref = JSON.stringify([{ system: input.provider, id: `inbound:${input.externalEmailId}` }]);
-  const [claimed] = await db.update(networkTasks).set({
-    history: sql`${networkTasks.history} || ${JSON.stringify([entry])}::jsonb`,
-    externalRefs: sql`${networkTasks.externalRefs} || ${ref}::jsonb`,
-    updatedAt: new Date(),
-  }).where(and(
-    eq(networkTasks.id, task.id),
-    sql`NOT (${networkTasks.externalRefs} @> ${ref}::jsonb)`,
-  )).returning({ id: networkTasks.id });
+  const claimed = await db.transaction(async (tx) => {
+    const [noted] = await tx.update(networkTasks).set({
+      history: sql`${networkTasks.history} || ${JSON.stringify([entry])}::jsonb`,
+      externalRefs: sql`${networkTasks.externalRefs} || ${ref}::jsonb`,
+      updatedAt: new Date(),
+    }).where(and(
+      eq(networkTasks.id, task.id),
+      sql`NOT (${networkTasks.externalRefs} @> ${ref}::jsonb)`,
+    )).returning({ id: networkTasks.id });
+    // An organization's message log has the words. Without one, this is the only place that does.
+    if (noted && !orgId) await keepWords(tx, task, input, body, "task_reply");
+    return !!noted;
+  });
   if (!claimed) return { routed: true, taskId: task.id };
 
   if (orgId) {

@@ -1,7 +1,7 @@
 import { and, asc, eq, like, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Task } from "@shared/network-feed";
-import { EMAIL_UNSURE, unsentEmail, type UnsentKind } from "@shared/task-email";
+import { EMAIL_NEEDS_ORGANIZATION, EMAIL_NOT_SENT, EMAIL_UNSURE, unsentEmail, type UnsentKind } from "@shared/task-email";
 import {
   communicationEvents, emailEvents, networkTasks, organizationMembers, organizations, users, type NetworkTask, type User,
 } from "@shared/schema";
@@ -64,10 +64,13 @@ export async function resolveOrganizationIdForTask(task: typeof networkTasks.$in
 /**
  * Task history as the task's owner sees it: what happened and when, by which mail service, and the name we
  * hold for someone who wrote back. Of the people a task was offered to, only the one who took it on.
+ * Once the task is over, an email that didn't go out is left out: trying again would send someone a finished task.
  */
-export function visibleTaskHistory(history: unknown): Record<string, unknown>[] {
+export function visibleTaskHistory(history: unknown, status?: NetworkTask["status"]): Record<string, unknown>[] {
   if (!Array.isArray(history)) return [];
-  return history.map((entry: Record<string, unknown>) => {
+  const over = status === "completed" || status === "archived";
+  const unsent: unknown[] = [EMAIL_NOT_SENT, EMAIL_NEEDS_ORGANIZATION];
+  return history.filter((h) => !(over && unsent.includes(h?.kind))).map((entry: Record<string, unknown>) => {
     const { kind, at, provider, name, candidateUserId } = entry ?? {};
     return {
       kind,
@@ -93,7 +96,7 @@ export function taskForOwner(row: NetworkTask): Task {
     rawSourceDoc: row.rawSourceDoc ?? null,
     extractedBy: row.extractedBy ?? null,
     deliveryChannels: row.deliveryChannels ?? [],
-    history: visibleTaskHistory(row.history),
+    history: visibleTaskHistory(row.history, row.status),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
