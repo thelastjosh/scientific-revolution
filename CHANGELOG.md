@@ -2,6 +2,25 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · If your invite link doesn't work, we say so
+
+**Where it came from.** Trying invite links on a copy of the site. Someone who opened one that had expired, was used up or was cancelled saw the ordinary home page. Only after "Help me onboard" did a line such as "INVITE STATUS: EXPIRED TIME" turn up, and a link with a piece missing said nothing at all.
+
+**What we weighed.**
+
+- *One sentence for everything.* Simpler, but what helps is different each time. If part of the link is missing, opening it again may be enough. If it was used up, it may have been you who used it.
+- *Not letting people in.* No. You can always carry on without an invite, and the note says so.
+- *People who come back.* An invite for one person stops working once that person has used it. If you're logged in and came in through it, it did its job, so we don't mention it.
+- *When we can't tell.* If the check itself goes wrong, we say that, and don't call your invite bad.
+
+**What changed.**
+
+- A note above the first message says that the invite doesn't work, why, and what you can do. There is one for each case: expired, already used, cancelled, or a link that isn't complete.
+- An invite that works no longer shows "INVITE STATUS: VALID", since there's nothing you need to do about it.
+- The fellowship page brings its own invite, so its note doesn't tell you to ask whoever sent it.
+- If you carry on without it, you start fresh: we don't greet you with the name on the invite, and you type your own name and email. Before, an invite someone else had used kept their address in the form, and you couldn't change it.
+- Which invites work hasn't changed.
+
 ## December 26, 2026 · If an offer never went out, you hear about it and can ask again
 
 **Where it came from.** The review of "If our own record of an email can't be saved, the server log says so", below. When you ask for a match, we email an offer to a volunteer. If the mail service refused that email, nobody had been asked, but your task still said that an offer was waiting for an answer. You couldn't ask again until it ran out a week later.

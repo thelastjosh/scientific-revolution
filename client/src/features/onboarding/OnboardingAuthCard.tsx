@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,8 @@ type InviteProfile = {
 type OnboardingAuthCardProps = {
   mode?: "login" | "register";
   inviteProfile: InviteProfile;
+  /** Only when we know that the invite works. Otherwise its address may be of no use to them. */
+  inviteEmailFixed: boolean;
   /** When opening Create account (e.g. from link-derived profile), prefill register name fields. */
   registerNamePrefill?: { firstName: string; lastName: string } | null;
   onLogin: (email: string, password: string, inviteToken?: string | null) => Promise<void>;
@@ -30,6 +32,7 @@ type OnboardingAuthCardProps = {
 export function OnboardingAuthCard({
   mode = "register",
   inviteProfile,
+  inviteEmailFixed,
   registerNamePrefill = null,
   onLogin,
   onRegister,
@@ -52,10 +55,9 @@ export function OnboardingAuthCard({
   const [registerEmail, setRegisterEmail] = useState(inviteProfile?.email ?? "");
   const [registerPassword, setRegisterPassword] = useState("");
 
-  const isInviteEmailLocked = useMemo(
-    () => Boolean(inviteProfile?.email?.trim()),
-    [inviteProfile],
-  );
+  // Never on another address, or on nothing, as when this card was opened before the invite came in.
+  const isInviteEmailLocked =
+    inviteEmailFixed && Boolean(inviteProfile?.email?.trim()) && registerEmail === inviteProfile?.email;
 
   async function submitLogin(e: FormEvent) {
     e.preventDefault();
