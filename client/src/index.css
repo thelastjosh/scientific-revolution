@@ -265,6 +265,13 @@ body > [data-sign-in-again] {
     animation: typing-dot-bounce 1.15s ease-in-out infinite;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .animate-sr-fade-in,
+    .typing-dot {
+      animation: none;
+    }
+  }
+
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
   }

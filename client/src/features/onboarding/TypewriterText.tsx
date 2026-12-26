@@ -28,8 +28,11 @@ export function TypewriterText({
   msPerChar = 4,
   onProgress,
   showCaret = true,
-  instant = false,
+  instant: alreadyRead = false,
 }: TypewriterTextProps) {
+  // Looked up once: changing the setting shouldn't type out what is already there.
+  const [lessMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const instant = alreadyRead || lessMotion;
   const [shownLen, setShownLen] = useState(instant ? text.length : 0);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
@@ -52,13 +55,16 @@ export function TypewriterText({
 
   return (
     <span className={className} style={style}>
-      {slice}
-      {showCaret && !done ? (
-        <span
-          className="inline-block h-[1em] w-px shrink-0 translate-y-[0.05em] bg-foreground align-middle opacity-70 animate-pulse ml-px"
-          aria-hidden
-        />
-      ) : null}
+      {/* A screen reader finds the whole text from the start. Once typed out, this same text is what everyone sees. */}
+      <span className={done ? undefined : "sr-only"}>{text}</span>
+      {done ? null : (
+        <span aria-hidden>
+          {slice}
+          {showCaret ? (
+            <span className="inline-block h-[1em] w-px shrink-0 translate-y-[0.05em] bg-foreground align-middle opacity-70 animate-pulse ml-px" />
+          ) : null}
+        </span>
+      )}
     </span>
   );
 }
