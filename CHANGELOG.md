@@ -2,6 +2,26 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Follow the interview with a screen reader
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the interview's code, we saw that someone who uses a screen reader heard "Assistant is typing", and then nothing. The answer was on the page, typed out letter by letter, and they had to go and look for it. Nothing said who had written what.
+
+**What we weighed.**
+
+- *When to read an answer out.* Following the typing would mean hearing it in pieces. So a screen reader gets the whole answer as soon as it comes in, once, while everyone else sees it typed out as before.
+- *Where the keyboard is.* The message box used to switch off while you waited, and then you had to find it again. Now it keeps its place and doesn't take new text until the answer is there. On a touch screen it still switches off, so the keyboard makes room.
+- *Saying things once.* Some problems were already read out from the note in the corner. Those aren't repeated.
+- *Less motion.* If your device is set to reduce motion, an answer now appears at once, and the three dots stand still.
+
+**What changed.**
+
+- A screen reader reads each answer once, in full, and says when we start on a link or a CV, and when it's done or didn't work.
+- Each message says who wrote it, "You said" or "Sourceful said", for screen readers only. After a reload, the old conversation stays quiet.
+- The Tab key no longer stops at a hidden field next to the message box. The box has a thin line under it while you're in it.
+- When a question opens below the chat, the newest message stays in view, unless you had scrolled up to read.
+
+We checked this in a browser, by what it hands to a screen reader. We haven't tried it with a real one yet. If you use one, we'd love to hear how it goes.
+
 ## December 26, 2026 · When your agent tells us your last name, we keep it
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While making the form for AI agents clearer, we saw that an agent could give the last name of the person it introduces, and that we then dropped it without a word. So people were asked for something their agent had already told us.

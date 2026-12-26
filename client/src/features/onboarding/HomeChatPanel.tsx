@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { ArrowUpCircle, Plus } from "lucide-react";
@@ -40,6 +40,7 @@ import {
   type NamePrefill,
 } from "./link-cards";
 import { WhatIsSrOriginsBlock } from "./WhatIsSrOriginsBlock";
+import { useAnnouncer } from "./use-announcer";
 import { toast } from "@/hooks/use-toast";
 import {
   DropdownMenu,
@@ -57,12 +58,14 @@ import {
   HELP_ME_ONBOARD_PROMPT,
   isHomeOpeningMessageVariant,
   isUserSrKnowMoreMessage,
+  onboardingGreetingLine,
   pickHomeOpeningMessage,
   splitDisplayNameForRegister,
   SOURCEFUL_ABOUT_TEXT,
   SOURCEFUL_KNOW_MORE_PROMPT,
   type HomeOpeningMessageVariant,
   USER_EDIT_PROFILE_MESSAGE,
+  WHAT_IS_SR_ORIGINS_REPLY_TEXT,
 } from "@shared/onboarding-opening";
 import { PREVIEW_TITLE_FONT_REM } from "./home-chat-font";
 import { OnboardingIntro } from "./OnboardingIntro";
@@ -103,6 +106,30 @@ export type ChatMessage = {
 
 function id() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+/** What a screen reader says when this message comes in. */
+function spokenText(m: ChatMessage, inviteFirstName: string | null): string {
+  if (m.whatIsSrOriginsBlock) return WHAT_IS_SR_ORIGINS_REPLY_TEXT;
+  if (m.richOnboarding) {
+    const ways =
+      "You can onboard through a few ways: add a link, upload a CV, continue the interview in chat, or skip onboarding and create an account.";
+    return [onboardingGreetingLine(inviteFirstName), ways].filter(Boolean).join(" ");
+  }
+  if (m.authCardMode) return "Here's a form to create an account or log in.";
+  if (m.postAuthActions) return "You can continue onboarding here, or continue in your workspace.";
+  if (m.inlineProfilePreview) return "Here's a preview of your profile.";
+  return m.text;
+}
+
+/** One message. Its place already shows who wrote it; a screen reader needs it in words. */
+function ChatTurn({ from, className, children }: { from: ChatMessage["role"]; className: string; children: ReactNode }) {
+  return (
+    <div>
+      <span className="sr-only select-none">{from === "user" ? "You said:" : "Sourceful said:"}</span>
+      <div className={className}>{children}</div>
+    </div>
+  );
 }
 
 const ENTRY_ACTION_PROMPTS = [
@@ -192,6 +219,9 @@ export function HomeChatPanel({
   const forgottenRef = useRef<((said: string) => string)[]>([]);
   /** Read out by screen readers. The number tells two of the same line apart. */
   const [leftOut, setLeftOut] = useState({ count: 0, line: "" });
+  const { announce, clear: clearAnnounced, region: announcements } = useAnnouncer();
+  /** Messages a screen reader was already given. */
+  const announcedIdsRef = useRef<Set<string>>(new Set());
   /** They answered a question below the chat, and its buttons are gone with the keyboard's place. */
   const answeredRef = useRef(false);
   const questionRef = useRef<HTMLParagraphElement>(null);
@@ -241,21 +271,21 @@ export function HomeChatPanel({
   }, []);
 
   useEffect(() => {
-    const last = new WeakMap<Element, { top: number; width: number }>();
+    const last = new WeakMap<Element, { top: number; width: number; height: number }>();
     const onScroll = ({ target }: Event) => {
       const chat = chatRef.current;
       const end = bottomRef.current;
       if (!chat || !end || !(target instanceof Element) || !target.contains(end)) return;
-      const { scrollTop: top, clientWidth: width } = target;
-      const before = last.get(target)?.top ?? 0;
-      const turned = width !== (last.get(target)?.width ?? width);
-      last.set(target, { top, width });
-      // Turning a phone wraps the text anew, and the browser moves the chat to match. That isn't them.
-      if (turned) return;
-      if (top < before) {
+      const { scrollTop: top, clientWidth: width, clientHeight: height } = target;
+      const before = last.get(target) ?? { top: 0, width, height };
+      last.set(target, { top, width, height });
+      // Turning a phone wraps the text anew, and a question below the chat makes it smaller. When the
+      // browser moves the chat to match, that isn't them.
+      if (width !== before.width || height !== before.height) return;
+      if (top < before.top) {
         // It also moves up when what's in it gets shorter, and then it's still at its end.
         if (target.scrollHeight - target.clientHeight - top > 2) followingRef.current = false;
-      } else if (top > before) {
+      } else if (top > before.top) {
         const edge = Math.min(chat.getBoundingClientRect().bottom, window.innerHeight);
         if (end.getBoundingClientRect().top <= edge) followingRef.current = true;
       }
@@ -275,6 +305,20 @@ export function HomeChatPanel({
     };
   }, []);
 
+  // A question or a problem below the chat makes the chat smaller, and would cover its newest message.
+  useEffect(() => {
+    const chat = chatRef.current;
+    if (!chat) return;
+    let height = chat.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const shrank = chat.clientHeight < height;
+      height = chat.clientHeight;
+      if (shrank && inConversationRef.current) scheduleScrollToBottom();
+    });
+    observer.observe(chat);
+    return () => observer.disconnect();
+  }, [scheduleScrollToBottom]);
+
   const resetChatToHome = useCallback(() => {
     navigate("/");
     clearSavedInterviews();
@@ -292,12 +336,13 @@ export function HomeChatPanel({
     setCvUploadError(null);
     changeWaiting([]);
     setLeftOut({ count: 0, line: "" });
+    clearAnnounced();
     answeredRef.current = false;
     newAccountRef.current = null;
     inChatProfilePreviewShownRef.current = false;
     setPreviewSession((n) => n + 1);
     onResetHome?.();
-  }, [navigate, onResetHome, changeWaiting]);
+  }, [navigate, onResetHome, changeWaiting, clearAnnounced]);
 
   const showEntryPreview = ready && messages.length === 0;
   const navButtonClass =
@@ -484,6 +529,23 @@ export function HomeChatPanel({
     if (!keepNoticeInView) scheduleScrollToBottom(true);
   }, [messages.length, chatLoading, linkProfileLoading, keepNoticeInView, scheduleScrollToBottom]);
 
+  useEffect(() => {
+    if (chatLoading) announce("Sourceful is typing…");
+  }, [chatLoading, announce]);
+  useEffect(() => {
+    if (linkProfileLoading) announce("Reading your link…");
+  }, [linkProfileLoading, announce]);
+  useEffect(() => {
+    if (cvUploadState === "uploading") announce("Reading your CV…");
+  }, [cvUploadState, announce]);
+  useEffect(() => {
+    for (const m of messages) {
+      if (m.role !== "assistant" || restoredIdsRef.current.has(m.id) || announcedIdsRef.current.has(m.id)) continue;
+      announcedIdsRef.current.add(m.id);
+      announce(spokenText(m, inviteFirstName));
+    }
+  }, [messages, inviteFirstName, announce]);
+
   const addAuthCard = (
     mode: "login" | "register",
     registerNamePrefill?: NamePrefill,
@@ -624,6 +686,8 @@ export function HomeChatPanel({
     forgottenRef.current = [...forgottenRef.current, withoutIt];
     setMessages((prev) => withoutLink(prev, addition, saveFailed));
     setDraft(withoutIt);
+    // What was said a moment ago can hold the link they want gone.
+    clearAnnounced();
     setLeftOut(({ count }) => ({ count: count + 1, line: leftOutLine(addition, saveFailed) }));
   };
 
@@ -801,6 +865,7 @@ export function HomeChatPanel({
     } catch (e) {
       if (conversation !== conversationRef.current) return;
       setChatError((e as Error).message);
+      announce((e as Error).message);
       setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
       setDraft(withoutForgotten(text));
     } finally {
@@ -838,6 +903,7 @@ export function HomeChatPanel({
       if (conversation !== conversationRef.current) return;
       const msg = (e as Error).message;
       setChatError(msg);
+      // The toast is read out, so it isn't announced as well.
       toast({
         title: "Couldn’t build profile from link",
         description: msg,
@@ -974,6 +1040,8 @@ export function HomeChatPanel({
     }
   };
 
+  const busy = chatLoading || linkProfileLoading;
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden font-mono border border-border bg-background">
       <header className="shrink-0 border-b border-border px-4 py-3 flex items-center justify-between gap-3">
@@ -1018,7 +1086,7 @@ export function HomeChatPanel({
         )}
       </header>
 
-      <div ref={chatRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-6 space-y-10 custom-scrollbar">
+      <div ref={chatRef} className="relative flex-1 min-h-0 overflow-y-auto px-4 py-6 space-y-10 custom-scrollbar">
         {!ready && (
           <p className="text-sm text-muted-foreground uppercase tracking-widest">
             Loading…
@@ -1083,18 +1151,18 @@ export function HomeChatPanel({
           messages.map((m) => {
             if (m.role === "assistant" && m.whatIsSrOriginsBlock) {
               return (
-                <div key={m.id} className="text-left">
+                <ChatTurn key={m.id} from={m.role} className="text-left">
                   <WhatIsSrOriginsBlock
                     messageKey={m.id}
                     instant={restoredIdsRef.current.has(m.id)}
                     onTypewriterProgress={scheduleScrollToBottom}
                   />
-                </div>
+                </ChatTurn>
               );
             }
             if (m.role === "assistant" && m.richOnboarding) {
               return (
-                <div key={m.id} className="text-left">
+                <ChatTurn key={m.id} from={m.role} className="text-left">
                   <OnboardingIntro
                     inviteFirstName={inviteFirstName}
                     linkBusy={linkProfileLoading}
@@ -1109,12 +1177,12 @@ export function HomeChatPanel({
                     }}
                     onSkipOnboarding={() => addAuthCard("register")}
                   />
-                </div>
+                </ChatTurn>
               );
             }
             if (m.authCardMode) {
               return (
-                <div key={m.id} className="text-left pr-8">
+                <ChatTurn key={m.id} from={m.role} className="text-left pr-8">
                   <OnboardingAuthCard
                     mode={m.authCardMode}
                     inviteProfile={inviteProfile}
@@ -1125,12 +1193,12 @@ export function HomeChatPanel({
                     }}
                     onRegister={createAccount}
                   />
-                </div>
+                </ChatTurn>
               );
             }
             if (m.postAuthActions) {
               return (
-                <div key={m.id} className="text-left pr-8 flex flex-wrap gap-2">
+                <ChatTurn key={m.id} from={m.role} className="text-left pr-8 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => inputRef.current?.focus()}
@@ -1148,13 +1216,13 @@ export function HomeChatPanel({
                   >
                     {graduating ? "Opening workspace..." : "Continue in workspace"}
                   </button>
-                </div>
+                </ChatTurn>
               );
             }
             if (m.inlineProfilePreview) {
               const profileSummary = profileWith(linkDerivedProfile);
               return (
-                <div key={m.id} className="text-left pr-8 max-w-md space-y-4">
+                <ChatTurn key={m.id} from={m.role} className="text-left pr-8 max-w-md space-y-4">
                   <InlineProfilePreview
                     name={profileSummary.name}
                     email={profileSummary.email}
@@ -1171,13 +1239,13 @@ export function HomeChatPanel({
                       void submitUserText(USER_EDIT_PROFILE_MESSAGE);
                     }}
                   />
-                </div>
+                </ChatTurn>
               );
             }
             if (m.link) {
               const profileSummary = profileWith(m.link);
               return (
-                <div key={m.id} className="text-left pr-8 max-w-md space-y-4">
+                <ChatTurn key={m.id} from={m.role} className="text-left pr-8 max-w-md space-y-4">
                   <p className="text-sm font-normal tracking-normal leading-relaxed break-words whitespace-pre-line text-foreground">
                     <TypewriterText
                       text={m.text}
@@ -1203,20 +1271,20 @@ export function HomeChatPanel({
                       void submitUserText(USER_EDIT_PROFILE_MESSAGE);
                     }}
                   />
-                </div>
+                </ChatTurn>
               );
             }
             if (m.role === "user") {
               return (
-                <div key={m.id} className="text-right pl-8">
+                <ChatTurn key={m.id} from={m.role} className="text-right pl-8">
                   <p className="text-sm font-normal tracking-tight leading-relaxed break-words whitespace-pre-line text-foreground">
                     {m.text}
                   </p>
-                </div>
+                </ChatTurn>
               );
             }
             return (
-              <div key={m.id} className="text-left pr-8">
+              <ChatTurn key={m.id} from={m.role} className="text-left pr-8">
                 <p className="text-sm font-normal tracking-normal leading-relaxed break-words whitespace-pre-line text-foreground">
                   <TypewriterText
                     text={m.text}
@@ -1226,7 +1294,7 @@ export function HomeChatPanel({
                     onProgress={scheduleScrollToBottom}
                   />
                 </p>
-              </div>
+              </ChatTurn>
             );
           })}
         {(chatLoading || linkProfileLoading) && (
@@ -1236,13 +1304,16 @@ export function HomeChatPanel({
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground mt-2">
                 Reading your link…
               </p>
-            ) : null}
+            ) : (
+              <p className="sr-only">Sourceful is typing…</p>
+            )}
           </div>
         )}
         <div ref={bottomRef} />
       </div>
 
       <div className="shrink-0 border-t border-border px-4 py-3 bg-card/30">
+        {announcements}
         <div role="status" className="sr-only">
           <p key={leftOut.count}>{leftOut.line}</p>
         </div>
@@ -1329,7 +1400,7 @@ export function HomeChatPanel({
           <input
             ref={cvFileRef}
             type="file"
-            className="sr-only"
+            className="hidden"
             accept={CV_ACCEPT}
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -1388,14 +1459,18 @@ export function HomeChatPanel({
               }
             }}
             placeholder="Reply…"
-            disabled={!ready || chatLoading || linkProfileLoading}
-            className="w-full min-h-[2.5rem] max-h-24 resize-none bg-transparent border-0 pl-9 pr-14 py-1.5 text-xs leading-snug text-left placeholder:text-muted-foreground focus:outline-none focus:ring-0 rounded-none font-mono disabled:opacity-50"
+            // Disabling it would drop the keyboard's place while the answer is on its way. On a touch
+            // screen we do, so that the keyboard makes room for the answer.
+            disabled={!ready || (busy && window.matchMedia("(pointer: coarse)").matches)}
+            readOnly={busy}
+            className="w-full min-h-[2.5rem] max-h-24 resize-none bg-transparent border-0 pl-9 pr-14 py-1.5 text-xs leading-snug text-left placeholder:text-muted-foreground focus:outline-hidden focus:ring-0 focus:shadow-[inset_0_-1px_0_hsl(var(--foreground))] rounded-none font-mono disabled:opacity-50 read-only:opacity-50"
           />
           <button
             type="button"
             onClick={() => void send()}
-            disabled={!ready || chatLoading || linkProfileLoading}
-            className="absolute right-0 bottom-1 p-0.5 text-foreground hover:opacity-80 transition-opacity disabled:opacity-40"
+            disabled={!ready}
+            aria-disabled={busy}
+            className="absolute right-0 bottom-1 p-0.5 text-foreground hover:opacity-80 transition-opacity disabled:opacity-40 aria-disabled:opacity-40"
             aria-label="Send"
           >
             <ArrowUpCircle className="w-7 h-7" strokeWidth={1.5} />
