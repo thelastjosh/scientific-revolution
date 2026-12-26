@@ -2,6 +2,25 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · When a volunteer drops out, someone else can take the task
+
+**Where it came from.** Trying out what happens after "If you posted a task, you can see that someone said yes", below. We put a task back to draft and offered it to a second volunteer. They said yes, and read that the task had already found someone. The first volunteer still had it, and nobody could change that.
+
+**What we weighed.**
+
+- *When to let the first volunteer go.* We could have done it as soon as the task goes back to draft. But people do that to fix a typo, and that shouldn't cost anyone their task. So it happens when you ask for a new match.
+- *Telling the first volunteer.* That would be a new kind of email, so we haven't added one. The link from their offer now says that the task has moved on.
+- *Asking them again.* Someone who has been let go isn't offered the same task again, just like someone who said no.
+- *If we find nobody new.* The first volunteer is still let go. You asked for someone else, and it would be odd if the answer depended on who we found.
+
+**What changed.**
+
+- The next volunteer can say yes, and gets the email with the task. Nobody gets that email twice.
+- A reply from someone who no longer has the task is set aside. A reply from the person who has it now is filed with their name, as before.
+- When someone says yes, your task tells you how to edit it and keep them, and what a new match would mean. After you ask for one, it says that the task isn't theirs any more.
+- If a task was opened with a notify address and a volunteer takes it on later, they get the email too. Before, it only went to the first address. Replies from that address still count, for as long as it's on the task.
+- Tasks that were already stuck work again. If an offer is out, that person can say yes. If it ran out, you can ask for a new match.
+
 ## December 26, 2026 · If you posted a task, you can see that someone said yes
 
 **Where it came from.** The review of "After you say yes, you know what happens next", below. It signed in as the person who posted a task, just after a volunteer had said yes. The task had turned from draft to open, and nothing said why.

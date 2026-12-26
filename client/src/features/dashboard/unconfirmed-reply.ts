@@ -27,6 +27,14 @@ function lastYes(history: Task["history"]): Date | null {
   return yes ? new Date(String(yes.at)) : null;
 }
 
+/** What a new match means for the person who said yes, or that it happened. */
+function afterYes(history: Task["history"]): string {
+  const since = history.slice(history.findLastIndex((h) => h.kind === "match_accepted") + 1);
+  return since.some((h) => h.kind === "match_released")
+    ? "Since then you asked for a new match, so it isn't theirs any more."
+    : "If you put the task back to draft for a small edit, set the status to open and save, and it stays theirs. If you submit it for matching instead, we look for someone else, and it's no longer theirs.";
+}
+
 /**
  * What a task's owner reads once someone has said yes, or an email reply came that we filed with the task.
  * The page shows this as one note, so with both, they go in the order they came.
@@ -37,8 +45,8 @@ export function confirmedReplyText(history: Task["history"]): string | null {
   if (!yes) return reply;
   const said = `Someone we offered this task to said yes${onDate(yes)}.`;
   const lastReply = emailReplies(history).filter((r) => r.confirmed).at(-1);
-  if (lastReply && !(yes > lastReply.at)) return `${said} ${reply}`;
-  return `${reply ? `${reply} ` : ""}${said} This page doesn't show who it was.`;
+  if (lastReply && !(yes > lastReply.at)) return `${said} ${afterYes(history)} ${reply}`;
+  return `${reply ? `${reply} ` : ""}${said} This page doesn't show who it was. ${afterYes(history)}`;
 }
 
 /**
@@ -77,9 +85,9 @@ export function unconfirmedReplyText(history: Task["history"]): string | null {
   const when = onDate(latest.at);
   const came =
     since.length === 1
-      ? `An email reply to this task came${when}, but we couldn't confirm who sent it, so we set it aside.`
-      : `More than one email reply to this task came that we couldn't confirm, so we set them aside.${when && ` The latest came${when}.`}`;
-  return `${came} If you're in touch with the person this task went to, ask them if they wrote. If they did, they can reply again from the address our email went to, or tell you directly.`;
+      ? `An email reply to this task came${when}, but we couldn't confirm that it came from the person who had the task then, so we set it aside.`
+      : `More than one email reply to this task came that we couldn't confirm came from the person who had the task then, so we set them aside.${when && ` The latest came${when}.`}`;
+  return `${came} If you're in touch with the person who has the task now, ask them if they wrote. If they did, they can reply again from the address our email went to, or tell you directly.`;
 }
 
 /**
