@@ -8,12 +8,18 @@ export type MatchmakingMetricsPayload = {
     declinedProposals: number;
     pendingProposals: number;
     expiredProposals: number;
+    /** Chose someone, but our email didn't go out, so nobody was asked. Not among the proposals. */
+    unsentProposals: number;
   };
+  /** From 0 to 1. Null when there is nothing to take a share of. */
   rates: {
-    matchRate: number;
-    waitRate: number;
-    acceptRate: number;
-    declineRate: number;
+    /** Of all runs. */
+    matchRate: number | null;
+    waitRate: number | null;
+    /** Of the offers that are over. */
+    acceptRate: number | null;
+    declineRate: number | null;
+    expireRate: number | null;
   };
   byModule: Array<{
     moduleId: string;
@@ -30,6 +36,8 @@ export type MatchmakingMetricsPayload = {
     waitRuns: number;
     accepted: number;
   }>;
+  /** Whether the made-up people from `npm run db:seed` are in this database. */
+  demoAvailable: boolean;
 };
 
 export type MatchmakingRunRow = {
@@ -46,13 +54,15 @@ export type MatchmakingRunRow = {
 };
 
 export async function fetchMatchmakingMetrics(): Promise<MatchmakingMetricsPayload> {
-  const r = await fetch("/api/admin/matchmaking/metrics", { credentials: "include" });
+  // The days in the chart are days where the admin is, like the times on the page.
+  const params = new URLSearchParams({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const r = await fetch(`/api/admin/matchmaking/metrics?${params}`, { credentials: "include" });
   const data = (await r.json().catch(() => ({}))) as {
     message?: string;
     metrics?: MatchmakingMetricsPayload;
   };
   if (!r.ok || !data.metrics) {
-    throw new Error(data.message ?? `Matchmaking metrics failed (${r.status})`);
+    throw new Error(data.message ?? `We couldn't load the numbers on matching (error ${r.status}). Please try again.`);
   }
   return data.metrics;
 }
@@ -74,7 +84,7 @@ export async function fetchMatchmakingRuns(input?: {
     total?: number;
   };
   if (!r.ok || !Array.isArray(data.runs)) {
-    throw new Error(data.message ?? `Matchmaking runs failed (${r.status})`);
+    throw new Error(data.message ?? `We couldn't load the latest runs (error ${r.status}). Please try again.`);
   }
   return { runs: data.runs, total: data.total ?? data.runs.length };
 }
@@ -111,7 +121,7 @@ export async function postMatchmakingDemo(input?: {
     demo?: MatchmakingDemoResult;
   };
   if (!r.ok || !data.demo) {
-    throw new Error(data.message ?? `Matchmaking demo failed (${r.status})`);
+    throw new Error(data.message ?? `The test run didn't work (error ${r.status}).`);
   }
   return data.demo;
 }

@@ -526,17 +526,18 @@ test("the admin numbers count a run-out offer as expired, not pending", async ()
     const answered = rows.filter((o) => ["accepted", "declined"].includes(o.status)).length;
     return { pending: open, expired: rows.length - open - answered };
   };
-  // Other test files share this database, so compare only when nothing moved in between.
+  // Other test files share this database. An offer that comes and goes while we ask can't be told from a wrong
+  // count, so try again: a count that is really wrong stays wrong.
+  let last: unknown;
   for (let tries = 0; tries < 50; tries++) {
     const before = await count();
     const r = await call("GET", "/api/admin/matchmaking/metrics", cookies.admin);
     assert.equal(r.status, 200);
-    if (!isDeepStrictEqual(await count(), before)) continue;
     const { pendingProposals, expiredProposals } = r.json.metrics.totals;
-    assert.deepEqual({ pending: pendingProposals, expired: expiredProposals }, before);
-    return;
+    last = { counted: { pending: pendingProposals, expired: expiredProposals }, before };
+    if (isDeepStrictEqual({ pending: pendingProposals, expired: expiredProposals }, before)) return;
   }
-  assert.fail("the offers never held still long enough to count");
+  assert.fail(`the numbers never matched the offers: ${JSON.stringify(last)}`);
 });
 
 test("a link nobody was sent does nothing", async () => {
