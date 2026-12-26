@@ -59,7 +59,7 @@ export function registerMatchmakingRoutes(app: Express): void {
     if (!result.ok) {
       return res.status(result.status).json({ message: result.message });
     }
-    res.json({ ok: true, taskId: result.taskId });
+    res.json({ ok: true, taskId: result.taskId, taskEmailSent: result.taskEmailSent });
   });
 
   app.post("/api/matchmaking/offer/:token/decline", async (req: Request, res: Response) => {
