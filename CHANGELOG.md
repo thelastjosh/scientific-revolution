@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Every job beside someone's time off is kept
+
+**Where it came from.** The last review of "Your time off isn't a task", further down, found a sentence that says three things: "Ana will take Friday off, so the slides need sending and Bo will cover the desk." We found Bo's job, and the slides disappeared without a word.
+
+**What we weighed.**
+
+- *Learning more ways to say it.* We could teach the rules "needs sending", then the next phrase, and the next. There is always another one. So we look at it from the other side: once every job we can read is found, is there anything left between the time off and the next job besides when and why? If so, that part stays.
+- *Whose job it is.* After something about someone else, "and send the slides" may not be for the person who is away. We don't guess, and leave it open.
+
+**What changed.**
+
+- That sentence now gives two tasks: Bo's, and "Take Friday off, so the slides need sending", unticked and without an owner, for you to look at.
+- A question ("who will cover the desk?") or a reminder ("don't forget the bins") after time off is kept as well, and so are some jobs in everyday words ("but will attend the course on Monday").
+- When two people are away and that's all it says, nothing is listed.
+
 ## December 26, 2026 · The open tab on the admin page stays readable
 
 **Where it came from.** Looking over the new Record tab (see "Admins can read their own record", further down). The open tab on the admin page is white on black, but with the mouse over it, it turned nearly white and its name disappeared. Every tab did it, and it was there before the Record tab.
