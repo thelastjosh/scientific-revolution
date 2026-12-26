@@ -232,15 +232,18 @@ test("the task remembers a message that went out, even when the message log can'
   assert.deepEqual([mails.length, chats.length], [1, 1]);
 });
 
-test("a message that didn't go out isn't noted, and opening the task again tries again", async () => {
+test("a message that didn't go out isn't noted as sent, and opening the task again tries again", async () => {
   const id = await newTask();
   refuse = true;
-  await setStatus(id, "open");
-  assert.deepEqual(await stored(id), { kinds: [], refs: [] });
+  const answer = await setStatus(id, "open");
+  assert.deepEqual(await stored(id), { kinds: ["handoff_email_not_sent"], refs: [] });
+  assert.deepEqual(answer.history.map((h) => h.kind), ["handoff_email_not_sent"]);
   refuse = false;
   await setStatus(id, "draft");
   await setStatus(id, "open");
-  assert.deepEqual((await stored(id)).kinds, ["handoff_email_sent", "handoff_telegram_sent"]);
+  assert.deepEqual((await stored(id)).kinds, [
+    "handoff_email_not_sent", "handoff_email_unsure", "handoff_email_sent", "handoff_telegram_sent",
+  ]);
   assert.deepEqual([mails.length, chats.length], [2, 2]);
 });
 

@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A yes gets you the task by email, and the owner knows when it didn't
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the dashboard's assistant says, we found that some volunteers never get the email with their task: if whoever posted it isn't in an organization, we skipped it. The volunteer could read that no email went out. The person who posted the task couldn't, and would think all was well.
+
+**What we weighed.**
+
+- *Why it needed an organization at all.* For its name in the email, and for the organization's own message log. A volunteer's email can do without both. The offer already went to the same person, with the same task in it.
+- *Notify addresses still need one.* The owner types those in. Without this rule, anyone who signs up could have us write to whomever they like.
+- *One yes, one email.* It's noted on the task and in our list of emails, so opening the task again, or adding an organization later, doesn't send a second one.
+- *Only saying it when it's sure.* Sometimes a mail service gives no clear answer, and the email may have arrived. Then we don't tell the owner that it failed.
+- *What the owner needs.* When it happened and what to do, in plain words. Not why, and not who the volunteer is.
+
+**What changed.**
+
+- If you say yes to a task, you get its email, also when the task has no organization.
+- If a task's email didn't go out, your task list and the task say so, with the time and how to try again. That goes away once an email does go out, or once the task passes to someone else.
+- The dashboard's assistant knows about both.
+
 ## December 26, 2026 · "Forget it" forgets all of it
 
 **Where it came from.** The review of "Forgetting one link leaves the others alone", below, found a few places where a link you turned down in the interview still left something behind. "Leave it out", which you see when saving fails, kept the card. A sign-up form that was already open kept the name we had read from the page. And after the last "No, forget it", the keyboard was back at the top of the page.

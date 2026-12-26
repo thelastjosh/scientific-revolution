@@ -304,7 +304,8 @@ test("saying yes gives you the task", async () => {
   assert.equal(r.status, 200);
   assert.deepEqual(r.json, { ok: true, taskId, taskEmailSent: false });
   assert.deepEqual(await saved(taskId), {
-    status: "open", assignee: ids.first, history: [["match_accepted", ids.first]],
+    // No mail service is set up in this file.
+    status: "open", assignee: ids.first, history: [["match_accepted", ids.first], ["handoff_email_not_sent", undefined]],
     offers: [[ids.first, "accepted"]], runs: 1,
   });
   assert.equal((await matching(taskId)).json.matchmaking.pendingProposal, null);
@@ -465,7 +466,7 @@ test("a task's owner is sent what the page shows, and who it is once someone say
   assert.equal((await accept(lastToken)).status, 200);
   const accepted = await ownerSees();
   assert.equal(accepted.task.assigneeUserId, ids.second);
-  assert.equal(accepted.task.history.at(-1).candidateUserId, ids.second);
+  assert.equal(accepted.task.history.find((h: { kind: string }) => h.kind === "match_accepted").candidateUserId, ids.second);
   names.splice(1);
   namesNobody(accepted, "someone else said yes");
   for (const token of [firstToken, lastToken]) assert.ok(!JSON.stringify(accepted).includes(token));

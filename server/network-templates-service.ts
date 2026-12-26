@@ -2,6 +2,23 @@ import { eq } from "drizzle-orm";
 import { organizations } from "@shared/schema";
 import { getDb } from "./db";
 
+const CANT_DO_IT = "Can't do this task, or have a question? If you know who posted it, tell them.";
+const NOT_YOUR_WORDS = "They'll see that a reply came, but not what you wrote.";
+
+/**
+ * The words in the email with a task that has no organization. That email only goes to a volunteer who said yes.
+ * The rest is as in `firstContactEmail` below.
+ */
+export const volunteerEmailWithoutOrganization = {
+  openingLine: "You said yes to this task on Sourceful. Thank you!",
+  replyExpectation: [
+    CANT_DO_IT,
+    "If you don't, reply to this email within 90 days, from the address it went to.",
+    NOT_YOUR_WORDS,
+    "They may see your name.",
+  ].join(" "),
+};
+
 /**
  * Sail-owned copy snippets for external comms (agents fetch via signed internal API).
  * Extend with CMS or org markdown later.
@@ -29,9 +46,9 @@ export async function getCommTemplatesForOrg(organizationId: string) {
       subjectPattern: `[${orgName}] Update regarding your task`,
       openingLine: `This task comes to you through Sourceful. Someone in ${orgName} posted it there.`,
       replyExpectation: [
-        "Can't do this task, or have a question? If you know who posted it, tell them.",
+        CANT_DO_IT,
         "If you don't, reply to this task's email within 90 days, from the address it went to.",
-        "They'll see that a reply came, but not what you wrote.",
+        NOT_YOUR_WORDS,
         "If you said yes on Sourceful, they may see your name.",
         `If ${orgName} uses a software agent there, it may get your reply.`,
       ].join(" "),
