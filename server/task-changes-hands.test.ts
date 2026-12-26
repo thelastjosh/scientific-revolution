@@ -360,6 +360,7 @@ test("a task sent to a notify address goes there once, and to a volunteer who ta
   assert.equal((await accept(await offered(id, "ada"))).status, 200);
   assert.deepEqual(mails.map((m) => m.to), [address("contact"), address("ada")]);
   assert.deepEqual(await reply(id, "ada"), confirmed("ada"));
+  assert.deepEqual(await reply(id, "contact"), ["email_reply_received", undefined], "they didn't drop out");
 
   // Let go again with nobody new, the owner opens it for the contact, who has it already.
   await save(id, { status: "draft" });
@@ -369,4 +370,49 @@ test("a task sent to a notify address goes there once, and to a volunteer who ta
   assert.equal(mails.length, 2);
   assert.deepEqual(await reply(id, "contact"), ["email_reply_received", undefined]);
   assert.deepEqual(await reply(id, "ada"), setAside);
+});
+
+const notify = (who: string) => ({ deliveryChannels: [{ kind: "email", address: address(who) }] });
+
+test("the contact's replies count while they are the notify address, also on a task from before this", async () => {
+  const id = await newTask(notify("contact"));
+  await save(id, { status: "open" });
+  await save(id, { status: "draft" });
+  // On earlier versions the contact had used up the one email, and no note said whom it was for.
+  await db.update(networkTasks).set({
+    history: sql`(SELECT jsonb_agg(h - 'assigneeUserId') FROM jsonb_array_elements(${networkTasks.history}) h)
+      || ${JSON.stringify([{ kind: "match_accepted", at: new Date().toISOString(), candidateUserId: ids.ada }])}::jsonb`,
+    assigneeUserId: ids.ada!, status: "open",
+  }).where(eq(networkTasks.id, id));
+  assert.deepEqual(await reply(id, "contact"), ["email_reply_received", undefined]);
+
+  await save(id, notify("ben"));
+  assert.deepEqual(await reply(id, "contact"), setAside, "the owner took them off the task");
+  assert.deepEqual(await reply(id, "ben", mails[0]), setAside, "we never wrote to them");
+  await save(id, { deliveryChannels: [] });
+  assert.deepEqual(await reply(id, "contact"), setAside);
+});
+
+test("someone who was let go is out, also when they are the notify address", async () => {
+  const id = await newTask(notify("ada"));
+  await save(id, { status: "open" });
+  await save(id, { status: "draft" });
+  assert.equal((await accept(await offered(id, "ada"))).status, 200);
+  assert.deepEqual(await reply(id, "ada"), confirmed("ada"));
+
+  await save(id, { status: "draft" });
+  const bens = await offered(id, "ben");
+  assert.deepEqual(await reply(id, "ada"), setAside, "while the task is out with someone else");
+  assert.equal((await accept(bens)).status, 200);
+  assert.deepEqual(await reply(id, "ada"), setAside, "once someone else has it");
+  assert.deepEqual(await reply(id, "ben"), confirmed("ben"));
+
+  // The owner ends up opening it without a volunteer, so it is with the notify address again.
+  await save(id, { status: "draft" });
+  await submit(id);
+  assert.equal((await stored(id)).holder, null);
+  assert.deepEqual(await reply(id, "ada"), setAside);
+  await save(id, { status: "open" });
+  assert.deepEqual(await reply(id, "ada"), ["email_reply_received", undefined]);
+  assert.deepEqual(await reply(id, "ben"), setAside);
 });

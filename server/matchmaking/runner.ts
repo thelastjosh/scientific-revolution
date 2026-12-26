@@ -26,7 +26,7 @@ import {
   shouldSkipMatchOfferEmail,
 } from "../email/task-match-offer-email";
 import { sendTaskHandoffEmailIfNeeded } from "../email/task-handoff-email";
-import { MATCH_RELEASED } from "../task-organization";
+import { letGoUserIds, MATCH_RELEASED } from "../task-organization";
 
 const PROPOSAL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const RERUN_ON_DECLINE = process.env.MATCHMAKER_RERUN_ON_DECLINE !== "false";
@@ -104,8 +104,7 @@ async function loadExcludedUserIds(task: NetworkTask): Promise<string[]> {
         inArray(matchmakingProposals.status, ["declined"]),
       ),
     );
-  const letGo = task.history.filter((h) => h?.kind === MATCH_RELEASED).map((h) => String(h.candidateUserId));
-  return [...rows.map((r) => r.candidateUserId), ...letGo];
+  return [...rows.map((r) => r.candidateUserId), ...letGoUserIds(task)];
 }
 
 /** The offer someone can still answer, if there is one. */

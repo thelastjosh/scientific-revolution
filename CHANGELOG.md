@@ -17,8 +17,8 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - The next volunteer can say yes, and gets the email with the task. Nobody gets that email twice.
 - A reply from someone who no longer has the task is set aside. A reply from the person who has it now is filed with their name, as before.
-- When someone says yes, your task tells you what a new match would mean for them. After you ask for one, it says that the task isn't theirs any more.
-- If a task was opened with a notify address and a volunteer takes it on later, they get the email too. Before, it only went to the first address.
+- When someone says yes, your task tells you how to edit it and keep them, and what a new match would mean. After you ask for one, it says that the task isn't theirs any more.
+- If a task was opened with a notify address and a volunteer takes it on later, they get the email too. Before, it only went to the first address. Replies from that address still count, for as long as it's on the task.
 - Tasks that were already stuck work again. If an offer is out, that person can say yes. If it ran out, you can ask for a new match.
 
 ## December 26, 2026 · If you posted a task, you can see that someone said yes

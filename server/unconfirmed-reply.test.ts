@@ -200,7 +200,7 @@ test("after a real yes, the owner reads that someone said yes and when, and no n
   assert.match(replyLine(history)!, /^Someone said yes on .*\d/, "dated, so it isn't taken for the newer offer");
 });
 
-const ifAsked = "If you put the task back to draft and submit it for matching again, we look for someone else, and it's no longer theirs.";
+const ifAsked = "If you put the task back to draft for a small edit, set the status to open and save, and it stays theirs. If you submit it for matching instead, we look for someone else, and it's no longer theirs.";
 type Seen = { id: string; history: Record<string, unknown>[] };
 const reply = (at: unknown, extra = {}) => ({ kind: "email_reply_unconfirmed", at, ...extra });
 const shown = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

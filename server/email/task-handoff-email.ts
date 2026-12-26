@@ -31,7 +31,8 @@ export function taskEmailDomain(): string {
   return addr.slice(at + 1);
 }
 
-function parseFirstEmailChannel(task: NetworkTask): string | null {
+/** The task's notify address. */
+export function parseFirstEmailChannel(task: NetworkTask): string | null {
   const ch = task.deliveryChannels ?? [];
   const email = ch.find((c) => c.kind === "email" && typeof c.address === "string" && c.address.includes("@"));
   return email?.address.trim() ?? null;

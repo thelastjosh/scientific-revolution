@@ -32,7 +32,7 @@ function afterYes(history: Task["history"]): string {
   const since = history.slice(history.findLastIndex((h) => h.kind === "match_accepted") + 1);
   return since.some((h) => h.kind === "match_released")
     ? "Since then you asked for a new match, so it isn't theirs any more."
-    : "If you put the task back to draft and submit it for matching again, we look for someone else, and it's no longer theirs.";
+    : "If you put the task back to draft for a small edit, set the status to open and save, and it stays theirs. If you submit it for matching instead, we look for someone else, and it's no longer theirs.";
 }
 
 /**
