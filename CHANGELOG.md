@@ -2,6 +2,18 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Your time off isn't a task
+
+**Where it came from.** The review of "you need to" and "Ana said she will" (how we find tasks in notes you paste) turned up two lines that still came back as tasks: "Ana said she will take some time off to rest" and "start work on the 3rd of May". The same list of gaps had "you must ...", which we didn't read at all.
+
+**What we weighed.** A simple rule, such as leaving out anything with "time off" or "start work", would also lose real work: "take Friday off the rota", "start work on the 3 benches". So we look at what comes next. When a line could be either, like "start work in the garden", we keep it and leave it unticked, because a task you can skip is better than one you never see.
+
+**What changed.**
+
+- Time off, holidays, and starting or finishing work or school on a date stay out of the tasks we find.
+- If there's a job in the same sentence ("take Friday off and send the slides on Monday"), you get the job, unticked. If it's someone else's ("Ana will take Friday off and Femi to cover the desk"), it goes to them. We first got both of these wrong, and the review caught it.
+- "You must send me the form by Friday" is now found, the same way as "you need to". "You must be 18" isn't.
+
 ## December 26, 2026 · Your links stay in your email
 
 **Where it came from.** Reviewing "Whose reply is it?", a few entries below. We asked what our own notes about an email need to say, once it has gone out or a reply has come in.
