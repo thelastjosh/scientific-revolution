@@ -9,7 +9,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.**
 
 - *Words or data.* We could have shown each row as it's stored. But then you'd have to know our codes, and anything that ever slipped into a row would be on the page. So we write a sentence for each kind of entry, and only what the sentence needs leaves the database.
-- *Names.* The record keeps account numbers, which say little to a person. The page looks up the names, and nothing else about anyone. Anyone can sign up under any name, so when two accounts share one, it also says which account it was.
+- *Names.* The record keeps account numbers, which say little to a person. The page looks up the names, and nothing else about anyone. Two people can have the same name, or names that look the same, so each name comes with the first part of its account number.
 - *How much at once.* Fifty entries, then fifty older ones when you ask. The admin page used to fetch the last 200 every time without showing them, and that has stopped.
 
 **What changed.**

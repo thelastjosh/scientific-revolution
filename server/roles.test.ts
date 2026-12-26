@@ -639,6 +639,11 @@ test("if it can't be recorded, a change isn't made and a read goes on", async ()
 
 type Entry = { id: string; at: string; who: string | null; what: string; failed: boolean };
 
+const unmarked = (text: string) => text.replace(/[\u2068\u2069]/g, "");
+
+/** How the record names someone: their account's ID comes along, because anyone can pick any name. */
+const named = (name: string) => `${name} ${run} (${ids[name]!.slice(0, 8)})`;
+
 /** The whole record as an admin reads it, one page after the other. */
 async function readRecord(): Promise<{ pages: Entry[][]; entries: Entry[] }> {
   const pages: Entry[][] = [];
@@ -646,7 +651,8 @@ async function readRecord(): Promise<{ pages: Entry[][]; entries: Entry[] }> {
     const r = await call("GET", `/api/admin/record${before && `?before=${before}`}`, "ann");
     assert.equal(r.status, 200, r.body);
     const { entries, older } = JSON.parse(r.body);
-    pages.push(entries);
+    // The marks that keep a name apart from its sentence have their own test.
+    pages.push(entries.map((e: Entry) => ({ ...e, who: e.who && unmarked(e.who), what: unmarked(e.what) })));
     if (!older) return { pages, entries: pages.flat() };
     before = older;
   }
@@ -654,15 +660,15 @@ async function readRecord(): Promise<{ pages: Entry[][]; entries: Entry[] }> {
 
 test("the record tells an admin who did what, in words, for everything the tests above did", async () => {
   const { entries } = await readRecord();
-  const said = (name: string) => entries.filter((e) => e.who === `${name} ${run}`).map((e) => e.what);
+  const said = (name: string) => entries.filter((e) => e.who === named(name)).map((e) => e.what);
   const all = Object.keys(ids).flatMap(said);
   const rows = await db.select().from(adminEvents).where(inArray(adminEvents.actorUserId, Object.values(ids)));
   assert.equal(all.length, rows.length);
   assert.deepEqual(all.filter((what) => /no words|can't find \(\)|undefined|null|\(, |, \)|: $/.test(what)), []);
   for (const what of [
-    `changed the role of newcomer ${run} from member to reviewer`,
-    `saved the phone number of member ${run}`,
-    `sent a test email to member ${run}`,
+    `changed the role of ${named("newcomer")} from member to reviewer`,
+    `saved the phone number of ${named("member")}`,
+    `sent a test email to ${named("member")}`,
     `changed the experiment ${experimentKey}: turned on, set to variant_b`,
     `registered an agent for ${orgId} (test, active)`,
     `set the agent of ${orgId} to disabled`,
@@ -673,9 +679,9 @@ test("the record tells an admin who did what, in words, for everything the tests
   assert.ok(said("reviewer").includes("read the fellowship list"));
   assert.ok(said("helper").includes(`made an invite to ${otherOrgId}`));
 
-  const missed = entries.filter((e) => e.who === `admin ${run}` && e.what.includes("can't find"));
+  const missed = entries.filter((e) => e.who === named("admin") && e.what.includes("can't find"));
   assert.ok(missed.length > 0 && missed.every((e) => e.failed));
-  assert.ok(entries.some((e) => e.what === `sent a test email to member ${run}` && !e.failed));
+  assert.ok(entries.some((e) => e.what === `sent a test email to ${named("member")}` && !e.failed));
 });
 
 test("the record leaves out what a row shouldn't have held, and gives names only", async () => {
@@ -685,7 +691,7 @@ test("the record leaves out what a row shouldn't have held, and gives names only
   ]).returning({ id: adminEvents.id });
   const { entries } = await readRecord();
   assert.deepEqual(old.map(({ id }) => entries.find((e) => e.id === id)!.what), [
-    `sent a test email to member ${run}`,
+    `sent a test email to ${named("member")}`,
     "did something this page has no words for yet (constructor)",
   ]);
   assert.deepEqual(Object.keys(entries[0]!).sort(), ["at", "failed", "id", "what", "who"]);
@@ -696,26 +702,29 @@ test("the record leaves out what a row shouldn't have held, and gives names only
   }
 });
 
-test("the record tells two people with one name apart, and copes when an account is gone", async () => {
-  const twins = await db.insert(users).values(["twin", "gone"].map((name) => ({
-    email: address(name), passwordHash: "none", firstName: name === "twin" ? " Lead" : name, lastName: run,
+test("the record tells people with the same name apart, however it's typed, and copes when an account is gone", async () => {
+  const names = [" Lead", "le\u200bad\u00a0", "\u202elead", "\u2067lead\n \u3164", "\u0644\u064a\u0644\u0649", "\u2800", "gone"];
+  const accounts = await db.insert(users).values(names.map((firstName, i) => ({
+    email: address(`same${i}`), passwordHash: "none", firstName, lastName: i === 5 ? "\u200b" : run,
   }))).returning({ id: users.id });
-  const [twin, gone] = twins.map((u) => u.id) as [string, string];
-  const made = await db.insert(adminEvents).values([
-    { actorUserId: ids.lead!, eventType: "admin_test_email", targetType: "user", targetId: twin },
-    { actorUserId: gone, eventType: "admin_test_email", targetType: "user", targetId: gone },
-  ]).returning({ id: adminEvents.id });
+  const gone = accounts.at(-1)!.id;
+  const made = await db.insert(adminEvents).values(accounts.map(({ id }) => ({
+    actorUserId: id === gone ? gone : ids.lead!, eventType: "admin_test_email", targetType: "user", targetId: id,
+  }))).returning({ id: adminEvents.id });
   try {
     await db.delete(users).where(eq(users.id, gone));
-    const { entries } = await readRecord();
-    const [both, left] = made.map(({ id }) => entries.find((e) => e.id === id)!);
-    assert.equal(both!.who, `lead ${run} (account ${ids.lead!.slice(0, 8)})`);
-    assert.equal(both!.what, `sent a test email to Lead ${run} (account ${twin.slice(0, 8)})`);
-    assert.equal(left!.who, null);
-    assert.equal(left!.what, `sent a test email to an account we can't find (${gone.slice(0, 8)})`);
+    const { entries } = JSON.parse((await call("GET", "/api/admin/record", "ann")).body) as { entries: Entry[] };
+    const told = made.map(({ id }) => entries.find((e) => e.id === id)!);
+    const shown = ["Lead", "lead", "lead", "lead", "\u0644\u064a\u0644\u0649"].map((n) => `\u2068${n} ${run}\u2069`);
+    assert.deepEqual(told.map((e) => e.what), [
+      ...[...shown, "Someone"].map((name, i) => `sent a test email to ${name} (${accounts[i]!.id.slice(0, 8)})`),
+      `sent a test email to an account we can't find (${gone.slice(0, 8)})`,
+    ]);
+    assert.equal(told[0]!.who, `\u2068lead ${run}\u2069 (${ids.lead!.slice(0, 8)})`);
+    assert.equal(told.at(-1)!.who, null);
   } finally {
     await db.delete(adminEvents).where(inArray(adminEvents.id, made.map((e) => e.id)));
-    await db.delete(users).where(eq(users.id, twin));
+    await db.delete(users).where(inArray(users.id, accounts.map((u) => u.id)));
   }
 });
 

@@ -4,8 +4,7 @@
  * An entry is told in words we choose. Whatever else a row holds stays in the database.
  */
 import type { Express } from "express";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { inArray } from "drizzle-orm";
 import { z } from "zod";
 import { networkSensitiveApprovals, organizationAgents, organizations, users, type AdminEvent } from "@shared/schema";
 import { requireRole } from "../admin-access";
@@ -68,6 +67,22 @@ const CHANGES: Record<string, (t: Told) => string> = {
 /** Enough of an account's ID to tell two people apart. */
 const shortId = (id: string) => id.slice(0, 8);
 
+const UNSEEN = new RegExp("[\\p{C}\\p{Default_Ignorable_Code_Point}]", "gu");
+
+/** Without characters nobody can see, which could hide a difference or turn text around, and with single spaces. */
+const visible = (text: string) =>
+  text
+    .replace(/[\s\u2800]+/g, " ")
+    .replace(UNSEEN, "")
+    .replace(/ +/g, " ")
+    .trim();
+
+/** Kept apart from the text around it (U+2068 to U+2069), so a name written right to left leaves the rest in order. */
+function nameToShow(name: string): string {
+  const seen = visible(name);
+  return seen && `\u2068${seen}\u2069`;
+}
+
 type Named = { id: string; name: string };
 
 /** The names behind the IDs on one page. Names only, never contact details. */
@@ -79,22 +94,16 @@ async function namesFor(db: NonNullable<ReturnType<typeof getDb>>, events: Admin
     return new Map(some.length ? (await query(some)).map((r) => [r.id, r.name]) : []);
   };
 
-  const namesake = alias(users, "namesake");
-  const nameOf = (u: typeof users | typeof namesake) => sql`lower(trim(${u.firstName} || ' ' || ${u.lastName}))`;
   const [people, agents, approvals] = await Promise.all([
     find([...events.flatMap((e) => e.actorUserId ?? []), ...targets("user")], async (some) => {
       const rows = await db
-        .selectDistinctOn([users.id], {
-          id: users.id, firstName: users.firstName, lastName: users.lastName, namesakeId: namesake.id,
-        })
+        .select({ id: users.id, firstName: users.firstName, lastName: users.lastName })
         .from(users)
-        .leftJoin(namesake, and(ne(namesake.id, users.id), eq(nameOf(namesake), nameOf(users))))
         .where(inArray(users.id, some));
-      return rows.map((u) => {
-        const name = `${u.firstName} ${u.lastName}`.trim();
-        // Anyone can sign up under any name, so say which account it was when two share one.
-        return { id: u.id, name: name && !u.namesakeId ? name : `${name || "someone"} (account ${shortId(u.id)})` };
-      });
+      // Anyone can sign up under any name, or one that looks the same, so always say which account it was.
+      return rows.map((u) => ({
+        id: u.id, name: `${nameToShow(`${u.firstName} ${u.lastName}`) || "Someone"} (${shortId(u.id)})`,
+      }));
     }),
     find(targets("agent"), (some) =>
       db.select({ id: organizationAgents.id, name: organizationAgents.organizationId })
@@ -112,9 +121,10 @@ async function namesFor(db: NonNullable<ReturnType<typeof getDb>>, events: Admin
     const fromInvite = e.payload?.organizationId;
     return typeof fromInvite === "string" ? fromInvite : undefined;
   };
-  const orgs = await find(events.flatMap((e) => organizationIdOf(e) ?? []), (some) =>
-    db.select({ id: organizations.id, name: organizations.name })
-      .from(organizations).where(inArray(organizations.id, some)));
+  const orgs = await find(events.flatMap((e) => organizationIdOf(e) ?? []), async (some) =>
+    (await db.select({ id: organizations.id, name: organizations.name })
+      .from(organizations).where(inArray(organizations.id, some)))
+      .map((o) => ({ id: o.id, name: nameToShow(o.name) || visible(o.id) })));
   return { people, orgs, organizationIdOf };
 }
 
@@ -122,18 +132,18 @@ function tell(event: AdminEvent, names: Awaited<ReturnType<typeof namesFor>>): s
   const read = Object.hasOwn(READS, event.eventType) ? READS[event.eventType] : undefined;
   if (read) return read;
   const change = Object.hasOwn(CHANGES, event.eventType) ? CHANGES[event.eventType] : undefined;
-  if (!change) return `did something this page has no words for yet (${event.eventType})`;
+  if (!change) return `did something this page has no words for yet (${visible(event.eventType)})`;
 
   const id = (event.targetId ?? "").slice(0, 64);
   const organizationId = names.organizationIdOf(event);
   return change({
-    id,
-    person: names.people.get(id) ?? `an account we can't find (${shortId(id)})`,
-    organization: names.orgs.get(id) ?? `an organization we can't find (${id})`,
-    itsOrganization: organizationId ? names.orgs.get(organizationId) ?? organizationId : "no organization we can find",
+    id: visible(id),
+    person: names.people.get(id) ?? `an account we can't find (${visible(shortId(id))})`,
+    organization: names.orgs.get(id) ?? `an organization we can't find (${visible(id)})`,
+    itsOrganization: organizationId ? names.orgs.get(organizationId) ?? visible(organizationId) : "no organization we can find",
     detail: (key) => {
       const value = event.payload?.[key];
-      return typeof value === "string" || typeof value === "boolean" ? String(value) : "";
+      return typeof value === "string" || typeof value === "boolean" ? visible(String(value)) : "";
     },
   });
 }
