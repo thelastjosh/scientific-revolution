@@ -266,7 +266,7 @@ test("the model describes a linked CV or page from its words and the name of the
   answer = reply('{"displayName":"Sam Example","title":"Gardener","summary":"Sam runs a school garden."}');
   const link = `${pageUrl}/cv.pdf?page=1#top`;
   const profile = await buildProfileFromPublicUrl(link, async () => ({
-    body: "Sam Example\n\nRuns a <b> garden", finalUrl: link, cv: true,
+    body: "Sam Example\n\nRuns a <b> garden", finalUrl: link, cv: "text",
   }));
   assert.deepEqual(profile, {
     displayName: "Sam Example", title: "Gardener", summary: "Sam runs a school garden.", sourceUrl: link, fromSearch: false,
