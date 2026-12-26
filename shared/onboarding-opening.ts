@@ -57,12 +57,12 @@ export function splitDisplayNameForRegister(displayName: string): {
 /** Example prompt; when sent, the client shows the onboarding intro block (no LLM). */
 export const HELP_ME_ONBOARD_PROMPT = "Help me onboard";
 
-/** Shown below the entry hero on the home page. */
+/**
+ * Shown below the entry hero on the home page: what Sourceful is, in the words our emails and link previews use, and
+ * how it works today. Keep it this short, or it pushes the buttons down on a phone.
+ */
 export const SOURCEFUL_ABOUT_TEXT =
-  "Sourceful is a matchmaking service for skilled volunteers. It works entirely through email, phone, and DMs.";
-
-/** @deprecated alias */
-export const WHAT_IS_SR_REPLY_TEXT = SOURCEFUL_ABOUT_TEXT;
+  "Sourceful is a small, community-run place for people who want to help. Join through a short interview here, and we can email you if a task fits.";
 
 /** Button after entry about text; shows the cached origins story (no LLM). */
 export const SOURCEFUL_KNOW_MORE_PROMPT = "Tell me more about Sourceful";
@@ -134,11 +134,6 @@ export const INTERVIEW_ENTRY_MCQ = {
 
 export function interviewEntryMcqUserTexts(): string[] {
   return INTERVIEW_ENTRY_MCQ.options.map((o) => o.value);
-}
-
-/** Plain-text reply for API cache / transcript when rich UI is unavailable. */
-export function whatIsScientificRevolutionReplyPlain(): string {
-  return SOURCEFUL_ABOUT_TEXT;
 }
 
 export function srKnowMoreReplyPlain(): string {

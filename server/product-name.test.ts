@@ -21,6 +21,7 @@ const { getDb } = await import("./db");
 const { adminSendTestEmail } = await import("./admin-member-notify-service");
 const { getCommTemplatesForOrg } = await import("./network-templates-service");
 const { readPublicPage } = await import("./public-page");
+const { SOURCEFUL_ABOUT_TEXT } = await import("@shared/onboarding-opening");
 const { adminEvents, emailEvents, users } = await import("@shared/schema");
 
 const db = getDb()!;
@@ -42,7 +43,7 @@ test("none of the older names are left in these files", () => {
   ]) assert.doesNotMatch(read(file), OLD_NAME, file);
 });
 
-test("links, search engines and llms.txt get the same sentence", () => {
+test("links, search engines, llms.txt, emails and the first page say what Sourceful is in the same words", () => {
   const page = read("client/index.html");
   const said = ['name="description"', 'property="og:description"', 'name="twitter:description"'].map((name) => {
     const found = [...page.matchAll(new RegExp(`<meta ${name} content="([^"]+)"`, "g"))];
@@ -54,6 +55,10 @@ test("links, search engines and llms.txt get the same sentence", () => {
   // Our emails start with the same words.
   const inEmails = read("server/email/onboarding-email-service.ts").match(/WHAT_SOURCEFUL_IS = "([^"]+)"/)?.[1];
   assert.ok(inEmails && said[0]!.startsWith(`Sourceful is ${inEmails}`));
+  // So does the first page, which has less room.
+  const [whatItIs, ...howItWorks] = SOURCEFUL_ABOUT_TEXT.split(". ");
+  assert.ok(whatItIs!.length > 60 && `Sourceful is ${inEmails} `.startsWith(`${whatItIs} `), whatItIs);
+  assert.equal(howItWorks.length, 1);
   // Search engines cut off longer ones.
   assert.ok(said[0]!.length <= 160, `${said[0]!.length} characters`);
 });
