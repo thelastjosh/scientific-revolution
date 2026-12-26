@@ -449,11 +449,13 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
     const token = normalizeInviteToken(parsed.data.inviteToken ?? null);
-    const invite = await inviteFor(await getInviteByToken(token), req.userId);
+    const cameWith = await getInviteByToken(token);
     const message = await completeOnboardingReply(
-      invite,
+      await inviteFor(cameWith, req.userId),
       parsed.data.messages,
       parsed.data.entryOpeningLine,
+      false,
+      cameWith,
     );
     res.json({ message });
   });

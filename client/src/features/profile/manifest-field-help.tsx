@@ -60,8 +60,9 @@ const HELP: Record<ManifestFieldId, Help> = {
         </p>
         <p>
           In the interview you can also say yes to a text about you. It starts from what you said there, sometimes put
-          together by an AI service, and you can change it first. We add it the way you left it. We don't copy the rest
-          of the interview into this text.
+          together by an AI service, and you can change it first. We add it the way you left it. If you came in
+          through the fellowship page, its reviewers can read that text wherever it ends up. We don't copy the rest of
+          the interview.
         </p>
         <p>
           What we add counts for matching right away. If you'd rather it didn't, take it out here and press "Save

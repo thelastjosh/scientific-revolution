@@ -39,6 +39,8 @@ export const uploadedCv = (fileName: string) => UPLOADED + fileName;
 
 /** What the chat says in place of the text, which is in the card below. */
 const SEE_CARD = "Here's a text about you for your profile. Change whatever you like. It goes nowhere until you say yes.";
+const EMPTY_CARD = "Here's a box to write about yourself for your profile. It goes nowhere until you say yes.";
+const STILL_THERE = "The text about you is still here, the way you left it.";
 
 export function aboutYouIn(messages: AboutYouMessage[]): AboutYou | null {
   const card = messages.filter((m) => m.inlineProfilePreview).at(-1);
@@ -79,15 +81,47 @@ export function ownAnswers(messages: AboutYouMessage[], unsent = ""): string {
     .slice(0, MAX_ABOUT_YOU);
 }
 
-/** The line, also with a little Markdown around it, and with the text right after it. */
-const LINE = new RegExp(`^[ \\t*_#>]*${PROFILE_TEXT_LINE}[ \\t*_]*`, "im");
+const WORDS = PROFILE_TEXT_LINE.replace(/:$/, "").toLowerCase();
+// Built from text, because our TypeScript target doesn't know the "u" flag.
+const HAS_WORDS = new RegExp("[\\p{L}\\p{N}]", "u");
+const HAS_LETTERS = new RegExp("\\p{L}", "u");
+const NO_WORDS_YET = new RegExp("^[^\\p{L}\\p{N}]+", "u");
+const COLON = /^[\s*_"'”’`]*[:：]/;
+/** The start of a line, or right after a sentence, with only marks such as quotes and bold in between. */
+const starts = (before: string) => !HAS_LETTERS.test(before.slice(before.search(/[^.!?]*$/)));
 
-/** Takes the profile text out of what the interviewer said. Null when there is none. */
+/** The profile text on the same line, "" when it's below, and null when this isn't the line above it. */
+function afterLine(line: string): string | null {
+  const plain = line.replace(/<[^<>]*>/g, "");
+  const at = plain.toLowerCase().indexOf(WORDS);
+  if (at < 0) return null;
+  const before = plain.slice(0, at);
+  const after = plain.slice(at + WORDS.length);
+  if (!HAS_WORDS.test(after)) {
+    const alone = !HAS_LETTERS.test(before) && !/[.!?]/.test(after);
+    return alone || COLON.test(after) ? "" : null;
+  }
+  return COLON.test(after) && starts(before) ? after.replace(NO_WORDS_YET, "") : null;
+}
+
+/**
+ * Takes the profile text out of what the interviewer said, also when the line above it came out a little differently.
+ * Null when there is no such line. The text is empty when nothing follows it.
+ */
 export function splitProfileText(reply: string): { said: string; profileText: string } | null {
-  const line = LINE.exec(reply);
-  const profileText = line && reply.slice(line.index + line[0].length).trim().slice(0, MAX_ABOUT_YOU);
-  if (!line || !profileText) return null;
-  return { said: reply.slice(0, line.index).trim(), profileText };
+  const lines = reply.split("\n");
+  const at = lines.findIndex((line) => afterLine(line) !== null);
+  if (at < 0) return null;
+  // Up to the end of the last sentence: "Here is the" says nothing without the rest.
+  const line = lines[at]!;
+  const before = line.slice(0, line.toLowerCase().indexOf(WORDS));
+  const said = [...lines.slice(0, at), before.slice(0, before.search(/[^.!?]*$/))];
+  while (said.length > 0 && !HAS_LETTERS.test(said.at(-1)!)) said.pop();
+
+  const below = lines.slice(at + 1).filter((l) => afterLine(l) !== "" && !l.trim().startsWith("```"));
+  const text = [afterLine(line)!, ...below].join("\n").trim();
+  const bare = /^"[^"]*"$|^“[^“”]*”$/.test(text) ? text.slice(1, -1).trim() : text;
+  return { said: said.join("\n").trim(), profileText: HAS_WORDS.test(bare) ? bare.slice(0, MAX_ABOUT_YOU) : "" };
 }
 
 /** Puts the interviewer's profile text in the card. What they wrote or answered there themselves stays. */
@@ -97,16 +131,17 @@ export function withReply<T extends AboutYouMessage>(
   newId: () => string,
 ): (T | AboutYouMessage)[] {
   const split = splitProfileText(reply);
-  const say = (text: string): AboutYouMessage => ({ id: newId(), role: "assistant", text });
+  const say = (...parts: string[]): AboutYouMessage => ({
+    id: newId(),
+    role: "assistant",
+    text: parts.filter(Boolean).join("\n\n"),
+  });
   if (!split) return [...messages, say(reply)];
   const { said, profileText } = split;
   const now = aboutYouIn(messages);
   if (now?.edited || now?.answer === "yes") {
-    return [...messages, say([said, profileText].filter(Boolean).join("\n\n"))];
+    return [...messages, say(said, profileText || (said ? "" : STILL_THERE))];
   }
-  return withAboutYou(
-    [...messages, say([said, SEE_CARD].filter(Boolean).join("\n\n"))],
-    newId(),
-    { text: profileText },
-  );
+  const text = profileText || now?.text || "";
+  return withAboutYou([...messages, say(said, text ? SEE_CARD : EMPTY_CARD)], newId(), { text });
 }

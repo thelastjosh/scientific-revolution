@@ -89,11 +89,13 @@ function toMarkdown({ kind, source, summary }: ProfileAddition): string {
   return summary ? `${heading}\n\n${summary}` : heading;
 }
 
+/** For finding whole lines, whatever spaces they end with. */
+const asLines = (text: string) => `\n${text.split("\n").map((l) => l.trimEnd()).join("\n")}\n`;
+
 /** Looks for the line we would add, so it still counts if they moved it or wrote around it. */
 function alreadyThere(profile: string, addition: ProfileAddition): boolean {
   if (addition.kind === "interview") {
-    const lines = (text: string) => `\n${text.split("\n").map((l) => l.trimEnd()).join("\n")}\n`;
-    return lines(profile).includes(lines(addition.summary));
+    return asLines(profile).includes(asLines(addition.summary));
   }
   const line = addition.kind === "link" ? `Source: ${addition.source}` : addition.summary;
   return profile.split("\n").some((l) => l.trim() === line);
@@ -101,13 +103,14 @@ function alreadyThere(profile: string, addition: ProfileAddition): boolean {
 
 /**
  * The fellowship's reviewers mostly read the bio. When it's a copy of a part of the profile, as after a CV or a save on
- * the dashboard, it can go on to what they told us. Like the dashboard's own copy, it stops where the profile's first
- * 6,000 characters do. A bio that says something else stays as it is.
+ * the dashboard, what they told us goes below it too. Nothing else does: that's all they were asked about. A bio that
+ * says something else stays as it is.
  */
-function longerBio(bio: string, profile: string): string | null {
-  const start = `\n${profile}`.indexOf(`\n${bio.trim()}`);
-  const longer = start < 0 ? "" : storable(profile.slice(start, MAX_BIO));
-  return longer.length > bio.length ? longer : null;
+function longerBio(bio: string, own: string, addition: ProfileAddition): string | null {
+  if (!asLines(own).includes(asLines(bio.trim()))) return null;
+  const longer = storable(`${bio.trimEnd()}\n\n${toMarkdown(addition)}`.slice(0, MAX_BIO));
+  // Less than the heading and a few words is no use.
+  return longer.length > bio.trimEnd().length + 100 || longer.endsWith(addition.summary) ? longer : null;
 }
 
 /** What to save, or null when it is on the profile already. */
@@ -132,7 +135,7 @@ export function mergeAddition(
     );
   }
   if (hasBio && addition.kind === "interview") {
-    const bio = longerBio(current.bio!, profileMarkdown);
+    const bio = longerBio(current.bio!, own, addition);
     return bio ? { bio, profileMarkdown } : { profileMarkdown };
   }
   return hasBio

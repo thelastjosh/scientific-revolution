@@ -84,6 +84,8 @@ export async function completeOnboardingReply(
   messages: ChatTurn[],
   entryOpeningLine?: string | null,
   directInterview = false,
+  /** The invite they came with, also when it has stopped working since: earlier replies can hold its notes. */
+  cameWith: OnboardingInvite | null = invite,
 ): Promise<string> {
   if (!hasUserMessage(messages)) {
     const err = new Error("At least one user message is required");
@@ -138,7 +140,7 @@ export async function completeOnboardingReply(
       max_tokens: 640,
       system: directInterview
         ? system + "\nAsk one question at a time. Once you understand their story, interests and how they want to help, end with a short profile summary starting with ‘Profile summary’. The host handles sign-up and links."
-        : cameWithNotes(invite)
+        : cameWithNotes(cameWith)
           ? system
           : `${system}\n\n${WRITE_PROFILE_TEXT}`,
       messages: anthropicMessages,
