@@ -72,7 +72,8 @@ test("each way in gets its own facts", async () => {
   assert.doesNotMatch(byMessage, /"/, "there are no buttons to name");
   assert.doesNotMatch(byMessage, /at the top|preview|card/i);
   assert.match(onPage, /When they add a link, the AI service gets the words/);
-  assert.match(onPage, /leaves the invite or fellowship page/);
+  assert.match(onPage, /leaves an invite link they came through, but not the fellowship's own page/);
+  for (const place of [onPage, byMessage]) assert.match(place, /signed in already is asked on that page, and is on it after a yes/);
   assert.match(byMessage, /private link that works for seven days/);
 });
 

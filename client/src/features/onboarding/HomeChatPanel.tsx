@@ -9,6 +9,8 @@ import { ProfileSummaryDrawer } from "./ProfileSummaryDrawer";
 import { InlineProfilePreview } from "./InlineProfilePreview";
 import { ProfilePreviewFollowUp } from "./ProfilePreviewFollowUp";
 import { AboutYouCard } from "./AboutYouCard";
+import { FellowshipListNote, fellowshipListText, type FellowshipListView } from "./FellowshipListNote";
+import { useFellowshipList } from "./use-fellowship-list";
 import {
   aboutYouIn,
   changeAboutYou,
@@ -22,6 +24,7 @@ import {
 import { shouldShowOnboardingBlock } from "./onboarding-intent";
 import { inviteNotice, inviteStands, type InviteSource } from "./invite-notice";
 import { CV_ACCEPT, cvFileProblem } from "@shared/cv-file";
+import { FELLOWSHIP_INVITE } from "@shared/fellowship-pilot";
 import { shouldShowInChatProfilePreview } from "@shared/onboarding-interview-end";
 import {
   clearSavedInterviews,
@@ -192,7 +195,7 @@ export function HomeChatPanel({
   onUserMessage,
   onResetHome,
 }: HomeChatPanelProps) {
-  const [, navigate] = useLocation();
+  const [path, navigate] = useLocation();
   const queryClient = useQueryClient();
   const { user, loading: authLoading, known: authKnown, away, refresh, login, register, logout } = useAuth();
   const userId = user?.id ?? null;
@@ -207,6 +210,14 @@ export function HomeChatPanel({
   /** The invite the conversation on screen belongs to, so one is never saved under another. */
   const [readyFor, setReadyFor] = useState<string | null>(null);
   const ready = readyFor === inviteKey;
+  const forFellowship = inviteToken === FELLOWSHIP_INVITE.token;
+  const fellowshipList = useFellowshipList({ asking: ready && forFellowship, userId, refresh });
+  const askAboutListAgain = fellowshipList.askAgain;
+  /** A question about their profile came up, and the one about the list waits for it. */
+  const [listWaits, setListWaits] = useState(false);
+  /** They'd rather answer the one about the list now. */
+  const [listNow, setListNow] = useState(false);
+  const listWordsRef = useRef<HTMLParagraphElement>(null);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -366,8 +377,12 @@ export function HomeChatPanel({
   }, [scheduleScrollToBottom]);
 
   const resetChatToHome = useCallback(() => {
-    navigate("/");
+    // A page that brings its own invite starts over with it.
+    if (inviteSource === "page") navigate(path, { replace: true });
+    else navigate("/");
     clearSavedInterviews();
+    askAboutListAgain();
+    setListNow(false);
     conversationRef.current += 1;
     followingRef.current = true;
     setMessages([]);
@@ -388,7 +403,7 @@ export function HomeChatPanel({
     setReplyFailed(false);
     setPreviewSession((n) => n + 1);
     onResetHome?.();
-  }, [navigate, onResetHome, changeWaiting, clearAnnounced]);
+  }, [navigate, path, inviteSource, onResetHome, changeWaiting, clearAnnounced, askAboutListAgain]);
 
   const showEntryPreview = ready && messages.length === 0;
   const navButtonClass =
@@ -801,15 +816,64 @@ export function HomeChatPanel({
     if (waiting.some((a) => a.addedBy)) void saveWaiting();
   });
 
-  // After an answer, the keyboard goes on from the next question, or else from the message box.
   const stillSaving = saving || (!saveProblem && waiting.some((a) => a.addedBy));
+
+  // One question at a time. What goes on their profile comes first, and neither answer counts for the other.
+  const aboutYou = aboutYouIn(messages);
+  const profileQuestion = Boolean((userId && aboutYou && !aboutYou.answer) || toAskAbout || saveProblem);
+  useEffect(() => {
+    if (profileQuestion) setListWaits(true);
+    else if (!stillSaving) {
+      setListWaits(false);
+      setListNow(false);
+    }
+  }, [profileQuestion, stillSaving]);
+
+  // The box says whether the reviewers can read it, and they may have joined in another tab.
+  const boxOpen = Boolean(aboutYou && !aboutYou.answer);
+  const checkList = fellowshipList.check;
+  useEffect(() => {
+    if (boxOpen && forFellowship && userIdRef.current) void checkList();
+  }, [boxOpen, forFellowship, checkList]);
+
+  const listView = ((): FellowshipListView | null => {
+    if (!ready || !forFellowship) return null;
+    if (!userId) return inviteProfile?.whoWillRead ? { kind: "beforehand", text: inviteProfile.whoWillRead } : null;
+    if (fellowshipList.onList === true) return { kind: "on the list", saidNo: fellowshipList.declined };
+    // The note about the invite says that it doesn't work, so there is nothing to join.
+    if (stands === "no" || fellowshipList.onList === null) return null;
+    if (fellowshipList.onList === "unchecked") return { kind: "unchecked", saidNo: fellowshipList.declined };
+    if (fellowshipList.declined) return { kind: "declined" };
+    return { kind: listWaits && !listNow && !fellowshipList.busy ? "later" : "question" };
+  })();
+  const listKind = listView?.kind;
+
+  // The question about the list comes up by itself, and nobody who can't see it would know.
+  const lastListKindRef = useRef(listKind);
+  useEffect(() => {
+    const before = lastListKindRef.current;
+    lastListKindRef.current = listKind;
+    if (listKind !== "question" || before === "question" || before === "declined") return;
+    const now = document.activeElement;
+    const card = messagesRef.current.find((m) => m.inlineProfilePreview);
+    const inCard = card && document.getElementById(cardId(card))?.contains(now);
+    // They just answered the question before it, so this one is next.
+    if (before === "later" && (!now || now === document.body || inCard)) {
+      listWordsRef.current?.focus();
+      return;
+    }
+    announce(fellowshipListText({ kind: "question" }));
+    if (before === "later") listWordsRef.current?.scrollIntoView({ block: "nearest" });
+  }, [listKind, announce]);
+
+  // After an answer, the keyboard goes on from the next question, or else from the message box.
   useEffect(() => {
     if (!answeredRef.current || stillSaving) return;
     answeredRef.current = false;
     // They have moved on by themselves.
     if (document.activeElement && document.activeElement !== document.body) return;
     if (questionRef.current) questionRef.current.focus();
-    else goOnFromMessageBox();
+    else if (listKind !== "later") goOnFromMessageBox();
   });
 
   const createAccount = async (payload: Parameters<typeof register>[0]) => {
@@ -827,7 +891,24 @@ export function HomeChatPanel({
     }
   };
 
+  /** What to say to someone who just signed in, and whether they're on the fellowship's list now. */
+  const afterSigningIn = async (youre: string, joins: boolean) => {
+    const listed = joins && (await fellowshipList.check())?.onList;
+    if (listed) return { listed: true, said: `${youre}, and you're on the fellowship's list.` };
+    if (!forFellowship) return { listed: false, said: `${youre}.` };
+    const why =
+      stands === "no"
+        ? "The fellowship's invite isn't working right now, so you're not on its list. Please come back to this page later."
+        : listed === false
+          ? "You're not on the fellowship's list yet. You can join it at the top of this page."
+          : "We couldn't check if you're on the fellowship's list. You can check again at the top of this page.";
+    return { listed: false, said: `${youre}. ${why}` };
+  };
+  /** Only these invites put someone on the list, and they say so. */
+  const joinsList = forFellowship || Boolean(inviteProfile?.whoWillRead);
+
   const finishAuthFlow = async () => {
+    const { listed, said } = await afterSigningIn("You're in", joinsList);
     const saved = await saveWaiting();
     const about = aboutYouIn(messagesRef.current);
     const askAboutYou = !about?.answer && Boolean(about?.text.trim() || ownAnswers(messagesRef.current));
@@ -836,10 +917,14 @@ export function HomeChatPanel({
         id: id(),
         role: "assistant",
         text: !saved
-          ? "You're in. One thing you added isn't on your profile yet. See below."
+          ? `${said} One thing you added isn't on your profile yet. See below.`
           : askAboutYou
-            ? "You're in. One thing is left: what you told us isn't on your profile yet. Would you like a text about you there?"
-            : "You're in. You can safely leave and we'll email you with a task later.",
+            ? `${said} One thing is left: what you told us isn't on your profile yet. Would you like a text about you there?`
+            : listed
+              ? `${said} You can still add to your profile, here or on your dashboard.`
+              : forFellowship
+                ? said
+                : `${said} You can safely leave. If a task fits your profile, we'll email you.`,
       };
       const next = askAboutYou
         ? withAboutYou([...prev, youreIn], id(), aboutYouIn(prev) ?? { text: "" })
@@ -847,7 +932,7 @@ export function HomeChatPanel({
       return [...next, { id: id(), role: "assistant", text: "", postAuthActions: true }];
     });
     // It would cover the question.
-    if (saved && !askAboutYou) setProfileDrawerOpen(true);
+    if (saved && !askAboutYou && (listed || !forFellowship)) setProfileDrawerOpen(true);
     try {
       await saveOnboardingContext({
         persona: inviteToken ? "invite_link" : "general",
@@ -867,6 +952,7 @@ export function HomeChatPanel({
     inviteTokenArg?: string | null,
   ) => {
     await login(email, password, inviteTokenArg ?? inviteProfile?.token ?? null);
+    const { listed, said } = await afterSigningIn("You're signed in", joinsList);
     setLoginModalOpen(false);
     followingRef.current = true;
     if (stillReadingRef.current) {
@@ -875,7 +961,7 @@ export function HomeChatPanel({
         {
           id: id(),
           role: "assistant",
-          text: "You're signed in. We're still reading what you added. After that, we'll ask if it goes on your profile.",
+          text: `${said} We're still reading what you added. After that, we'll ask if it goes on your profile.`,
         },
       ]);
       return;
@@ -891,7 +977,7 @@ export function HomeChatPanel({
             {
               id: id(),
               role: "assistant",
-              text: "You're signed in. The text about you isn't on your profile yet. You can say yes or no to it here, or go to your dashboard.",
+              text: `${said} The text about you isn't on your profile yet. You can say yes or no to it here, or go to your dashboard.`,
             },
           ],
           id(),
@@ -900,6 +986,12 @@ export function HomeChatPanel({
       );
       return;
     }
+    // They came here to apply, and that isn't done.
+    if (forFellowship && !listed && stands !== "no") {
+      setMessages((prev) => [...prev, { id: id(), role: "assistant", text: said }]);
+      return;
+    }
+    if (listed) toast({ title: "You're on the fellowship's list", description: "You can still add to your profile here." });
     navigate("/dashboard");
   };
 
@@ -1136,6 +1228,15 @@ export function HomeChatPanel({
       });
       return;
     }
+    if (listKind === "question" || listKind === "later") {
+      toast({
+        title: "You're not on the fellowship's list yet",
+        description: "Say yes or no to it at the top of this page, then continue.",
+      });
+      return;
+    }
+    // This uses the invite, and only a yes may put someone on the fellowship's list.
+    const mayUseInvite = !forFellowship || fellowshipList.onList === true;
     setGraduating(true);
     try {
       if (!(await saveWaiting())) {
@@ -1150,9 +1251,9 @@ export function HomeChatPanel({
           .filter((m) => m.role === "assistant" || m.role === "user")
           .map((m) => ({ role: m.role, content: m.text })),
         activeIntent: "workspace_transition",
-        inviteToken: inviteProfile?.token ?? inviteToken ?? null,
+        inviteToken: mayUseInvite ? (inviteProfile?.token ?? inviteToken ?? null) : null,
       });
-      if (inviteProfile?.token) {
+      if (inviteProfile?.token && mayUseInvite) {
         await applyInvite({
           inviteToken: inviteProfile.token,
           onboardingStep: "workspace_ready",
@@ -1176,6 +1277,22 @@ export function HomeChatPanel({
   const busy = chatLoading || linkProfileLoading;
 
   return (
+    <>
+    {listView ? (
+      <FellowshipListNote
+        view={listView}
+        busy={fellowshipList.busy}
+        problem={fellowshipList.problem}
+        textRef={listWordsRef}
+        onJoin={fellowshipList.join}
+        onDecline={fellowshipList.decline}
+        onAsk={() => {
+          setListNow(listWaits);
+          askAboutListAgain();
+        }}
+        onCheck={() => void fellowshipList.check()}
+      />
+    ) : null}
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden font-mono border border-border bg-background">
       <header className="shrink-0 border-b border-border px-4 py-3 flex items-center justify-between gap-3">
         <div>
@@ -1383,10 +1500,15 @@ export function HomeChatPanel({
                     about={m.about ?? { text: "" }}
                     progress={!inLine ? "saved" : inLine.addedBy && saving ? "saving" : "waiting"}
                     signedIn={Boolean(user)}
+                    onFellowshipList={typeof fellowshipList.onList === "boolean" ? fellowshipList.onList : null}
                     answers={ownAnswers(messages, replyFailed ? draft : "")}
                     onChange={(text) => setMessages((prev) => changeAboutYou(prev, { text, edited: true }))}
                     onYes={addAboutYou}
-                    onNo={() => setMessages((prev) => changeAboutYou(prev, { answer: "no" }))}
+                    onNo={() => {
+                      // The next question takes the keyboard before the card can say this.
+                      if (listKind === "later") announce("We've left the text about you off your profile.");
+                      setMessages((prev) => changeAboutYou(prev, { answer: "no" }));
+                    }}
                     onReopen={() => {
                       changeWaiting(waitingRef.current.filter((a) => a.kind !== "interview"));
                       setMessages((prev) => changeAboutYou(prev, { answer: undefined }));
@@ -1665,5 +1787,6 @@ export function HomeChatPanel({
         </DialogContent>
       </Dialog>
     </div>
+    </>
   );
 }

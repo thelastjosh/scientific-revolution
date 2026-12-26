@@ -22,7 +22,7 @@ type Help = {
 /**
  * People decide what to write from this, so it has to stay true. When one of these changes, change it here too:
  * - who reads: `userToPerson` (server/dashboard-service.ts), /api/admin/summary (server/routes.ts) and
- *   `listFellowshipPeople` (server/fellowship-pilot/invite.ts);
+ *   `listFellowshipPeople` (server/fellowship-pilot/invite.ts), and what puts someone on that list;
  * - matching: `loadCandidates` (server/matchmaking/runner.ts) and server/matchmaking/profile-text.ts;
  * - what we add: client/src/features/onboarding/profile-additions.ts, and the two services that read links and CVs.
  * The box in the interview says who can read it too: client/src/features/onboarding/AboutYouCard.tsx.
@@ -36,8 +36,9 @@ const HELP: Record<ManifestFieldId, Help> = {
       <>
         <p>Sourceful's admins can read all of it.</p>
         <p>
-          If you came in through the Public AI Policy Fellowship page, or through the link we emailed you after an AI
-          agent introduced you for it, the fellowship's reviewers can read up to the first 6,000 characters.
+          If you're on the Public AI Policy Fellowship's list, its reviewers can read up to the first 6,000 characters.
+          You're on it if you created an account or logged in on the fellowship's page or through its link, said yes to
+          joining there, or came in through the link we emailed you after an AI agent introduced you for it.
         </p>
         <p>
           Other members see your name, but not this text. That includes the people whose tasks you're offered. We don't

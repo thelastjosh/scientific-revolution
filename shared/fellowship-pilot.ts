@@ -141,11 +141,19 @@ export const FELLOWSHIP_INVITE = {
     `${FELLOWSHIP_DESCRIPTION_START} (a DC-based cohort of five fellows, February to August 2027). This conversation is how we get to know you: your story, what draws you to public AI and which issue area, whether you're in or near Washington, DC, and what you hope to learn or get out of this, whether or not you're selected. Share a CV or LinkedIn if you like, or just talk.`,
 } as const;
 
-/** What `FellowshipPerson` gives the reviewers, in words for someone an agent introduced. Keep the two in step. */
-export const FELLOWSHIP_REVIEWERS_READ =
-  "the fellowship's reviewers can read your name, email address and the start of your profile, and see that an AI agent introduced you.";
+/** What `FellowshipPerson` gives the reviewers, in words for the person. Keep the two in step. */
+const REVIEWERS_READ = "the fellowship's reviewers can read your name, email address and the start of your profile";
+export const FELLOWSHIP_REVIEWERS_READ = `${REVIEWERS_READ}.`;
+/**
+ * The fellowship's invites do this too, so whoever is about to use one reads it first. Which messages those are
+ * follows from `resolveOrganizationIdForTask` (server/task-organization.ts).
+ */
+export const FELLOWSHIP_MEMBERSHIP =
+  "You also become a member of Public AI on Sourceful, so it can read messages about tasks you own, unless they belong to another organization.";
+/** For someone an agent introduced. */
+export const FELLOWSHIP_REVIEWERS_READ_INTRODUCED = `${REVIEWERS_READ}, and see that an AI agent introduced you.`;
 
-/** One person with an account who came in through the fellowship link, or an agent's introduction for it. */
+/** One person with an account who joined through the fellowship's invite, or an agent's introduction for it. */
 export type FellowshipPerson = {
   userId: string;
   name: string;

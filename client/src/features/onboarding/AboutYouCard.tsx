@@ -9,6 +9,8 @@ type AboutYouCardProps = {
   /** After a yes: whether it still has to go on their profile, is on its way, or is there. */
   progress: "waiting" | "saving" | "saved";
   signedIn: boolean;
+  /** Whether they're on the fellowship reviewers' list. Null when this page doesn't know. */
+  onFellowshipList: boolean | null;
   /** Everything they said so far, to start from. Empty when that's nothing. */
   answers: string;
   onChange: (text: string) => void;
@@ -19,10 +21,18 @@ type AboutYouCardProps = {
   onCreateAccount: () => void;
 };
 
+function fellowshipReaders(onList: boolean | null): string {
+  if (onList) return "So can the Public AI Policy Fellowship's reviewers, because you're on its list.";
+  return onList === false
+    ? "The Public AI Policy Fellowship's reviewers can't, unless you join its list."
+    : "So can the Public AI Policy Fellowship's reviewers, but only if you're on its list. You join that on the fellowship's page, or through the link we emailed you after an AI agent introduced you for it.";
+}
+
 export function AboutYouCard({
   about,
   progress,
   signedIn,
+  onFellowshipList,
   answers,
   onChange,
   onYes,
@@ -145,9 +155,8 @@ export function AboutYouCard({
         </button>
       ) : null}
       <p id={`${formId}-readers`} className="text-xs text-muted-foreground">
-        Sourceful's admins can read this on your profile. So can the fellowship's reviewers, if you came in through the
-        Public AI Policy Fellowship page, or the link we emailed you after an AI agent introduced you for it. Other
-        members can't. We also use its words to find tasks that fit you.
+        Sourceful's admins can read this on your profile. {fellowshipReaders(onFellowshipList)} Other members can't. We
+        also use its words to find tasks that fit you.
       </p>
       <p>Add this to your profile?</p>
       <div className="flex flex-wrap gap-2">
