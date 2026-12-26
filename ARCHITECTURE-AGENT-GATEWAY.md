@@ -201,7 +201,7 @@ If you standardize on **OpenClaw** as the first BYO runtime, set `runtime_kind =
 ## Appendix: Task email (Resend hub)
 
 - **Outbound:** When a dashboard task’s `status` transitions to `open`, Sail sends a handoff email via Resend to the first `delivery_channels` entry with `kind: email`, if not already sent (see `history.kind = handoff_email_sent` or `external_refs` `resend` id prefix `handoff:`). `Reply-To` uses a signed local-part token (`reply-…`) so inbound can resolve `task_id` without guessing.
-- **Inbound:** `POST /internal/webhooks/resend/inbound` verifies the Svix signature (`RESEND_WEBHOOK_SIGNING_SECRET`), handles `email.received`, loads the full MIME via `GET /emails/receiving/{id}`, maps the recipient local-part to a token, appends `communication_events` and task `history` (`email_reply_received`). Unknown or invalid tokens are logged and acknowledged without mutation.
+- **Inbound:** On Vercel, send Resend events to `POST /api/webhooks/resend/inbound`. The handler verifies the Svix signature (`RESEND_WEBHOOK_SIGNING_SECRET`), handles `email.received`, loads the full MIME via `GET /emails/receiving/{id}`, maps the recipient local-part to a token, appends `communication_events` and task `history` (`email_reply_received`). Unknown or invalid tokens are logged and acknowledged without mutation.
 - **Env:** See [README.md](README.md) (`RESEND_API_KEY`, outbound From in `server/email/from-address.ts`, `TASK_EMAIL_DOMAIN`, `TASK_EMAIL_ROUTE_SECRET`, `RESEND_WEBHOOK_SIGNING_SECRET`).
 
 ## Appendix: Outbound connectors (Telegram)

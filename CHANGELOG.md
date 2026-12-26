@@ -77,6 +77,16 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - It suggests asking the person the task went to whether they wrote. If they did, they can reply again from the address our email went to, or tell you directly.
 - There is no new email, and tasks without such a reply look the same.
 
+## December 25, 2026 · Keeping an interview going
+
+**Where it came from.** While checking how people could join by chat or email, we found two ways they could be left waiting. The interviewer had run out of credit, and our setup notes pointed people to an address where Vercel couldn't receive mail.
+
+**What we weighed.** Trying another model on the same account can help on a busy day. It can't help when the credit runs out. A second service could answer then, but it would see the person's conversation, including anything they shared from a CV. So the team running Sourceful chooses whether to use one.
+
+We first divided the waiting time equally. In a test, that cut off a reply after six seconds when it only needed seven. Now a quick refusal leaves the next interviewer more time to answer.
+
+**What changed.** The team can choose a backup interviewer for the web and email. The interview stays within the same time limit. The setup notes now show where each mail service should send replies, and the server says what's missing at startup without printing private settings.
+
 ## December 25, 2026 · We say when an organization already has an agent
 
 **Where it came from.** The review of "Error messages on the admin side" (the network pages) tried to register a second agent for an organization. The answer was "Please try again in a moment", which would never have worked.
