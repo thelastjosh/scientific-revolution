@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import { linkDerivedProfileSchema } from "@shared/link-profile";
-import { addressRemover, newestLink, withoutLink } from "./link-cards";
+import { addressRemover, newestLink, withoutAddressIn, withoutLink } from "./link-cards";
 import {
   cvAddition,
   isSameCv,
@@ -30,6 +30,9 @@ const messageSchema = z.object({
   authCardMode: z.enum(["login", "register"]).optional(),
   postAuthActions: z.boolean().optional(),
   inlineProfilePreview: z.boolean().optional(),
+  about: z
+    .object({ text: z.string(), edited: z.boolean().optional(), answer: z.enum(["yes", "no"]).optional() })
+    .optional(),
   link: linkDerivedProfileSchema.optional(),
   linkSaved: z.boolean().optional(),
   /** Only in copies saved before each card kept its own link: they all show `linkProfile`. */
@@ -51,7 +54,7 @@ const interviewSchema = z.object({
   cv: z
     .object({ fileName: z.string().nullable(), summary: z.string(), preview: z.string().nullable() })
     .nullable(),
-  /** Links and CVs that aren't on their profile yet. */
+  /** What they added or said yes to that isn't on their profile yet. */
   waiting: z.array(profileAdditionSchema),
 });
 
@@ -183,13 +186,14 @@ export function forgetAddition(
   changeSaved(storage, (saved) => {
     const before = withOwnLinks(saved);
     const messages = withoutLink(before, addition, saveFailed);
+    const withoutIt = addressRemover(before, addition);
     return {
       ...saved,
       messages,
-      draft: addressRemover(before, addition)(saved.draft),
+      draft: withoutIt(saved.draft),
       linkProfile: newestLink(messages),
       cv: saved.cv && isSameCv(saved.cv.summary, addition) ? null : saved.cv,
-      waiting: saved.waiting && withoutAddition(saved.waiting, addition),
+      waiting: saved.waiting && withoutAddressIn(withoutAddition(saved.waiting, addition), withoutIt),
     };
   });
 }

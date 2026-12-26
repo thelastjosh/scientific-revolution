@@ -63,7 +63,7 @@ after(() => {
 test("each way in gets its own facts", async () => {
   const said = [{ role: "user" as const, content: "What happens now?" }];
   await completeOnboardingReply(null, said, GREETING);
-  assert.equal(told, onPage);
+  assert.ok(told.startsWith(onPage));
   await advanceInterview(null, said);
   assert.ok(told.startsWith(byMessage));
 
@@ -139,7 +139,7 @@ test("what came with an invite is information, and can't get out of its place", 
   assert.match(onPage, /You know nothing about this person yet/);
 });
 
-test('"Edit profile" says where to do it, and promises no edit', async () => {
+test('asking by message to edit a profile says where to do it, and promises no edit', async () => {
   const before = calls;
   const reply = await completeOnboardingReply(null, [{ role: "user", content: USER_EDIT_PROFILE_MESSAGE }]);
   assert.equal(calls, before);

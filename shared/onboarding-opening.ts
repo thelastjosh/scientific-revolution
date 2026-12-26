@@ -24,8 +24,14 @@ export function isHomeOpeningMessageVariant(s: string): s is HomeOpeningMessageV
   return (HOME_OPENING_MESSAGE_VARIANTS as readonly string[]).includes(s);
 }
 
-/** Sent from profile preview “Edit” — chat agent replies with a short follow-up. */
+/** On the page, this opens a box to write in. By message, the reply below says where to change a profile. */
 export const USER_EDIT_PROFILE_MESSAGE = "I'd like to edit my profile";
+
+/**
+ * The interviewer writes this line above a text for the person's profile. The page takes both out of the reply and
+ * puts the text in a box, where the person can change it and say yes or no.
+ */
+export const PROFILE_TEXT_LINE = "Text for your profile:";
 
 const EDIT_PROFILE_AGENT_REPLY =
   "I can't change your profile from here, but you can. Once you have an account, open your dashboard, go to Profile, change the text and press Save Profile. If you tell me what you'd like it to say, I can help with the words.";
