@@ -34,11 +34,13 @@ const FIELDS: Record<string, Field> = {
 
 const NO_CONNECTION = "We couldn't reach Sourceful. Check your connection, then try again.";
 const TOO_MUCH = "That's more text than we can take at once. Shorten it, then try again.";
+const TOO_OFTEN = "That's a lot of tries in a short time. Wait a few minutes, then try again.";
+const NOT_FROM_HERE = "Sourceful didn't let that through. Changing what you typed won't help, so keep a copy of it and try again later.";
 /** For a page with something typed on it, so it doesn't send anyone away from their words. */
 export const SIGNED_OUT =
   "You've been signed out, so that didn't go through. Keep this page open, sign in again in another tab, then try again here.";
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 function aboutField(field: Field, problem: string): string {
@@ -75,7 +77,11 @@ export function whatWentWrong(status: number, data: unknown, otherwise: string):
   const message = isObject(data) ? data.message : null;
   if (typeof message === "string" && isPlain(message, status)) return message;
   if (status === 413) return TOO_MUCH;
-  return (isObject(message) && aboutFields(message)) || otherwise;
+  if (status === 429) return TOO_OFTEN;
+  const fields = isObject(message) ? aboutFields(message) : null;
+  if (fields) return fields;
+  // Our server gives a reason with these, so this came from something in front of it.
+  return status === 403 || status === 404 ? NOT_FROM_HERE : otherwise;
 }
 
 /** The answer to a request, or a plain sentence when there was none. */

@@ -13,7 +13,7 @@ Object.assign(process.env, { HUMAN_CHECK: "off", SESSION_SECRET: randomBytes(32)
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { networkTasks, users } = await import("@shared/schema");
-const { login, register } = await import("../client/src/lib/auth-api");
+const { fetchMe, login, register } = await import("../client/src/lib/auth-api");
 const { createTask, extractTaskDraft, saveProfileDraft, sendWorkspaceChat, TaskRefusedError, updateTask } = await import(
   "../client/src/lib/dashboard-api"
 );
@@ -158,4 +158,27 @@ test("a page that isn't ours, a broken answer or no connection gets a plain sent
   await assert.rejects(updateTask("T-1", task), offline);
   // It may have been created, so it doesn't count as a no.
   await assert.rejects(createTask({ ...task, description: "For May" }), (e: Error) => !(e instanceof TaskRefusedError) && offline(e));
+});
+
+test("an answer without a person in it doesn't sign anyone in", async (t) => {
+  for (const body of ["{}", "[]", '"ok"', '{"user":null}', '{"user":{}}']) {
+    t.mock.method(globalThis, "fetch", async () => new Response(body, { status: 200 }));
+    await assert.rejects(login(amara.email, password), says("We couldn't sign you in. Please try again in a moment."));
+    await assert.rejects(register(amara), says("We couldn't create your account. Please try again in a moment."));
+    await assert.rejects(fetchMe(), says("We couldn't check who is signed in. Please try again in a moment."));
+  }
+});
+
+test("a task that was stopped on its way isn't blamed on its words", async (t) => {
+  const task = { title: "Book the hall", description: "For May" };
+  const advice = async (status: number) => {
+    t.mock.method(globalThis, "fetch", async () => new Response("<h1>No</h1>", { status }));
+    const e: unknown = await createTask(task).catch((e: unknown) => e);
+    assert.ok(e instanceof TaskRefusedError);
+    return e.message;
+  };
+  assert.match(await advice(429), /Wait a few minutes/);
+  for (const status of [403, 404]) assert.match(await advice(status), /Changing what you typed won't help/);
+  assert.equal(await advice(405), "We couldn't create this task. Please try again in a moment.");
+  assert.equal(await advice(400), "This one wasn't accepted. Try changing the title or description.");
 });

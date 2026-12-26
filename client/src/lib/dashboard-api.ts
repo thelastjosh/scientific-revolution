@@ -167,9 +167,11 @@ export async function createTask(input: {
   );
   const data = (await r.json().catch(() => ({}))) as { message?: unknown; task?: Task };
   if (r.status >= 400 && r.status < 500) {
-    throw new TaskRefusedError(
-      refusal(r.status, data, "This one wasn't accepted. Try changing the title or description."),
-    );
+    const otherwise =
+      r.status === 400
+        ? "This one wasn't accepted. Try changing the title or description."
+        : "We couldn't create this task. Please try again in a moment.";
+    throw new TaskRefusedError(refusal(r.status, data, otherwise));
   }
   if (!r.ok || !data.task) {
     throw new Error("We couldn't create this task. Please try again in a moment.");

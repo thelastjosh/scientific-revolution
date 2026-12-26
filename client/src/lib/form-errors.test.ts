@@ -38,6 +38,18 @@ test("too much to send at once says so", () => {
   assert.equal(says(413, { message: "request entity too large" }), says(413, null));
 });
 
+test("being stopped before our server doesn't blame what was typed", () => {
+  const wait = "That's a lot of tries in a short time. Wait a few minutes, then try again.";
+  const later = "Sourceful didn't let that through. Changing what you typed won't help, so keep a copy of it and try again later.";
+  for (const data of [null, {}, { error: { code: "429", message: "Too many requests" } }]) {
+    assert.equal(says(429, data), wait);
+    assert.equal(says(403, data), later);
+    assert.equal(says(404, data), later);
+  }
+  assert.equal(says(404, { message: "Task not found" }), "Task not found");
+  assert.equal(says(429, { message: "Please wait a moment before trying again." }), "Please wait a moment before trying again.");
+});
+
 test("no connection says so", async () => {
   await assert.rejects(reached(Promise.reject(new TypeError("Failed to fetch"))), {
     message: "We couldn't reach Sourceful. Check your connection, then try again.",

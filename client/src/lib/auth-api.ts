@@ -1,22 +1,26 @@
 import { humanCheckedFetch } from "./human-check";
-import { reached, whatWentWrong } from "./form-errors";
+import { isObject, reached, whatWentWrong } from "./form-errors";
 import type { User } from "@shared/schema";
 
 export type PublicUser = Omit<User, "passwordHash">;
 
 /** Signing in answers 401 for a wrong password, so here its own words are the ones to show. */
-async function answer(res: Response, otherwise: string): Promise<unknown> {
+async function failure(res: Response, otherwise: string): Promise<Error> {
+  return new Error(whatWentWrong(res.status, await res.json().catch(() => null), otherwise));
+}
+
+async function userFrom(res: Response, otherwise: string): Promise<{ user: PublicUser }> {
+  if (!res.ok) throw await failure(res, otherwise);
   const data: unknown = await res.json().catch(() => null);
-  // A Wi-Fi sign-in page answers too, with a page of its own.
-  if (!res.ok || !data) throw new Error(whatWentWrong(res.status, data, otherwise));
-  return data;
+  // Something else can answer too, such as a Wi-Fi sign-in page.
+  if (!isObject(data) || !isObject(data.user) || typeof data.user.id !== "string") throw new Error(otherwise);
+  return data as { user: PublicUser };
 }
 
 export async function fetchMe(): Promise<PublicUser | null> {
   const res = await reached(fetch("/api/auth/me", { credentials: "include" }));
   if (res.status === 401) return null;
-  const data = (await answer(res, "We couldn't check who is signed in. Please try again in a moment.")) as { user: PublicUser };
-  return data.user;
+  return (await userFrom(res, "We couldn't check who is signed in. Please try again in a moment.")).user;
 }
 
 export async function login(
@@ -32,7 +36,7 @@ export async function login(
       body: JSON.stringify({ email, password, inviteToken: inviteToken ?? null }),
     }),
   );
-  return (await answer(res, "We couldn't sign you in. Please try again in a moment.")) as { user: PublicUser };
+  return userFrom(res, "We couldn't sign you in. Please try again in a moment.");
 }
 
 export async function register(payload: {
@@ -50,7 +54,7 @@ export async function register(payload: {
       body: JSON.stringify(payload),
     }),
   );
-  return (await answer(res, "We couldn't create your account. Please try again in a moment.")) as { user: PublicUser };
+  return userFrom(res, "We couldn't create your account. Please try again in a moment.");
 }
 
 export async function logout(): Promise<void> {
@@ -60,5 +64,5 @@ export async function logout(): Promise<void> {
       credentials: "include",
     }),
   );
-  await answer(res, "We couldn't sign you out. Please try again in a moment.");
+  if (!res.ok) throw await failure(res, "We couldn't sign you out. Please try again in a moment.");
 }
