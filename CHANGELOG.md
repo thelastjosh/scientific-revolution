@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · If you posted a task, you can see that someone said yes
+
+**Where it came from.** The review of "After you say yes, you know what happens next", below. It signed in as the person who posted a task, just after a volunteer had said yes. The task had turned from draft to open, and nothing said why.
+
+**What we weighed.**
+
+- *Saying who.* For now the page says only that someone said yes. It tells you it doesn't show who, so you don't go looking.
+- *Saying that the volunteer has been emailed.* Often they have, but not always, so the page doesn't claim it.
+- *What happens to the note later.* You can put the task back to draft, offer it again or finish it, and that yes still happened. So the note stays and gives the date, instead of sounding like news.
+
+**What changed.**
+
+- In your list, the task says "Someone said yes".
+- When you open the task, a sentence says that someone we offered it to said yes, and when.
+- Once an email reply comes, the list tells you about the reply, as before. The task itself shows both.
+
 ## December 26, 2026 · When a form can't be saved, it says what to fix
 
 **Where it came from.** Trying the dashboard with the kind of slips people make. If you cleared your first name and pressed Save, the message was "[object Object]". Making an account with half an email address said "Invalid input". And without a connection, the button said "Saving..." and nothing else, for as long as you cared to wait.

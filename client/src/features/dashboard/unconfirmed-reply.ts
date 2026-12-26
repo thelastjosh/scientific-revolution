@@ -19,13 +19,32 @@ function onDate(at: Date): string {
 }
 
 /**
- * What a task's owner reads when an email reply came that we filed with the task: that it came, when, and
- * from whom if we hold their name. Replies share one note, about the latest.
+ * That a volunteer said yes, and when. It is about that one offer, so it stays true if the task goes back to
+ * draft, is offered again or is finished. It never says who.
+ */
+function yesText(history: Task["history"]): string | null {
+  const yes = history.findLast((h) => h.kind === "match_accepted");
+  return yes ? `Someone we offered this task to said yes${onDate(new Date(String(yes.at)))}.` : null;
+}
+
+/**
+ * What a task's owner reads once someone has said yes, or an email reply came that we filed with the task.
+ * The page shows this as one note, so with both, the yes comes first.
+ */
+export function confirmedReplyText(history: Task["history"]): string | null {
+  const yes = yesText(history);
+  const reply = filedReplyText(history);
+  if (yes && !reply) return `${yes} This page doesn't show who it was.`;
+  return [yes, reply].filter(Boolean).join(" ") || null;
+}
+
+/**
+ * That an email reply came, when, and from whom if we hold their name. Replies share one note, about the latest.
  *
  * Replies from before we checked who sent them are in the history too, without a name, so without one we
  * only say that a reply came.
  */
-export function confirmedReplyText(history: Task["history"]): string | null {
+function filedReplyText(history: Task["history"]): string | null {
   const replies = emailReplies(history).filter((r) => r.confirmed);
   const latest = replies.at(-1);
   if (!latest) return null;
@@ -60,8 +79,9 @@ export function unconfirmedReplyText(history: Task["history"]): string | null {
   return `${came} If you're in touch with the person this task went to, ask them if they wrote. If they did, they can reply again from the address our email went to, or tell you directly.`;
 }
 
-/** The short line in the task list, about the reply that came last. */
+/** The short line in the task list: about the reply that came last, or else that someone said yes. */
 export function replyLine(history: Task["history"]): string | null {
   if (unconfirmedReplyText(history)) return "A reply came that we couldn't confirm";
-  return confirmedReplyText(history) ? "A reply came" : null;
+  if (filedReplyText(history)) return "A reply came";
+  return yesText(history) ? "Someone said yes" : null;
 }
