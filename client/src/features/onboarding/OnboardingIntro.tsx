@@ -106,7 +106,7 @@ export function OnboardingIntro({
               onChange={(e) => setLinkField(e.target.value)}
               placeholder="https://…"
               disabled={linkBusy}
-              className="min-w-[12rem] flex-1 border border-border bg-background px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-foreground disabled:opacity-50"
+              className="min-w-[min(12rem,100%)] flex-1 border border-border bg-background px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-foreground disabled:opacity-50"
             />
             <button
               type="button"
