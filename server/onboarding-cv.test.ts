@@ -317,12 +317,38 @@ test("web pages are read as pages, whatever their address ends in", async (t) =>
   for (const [path, type] of [
     ["/ada", "text/html"], ["/view/cv.pdf", "text/html; charset=utf-8"], ["/ada", "application/xhtml+xml"],
     ["/ada", undefined], ["/cv.docx", "application/octet-stream"], ["/ada", "text/plain"],
+    // Types that are written wrong, or that we don't know.
+    ["/ada", "text/html, text/html"], ["/ada", "text/html charset=utf-8"], ["/ada", "html"], ["/cv.pdf", "text/x-page"],
   ] as const) {
     put(type, page);
     assert.deepEqual(await open(path), { body: page, finalUrl: (await profile(path)).sourceUrl }, `${path} ${type}`);
     const made = await profile(path);
     assert.deepEqual([made.displayName, made.fromSearch], ["Ada Example", false]);
     assert.match(made.summary, /^From page text: Ada Example \| Plants Botanist in cafés\.…$/);
+  }
+});
+
+test("a page can start with a comment, and a drawing isn't a page", async (t) => {
+  const { put, open } = await shelf(t);
+  const page = '\ufeff<?xml version="1.0"?>\n<!-- Ada -->\n<!-- 2026 --><HTML><p>Ada</HTML>';
+  put("unknown", page);
+  assert.equal((await open("/ada")).body, page.slice(1));
+  put("unknown", '<?xml version="1.0"?><svg><title>Ada</title></svg>');
+  await assert.rejects(open("/ada"), { status: 422, message: LINK_NOT_READABLE });
+});
+
+test("HTML that's sent as plain text doesn't keep its tags", async (t) => {
+  const { put, profile } = await shelf(t);
+  for (const [content, summary] of [
+    ["<h1>Ada Example</h1>\n<p class='x'>Botanist</p><script>no</script>", "Ada Example Botanist"],
+    ["<p>Ada Example<br>Botanist", "Ada Example Botanist"],
+    ["Ada Example, <b>botanist</b>", "Ada Example, botanist"],
+    ["Ada <ada@example.org>, 2 < 3 and 5 > 4", "Ada <ada@example.org>, 2 < 3 and 5 > 4"],
+  ] as const) {
+    for (const [path, type] of [["/cv", "text/plain"], ["/cv.md", "text/markdown"]] as const) {
+      put(type, content);
+      assert.equal((await profile(path)).summary, summary, `${type} ${content}`);
+    }
   }
 });
 

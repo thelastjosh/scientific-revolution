@@ -110,7 +110,14 @@ function request(url: URL, signal: AbortSignal, { lookup, isAllowed }: Settings)
 
 /** Some files say no more than "here are some bytes". Then the address may say which kind. */
 const UNNAMED = /^(application\/(octet-stream|binary|x-download|force-download)|binary\/octet-stream)?$/;
-const MARKUP = /^(text\/html|application\/xhtml\+xml|text\/xml|application\/xml|application\/(rss|atom)\+xml)$/;
+/** Also when a server says "text/html" twice, or adds something that doesn't belong. */
+const MARKUP = /^(text\/html\b.*|application\/xhtml\+xml|text\/xml|application\/xml|application\/(rss|atom)\+xml)$/;
+
+/** How a page starts. Comments and an XML line may come first. */
+function startsLikePage(start: string): boolean {
+  const first = start.replace(/<!--[\s\S]*?-->|<\?xml[^<>]*>/g, "").trimStart();
+  return /^<(!doctype html|html|head|title|meta|body)\b/i.test(first);
+}
 
 /**
  * What an answer is: a page, or a CV and its kind. How it starts counts first, then what the server
@@ -125,11 +132,12 @@ function kindOf(content: Buffer, type: string, url: URL): "page" | CvKind {
   if (start.startsWith("\xd0\xcf\x11\xe0") && (type === "application/msword" || /\.doc$/i.test(url.pathname))) {
     throw sayWhy(CV_OLD_WORD);
   }
-  if (MARKUP.test(type) || ((UNNAMED.test(type) || type === "text/plain") && /^<(!doctype html|html)\b/i.test(start))) {
-    return "page";
-  }
+  const isPage = startsLikePage(start);
+  if (MARKUP.test(type) || (isPage && type === "text/plain")) return "page";
   const kind = cvKind("", type) ?? (/^text\/(x-)?(web-)?markdown$/.test(type) ? "text" : null);
   if (kind) return kind;
+  // Whatever else the server calls it, this is a page.
+  if (isPage) return "page";
   if (UNNAMED.test(type) && named) return named;
   if (!type) return "page";
   throw sayWhy(LINK_NOT_READABLE);

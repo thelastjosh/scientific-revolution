@@ -27,6 +27,12 @@ export function stripTagsAndCollapse(html: string): string {
   return noTags.replace(/\s+/g, " ").trim();
 }
 
+/** True for a text file that is written in HTML, or has some in it. A lone "<" or "<name>" isn't enough. */
+function hasTags(text: string): boolean {
+  const tag = "(?:a|article|b|body|br|div|em|footer|h[1-6]|header|i|li|main|nav|ol|p|section|span|strong|table|td|tr|ul)";
+  return new RegExp(`^\\s*<${tag}[\\s/>]|</${tag}>`, "i").test(text);
+}
+
 export function extractTitle(html: string): string | null {
   const m = html.match(
     /<title[^<>]*>([^<]+)<\/title>/i,
@@ -50,11 +56,10 @@ async function extractProfileWithAnthropic(
   }
   const system = `You help build a short professional profile for onboarding from a fetched web page or CV.
 Return ONLY valid JSON, no markdown, with keys: "displayName" (string), "title" (string or null), "summary" (2-5 sentences, third person, factual).
-If the page is mostly a login wall or empty, use the URL and title only; say what is uncertain.`;
+If the page is mostly a login wall or empty, use the site and title only; say what is uncertain.`;
 
-  // The part after "?" says nothing about the person.
-  const { origin, pathname } = new URL(finalUrl);
-  const user = `sourceUrl: ${origin}${pathname}
+  // The words and the title say who this is. The rest of the address doesn't need to go along.
+  const user = `site: ${new URL(finalUrl).hostname}
 pageTitle: ${titleHint ?? ""}
 ${cv ? "cvText" : "pageText"}:
 ${pageText.slice(0, MAX_TEXT_FOR_LLM)}`;
@@ -131,8 +136,8 @@ export async function buildProfileFromPublicUrl(
     !cv && (/html|xml/i.test(body.slice(0, 500)) || (/<[a-z]/i.test(body) && body.includes(">")));
   const pageTitle = isHtml ? extractTitle(body) : null;
   let plain = body;
-  if (cv) plain = body.replace(/\s+/g, " ").trim();
-  else if (isHtml) plain = stripTagsAndCollapse(body);
+  if (isHtml || (cv && hasTags(body))) plain = stripTagsAndCollapse(body);
+  else if (cv) plain = body.replace(/\s+/g, " ").trim();
 
   return {
     ...(await extractProfileWithAnthropic(page, plain, pageTitle)),
