@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { eq, inArray, like } from "drizzle-orm";
-import { confirmedReplyText } from "../client/src/features/dashboard/unconfirmed-reply";
+import { confirmedReplyText, unconfirmedReplyText } from "../client/src/features/dashboard/unconfirmed-reply";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
 assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local database only.");
@@ -40,11 +40,13 @@ const chats: { text: string }[] = [];
 const realFetch = globalThis.fetch;
 
 const FIRST = `This task comes to you through Sourceful. Someone in ${orgName} posted it there.`;
-const LAST =
-  "If you reply to this task's email within 90 days, from the address it went to, your reply is kept with the task on Sourceful. " +
-  "The person who posted the task can see there that a reply came, but that page doesn't show them what it says. " +
-  `If ${orgName} uses a software agent on Sourceful, that agent may get what you wrote. ` +
-  "If you have a question or can't do the task after all, and you know who posted it, please tell them directly too.";
+const LAST = [
+  "Can't do this task, or have a question? If you know who posted it, tell them.",
+  "If you don't, reply to this task's email within 90 days, from the address it went to.",
+  "They'll see that a reply came, but not what you wrote.",
+  "If you said yes on Sourceful, they may see your name.",
+  `If ${orgName} uses a software agent there, it may get your reply.`,
+].join(" ");
 
 before(async () => {
   globalThis.fetch = async (input, init) => {
@@ -154,7 +156,7 @@ test("what the email says about a reply is what happens to it", async () => {
   });
   assert.deepEqual(reply, { routed: true, taskId: task.id });
 
-  // The owner sees that it came, but not the words.
+  // The owner sees that it came and the volunteer's name, but not the words.
   const seen = taskForOwner(await stored(task.id));
   assert.match(confirmedReplyText(seen.history)!, /^ada Writer replied to this task by email/);
   assert.ok(!JSON.stringify(seen).includes(words));
@@ -163,4 +165,21 @@ test("what the email says about a reply is what happens to it", async () => {
   assert.deepEqual(events.map((e) => e.body).sort(), ["Handoff", "Message received"]);
   assert.ok(!JSON.stringify(events).includes(words));
   assert.equal(mails.length, 1, "nobody gets an email about the reply");
+});
+
+test("a reply shows no name when it's from a contact, or when we can't confirm it", async () => {
+  const contact = await newTask({ deliveryChannels: [{ kind: "email", address: address("contact") }] });
+  const volunteer = await newTask({ assigneeUserId: ids.ada! });
+  for (const [task, from, senderConfirmed] of [[contact, "contact", true], [volunteer, "ada", false]] as const) {
+    await send(task);
+    await applyInboundTaskEmailReply({
+      provider: "resend", externalEmailId: `${from}-${run}`, from: address(from), senderConfirmed,
+      subject: "Re: Task", bodyText: "Hello", bodyHtml: null, messageIdForThread: `${from}-${run}`,
+      recipientAddresses: mails.at(-1)!.reply_to,
+    });
+    const { history } = taskForOwner(await stored(task.id));
+    const note = confirmedReplyText(history) ?? unconfirmedReplyText(history);
+    assert.match(note!, /^An email reply to this task came/);
+    assert.doesNotMatch(note!, /ada|Writer|contact/);
+  }
 });

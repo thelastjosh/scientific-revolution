@@ -22,16 +22,18 @@ export async function getCommTemplatesForOrg(organizationId: string) {
     brandName: orgName,
     productName: "Sail",
     // In the email with a task, for a volunteer or for the contact the owner entered. The task's owner gets the
-    // same words on Telegram, so they have to be true for all three. Replies stop counting when the reply
-    // address runs out (HANDOFF_TTL_MS in email/task-handoff-email.ts).
+    // same words on Telegram, so they have to be true for all three. A volunteer's confirmed reply shows the owner
+    // their name; a contact's shows none, nor does one we set aside. The reply address runs out after 90 days
+    // (HANDOFF_TTL_MS in email/task-handoff-email.ts).
     firstContactEmail: {
       subjectPattern: `[${orgName}] Update regarding your task`,
       openingLine: `This task comes to you through Sourceful. Someone in ${orgName} posted it there.`,
       replyExpectation: [
-        "If you reply to this task's email within 90 days, from the address it went to, your reply is kept with the task on Sourceful.",
-        "The person who posted the task can see there that a reply came, but that page doesn't show them what it says.",
-        `If ${orgName} uses a software agent on Sourceful, that agent may get what you wrote.`,
-        "If you have a question or can't do the task after all, and you know who posted it, please tell them directly too.",
+        "Can't do this task, or have a question? If you know who posted it, tell them.",
+        "If you don't, reply to this task's email within 90 days, from the address it went to.",
+        "They'll see that a reply came, but not what you wrote.",
+        "If you said yes on Sourceful, they may see your name.",
+        `If ${orgName} uses a software agent there, it may get your reply.`,
       ].join(" "),
     },
     coldInboundAutoReplySnippet:

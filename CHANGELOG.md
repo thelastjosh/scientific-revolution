@@ -10,13 +10,15 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - *Leaving out how replies work.* Shorter, but then people assume that someone reads them, as with any other email.
 - *Who gets these words.* A volunteer who said yes, a contact whose address the owner entered, and the owner, whose Telegram message uses them too. So the first line doesn't say "you said yes", and nothing in it is untrue for any of them.
+- *What comes first.* Our first version explained replies and ended with what to do. The review pointed out that most volunteers don't know who posted the task, and that a reply shows their name. So what to do comes first now, and the name is mentioned.
 - *Whether owners should be able to read replies.* That isn't settled here. If the answer becomes yes, one sentence changes.
 
 **What changed.**
 
 - The first line says that the task comes through Sourceful, and which organization the person who posted it is in.
-- The end says what happens to a reply: it's kept with the task, if it comes within 90 days and from the address we wrote to. The person who posted the task sees that it came, but not what it says. If the organization uses a software agent here, that agent may get the words.
-- If you have a question or can't do the task after all, it asks you to tell the person who posted it directly too, if you know who they are.
+- The end starts with what to do if you can't do the task or have a question: tell the person who posted it, if you know them. If you don't, reply within 90 days, from the address we wrote to.
+- It then says what they see: that a reply came, but not what you wrote. If you said yes on Sourceful, they may see your name too, which their page doesn't show before you reply.
+- If the organization uses a software agent here, the email says that it may get your reply.
 - No new email goes out, and the other emails are as they were.
 
 ## December 26, 2026 · A task's email isn't sent twice when our note about it is lost
