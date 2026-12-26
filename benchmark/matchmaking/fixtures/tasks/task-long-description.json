@@ -1,0 +1,10 @@
+{
+  "id": "task-long-description",
+  "title": "Translate the getting-online guide into Portuguese",
+  "description": "We run a small advice desk in the old post office, open on weekday mornings. Most visitors come about housing letters, bus passes and benefits forms. Last winter the council replaced its paper forms with a website, and queues doubled. The guide explains email, passwords, and how to spot a scam. It has twelve pages with pictures. We print it on yellow card and leave copies at the clinic, the bakery and both churches. Many families here speak Portuguese at home.",
+  "organizationId": null,
+  "ownerUserId": "owner-1",
+  "declinedUserIds": [
+    "user-portuguese"
+  ]
+}

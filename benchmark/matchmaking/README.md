@@ -10,6 +10,10 @@ These check who Sourceful suggests for a task. Run them with `npm run matchmakin
 
 Decide on the answer before you run it. It should be what a thoughtful person would say, even if Sourceful disagrees today. Invent every person and organization, search the web to make sure an organization's name isn't taken, and use `example.com` addresses.
 
+## Short profiles
+
+`fixtures/short-profiles.json` holds tasks with two profiles of a few words: one that fits and one that doesn't, though it shares a word with the task. Each person is tried alone, once as written and once with the CV in that file added, and the answer has to be the same. A few words often can't tell the two apart, so many of these are listed as known misses: `fits` if we don't ask someone we should, `doesNotFit` if we ask someone we shouldn't.
+
 ## Known misses
 
 When a matchmaker gets an example wrong and we aren't fixing it yet, record the exact wrong answer it gives today in `knownMisses`:
