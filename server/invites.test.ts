@@ -294,7 +294,7 @@ test("the page and the interviewer get what they need of an invite", async () =>
   const token = await invite("page", {
     ...shown, maxUses: 1, inviterRelationshipLabel: "Colleague", inviterContextSummary: "Knows the local archives.",
   });
-  const whole = { inviteFirstName: "Robin", inviteProfile: { token, ...shown } };
+  const whole = { inviteFirstName: "Robin", inviteProfile: { token, ...shown, whoWillRead: null } };
   const nothing = { inviteFirstName: null, inviteProfile: null };
   const page = async (cookie?: string) => {
     const { status, body } = await call("GET", `/api/onboarding/bootstrap?invite=${token}`, cookie);

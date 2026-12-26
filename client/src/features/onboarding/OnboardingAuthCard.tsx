@@ -4,18 +4,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-
-type InviteProfile = {
-  token: string;
-  firstName: string | null;
-  email: string | null;
-  description: string | null;
-  researchSummary: string | null;
-} | null;
+import type { OnboardingBootstrap } from "@/lib/onboarding-api";
 
 type OnboardingAuthCardProps = {
   mode?: "login" | "register";
-  inviteProfile: InviteProfile;
+  inviteProfile: OnboardingBootstrap["inviteProfile"];
   /** Only when we know that the invite works. Otherwise its address may be of no use to them. */
   inviteEmailFixed: boolean;
   /** A name we read from a link. When it goes, so does what we filled in, but not what they typed. */
@@ -102,6 +95,7 @@ export function OnboardingAuthCard({
 
   const inviteDescription = inviteProfile?.description?.trim();
   const inviteNotes = inviteProfile?.researchSummary?.trim();
+  const whoWillRead = inviteProfile?.whoWillRead;
 
   return (
     <div className="border border-border bg-card/40 p-4 space-y-4">
@@ -139,7 +133,13 @@ export function OnboardingAuthCard({
                 required
               />
             </div>
-            <Button type="submit" disabled={pending} className="h-auto min-h-9 w-full whitespace-normal px-2">
+            {whoWillRead ? <p id={`${formId}-login-readers`} className="text-xs">{whoWillRead}</p> : null}
+            <Button
+              type="submit"
+              disabled={pending}
+              aria-describedby={whoWillRead ? `${formId}-login-readers` : undefined}
+              className="h-auto min-h-9 w-full whitespace-normal px-2"
+            >
               {pending ? "Signing in..." : "Sign in"}
             </Button>
           </form>
@@ -207,7 +207,13 @@ export function OnboardingAuthCard({
                 required
               />
             </div>
-            <Button type="submit" disabled={pending} className="h-auto min-h-9 w-full whitespace-normal px-2">
+            {whoWillRead ? <p id={`${formId}-register-readers`} className="text-xs">{whoWillRead}</p> : null}
+            <Button
+              type="submit"
+              disabled={pending}
+              aria-describedby={whoWillRead ? `${formId}-register-readers` : undefined}
+              className="h-auto min-h-9 w-full whitespace-normal px-2"
+            >
               {pending ? "Creating..." : "Create account"}
             </Button>
           </form>

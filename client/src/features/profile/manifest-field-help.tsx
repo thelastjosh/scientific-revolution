@@ -25,6 +25,7 @@ type Help = {
  *   `listFellowshipPeople` (server/fellowship-pilot/invite.ts);
  * - matching: `loadCandidates` (server/matchmaking/runner.ts) and server/matchmaking/profile-text.ts;
  * - what we add: client/src/features/onboarding/profile-additions.ts, and the two services that read links and CVs.
+ * The box in the interview says who can read it too: client/src/features/onboarding/AboutYouCard.tsx.
  */
 const HELP: Record<ManifestFieldId, Help> = {
   profile: {
@@ -35,8 +36,8 @@ const HELP: Record<ManifestFieldId, Help> = {
       <>
         <p>Sourceful's admins can read all of it.</p>
         <p>
-          If you came in through the Public AI Policy Fellowship page, the fellowship's reviewers can read up to the
-          first 6,000 characters.
+          If you came in through the Public AI Policy Fellowship page, or through the link we emailed you after an AI
+          agent introduced you for it, the fellowship's reviewers can read up to the first 6,000 characters.
         </p>
         <p>
           Other members see your name, but not this text. That includes the people whose tasks you're offered. We don't
@@ -57,7 +58,12 @@ const HELP: Record<ManifestFieldId, Help> = {
           A CV you share as a link can be copied word for word too. So check what we added for things like your address
           or phone number.
         </p>
-        <p>We don't copy the rest of the interview into this text.</p>
+        <p>
+          In the interview you can also say yes to a text about you. It starts from what you said there, sometimes put
+          together by an AI service, and you can change it first. We add it the way you left it. If the
+          fellowship's reviewers can read your profile, they can read that text wherever it ends up. We don't copy the
+          rest of the interview.
+        </p>
         <p>
           What we add counts for matching right away. If you'd rather it didn't, take it out here and press "Save
           Profile".

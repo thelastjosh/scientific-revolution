@@ -63,7 +63,7 @@ after(() => {
 test("each way in gets its own facts", async () => {
   const said = [{ role: "user" as const, content: "What happens now?" }];
   await completeOnboardingReply(null, said, GREETING);
-  assert.equal(told, onPage);
+  assert.ok(told.startsWith(onPage));
   await advanceInterview(null, said);
   assert.ok(told.startsWith(byMessage));
 
@@ -83,6 +83,7 @@ test("it knows how Sourceful works and what it can't do, whatever the variant an
     assert.match(prompt, /Nobody can promise that one comes, or when/, where);
     assert.match(prompt, /doesn't count for offers/, where);
     assert.match(prompt, /admins can read all of a profile/, where);
+    assert.match(prompt, /own page or through its link, or through the link we email someone an AI agent introduced/, where);
     assert.match(prompt, /What you can't do: save, edit, delete, send,/, where);
     assert.match(prompt, /say that you don't know.*who gets a fellowship place and when they'll hear/, where);
     assert.match(prompt, /Ask one thing at a time\. Don't ask for what they already said/, where);
@@ -139,7 +140,7 @@ test("what came with an invite is information, and can't get out of its place", 
   assert.match(onPage, /You know nothing about this person yet/);
 });
 
-test('"Edit profile" says where to do it, and promises no edit', async () => {
+test('asking by message to edit a profile says where to do it, and promises no edit', async () => {
   const before = calls;
   const reply = await completeOnboardingReply(null, [{ role: "user", content: USER_EDIT_PROFILE_MESSAGE }]);
   assert.equal(calls, before);

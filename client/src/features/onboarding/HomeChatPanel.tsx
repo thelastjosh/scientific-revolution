@@ -8,6 +8,17 @@ import { OnboardingAuthCard } from "./OnboardingAuthCard";
 import { ProfileSummaryDrawer } from "./ProfileSummaryDrawer";
 import { InlineProfilePreview } from "./InlineProfilePreview";
 import { ProfilePreviewFollowUp } from "./ProfilePreviewFollowUp";
+import { AboutYouCard } from "./AboutYouCard";
+import {
+  aboutYouIn,
+  changeAboutYou,
+  CONTINUE_INTERVIEW,
+  ownAnswers,
+  uploadedCv,
+  withAboutYou,
+  withReply,
+  type AboutYou,
+} from "./about-you";
 import { shouldShowOnboardingBlock } from "./onboarding-intent";
 import { inviteNotice, inviteStands, type InviteSource } from "./invite-notice";
 import { CV_ACCEPT, cvFileProblem } from "@shared/cv-file";
@@ -23,6 +34,7 @@ import {
 import {
   addToProfile,
   cvAddition,
+  interviewAddition,
   isSameCv,
   linkAddition,
   nameOf,
@@ -35,6 +47,7 @@ import {
   addressRemover,
   leftOutLine,
   newestLink,
+  withoutAddressIn,
   withoutLink,
   withSavedCards,
   type NamePrefill,
@@ -57,6 +70,7 @@ import {
 import {
   HELP_ME_ONBOARD_PROMPT,
   isHomeOpeningMessageVariant,
+  isUserEditProfileMessage,
   isUserSrKnowMoreMessage,
   onboardingGreetingLine,
   pickHomeOpeningMessage,
@@ -64,7 +78,6 @@ import {
   SOURCEFUL_ABOUT_TEXT,
   SOURCEFUL_KNOW_MORE_PROMPT,
   type HomeOpeningMessageVariant,
-  USER_EDIT_PROFILE_MESSAGE,
   WHAT_IS_SR_ORIGINS_REPLY_TEXT,
 } from "@shared/onboarding-opening";
 import { PREVIEW_TITLE_FONT_REM } from "./home-chat-font";
@@ -94,8 +107,9 @@ export type ChatMessage = {
   whatIsSrOriginsBlock?: boolean;
   authCardMode?: "login" | "register";
   postAuthActions?: boolean;
-  /** Rich card: in-chat profile summary at end of interview onboarding */
+  /** Rich card: a text about them for their profile, near the end of the interview or when they ask */
   inlineProfilePreview?: boolean;
+  about?: AboutYou;
   /** Rich card: profile built from a pasted public URL (server fetch) */
   link?: LinkDerivedProfile;
   /** That link is on their profile */
@@ -118,7 +132,12 @@ function spokenText(m: ChatMessage, inviteFirstName: string | null): string {
   }
   if (m.authCardMode) return "Here's a form to create an account or log in.";
   if (m.postAuthActions) return "You can continue onboarding here, or continue in your workspace.";
-  if (m.inlineProfilePreview) return "Here's a preview of your profile.";
+  if (m.inlineProfilePreview) {
+    if (m.about?.answer) return "The text about you is here.";
+    return m.about?.text
+      ? `Text about you: ${m.about.text} You can change it below, and say yes or no to it.`
+      : "Here's a box to write about yourself for your profile.";
+  }
   return m.text;
 }
 
@@ -191,6 +210,8 @@ export function HomeChatPanel({
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  /** The interviewer couldn't answer, so they can write their profile text without it. */
+  const [replyFailed, setReplyFailed] = useState(false);
   const [draft, setDraft] = useState("");
   const [givenFirstName, setInviteFirstName] = useState<string | null>(null);
   const [givenProfile, setInviteProfile] = useState<OnboardingBootstrap["inviteProfile"]>(null);
@@ -217,7 +238,6 @@ export function HomeChatPanel({
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const cvFileRef = useRef<HTMLInputElement>(null);
-  const inChatProfilePreviewShownRef = useRef(false);
   const chatRef = useRef<HTMLDivElement>(null);
   const scrollRaf = useRef<number>(0);
   /** False once they scroll up to read, until they come back down or do something new. */
@@ -232,7 +252,7 @@ export function HomeChatPanel({
   const restoredForRef = useRef<string | null | undefined>(undefined);
   /** Goes up when a conversation ends, so a late answer can't land in the next one. */
   const conversationRef = useRef(0);
-  /** Links and CVs that aren't on the person's profile yet. */
+  /** What they added or said yes to that isn't on their profile yet. */
   const [waiting, setWaiting] = useState<ProfileAddition[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveProblem, setSaveProblem] = useState<{ addition: ProfileAddition; text: string } | null>(null);
@@ -252,6 +272,8 @@ export function HomeChatPanel({
   const askedForCardRef = useRef<Element | null>(null);
   // A page can take a while to read. By then, the person may have signed in or left this page.
   const waitingRef = useRef(waiting);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
   /** The account made in this conversation: what was added before it is theirs. */
@@ -363,7 +385,7 @@ export function HomeChatPanel({
     clearAnnounced();
     answeredRef.current = false;
     newAccountRef.current = null;
-    inChatProfilePreviewShownRef.current = false;
+    setReplyFailed(false);
     setPreviewSession((n) => n + 1);
     onResetHome?.();
   }, [navigate, onResetHome, changeWaiting, clearAnnounced]);
@@ -494,11 +516,12 @@ export function HomeChatPanel({
       ? saved.messages.filter((m) => !(userId && m.authCardMode))
       : emailed.map((m) => ({ id: id(), role: m.role, text: m.content }));
     if (!saved && emailed.length > 0) {
+      // Whatever they told us by message isn't on a profile either.
+      if (ownAnswers(restored)) restored.push(...withAboutYou<ChatMessage>([], id(), { text: "" }));
       restored.push({ id: id(), role: "assistant", text: "", authCardMode: "register" });
     }
     restoredIdsRef.current = new Set(restored.map((m) => m.id));
     followingRef.current = true;
-    inChatProfilePreviewShownRef.current = restored.some((m) => m.inlineProfilePreview);
     setMessages(restored);
     setDraft(saved?.draft ?? "");
     if (saved && isHomeOpeningMessageVariant(saved.openingLine)) {
@@ -574,7 +597,7 @@ export function HomeChatPanel({
     const from = askedForCardRef.current;
     const newest = messages.at(-1);
     if (!newest) askedForCardRef.current = null;
-    if (!from || !(newest?.richOnboarding || newest?.authCardMode)) return;
+    if (!from || !(newest?.richOnboarding || newest?.authCardMode || newest?.inlineProfilePreview)) return;
     askedForCardRef.current = null;
     const now = document.activeElement;
     // They have moved on by themselves.
@@ -687,6 +710,37 @@ export function HomeChatPanel({
     void saveWaiting();
   };
 
+  /** Brings the text about them to the end of the chat, open to change. */
+  const openAboutYou = () => {
+    const now = aboutYouIn(messages);
+    const isWaiting = waitingRef.current.some((a) => a.kind === "interview");
+    if (!ready || (saving && isWaiting)) return;
+    followingRef.current = true;
+    if (now?.answer === "yes" && !isWaiting) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: id(),
+          role: "assistant",
+          text: "The text about you is on your profile already. You can change it on your dashboard.",
+        },
+      ]);
+      return;
+    }
+    askedForCardRef.current = document.activeElement;
+    if (isWaiting) changeWaiting(waitingRef.current.filter((a) => a.kind !== "interview"));
+    setMessages((prev) => withAboutYou(prev, id(), { ...now, text: now?.text ?? "", answer: undefined }));
+  };
+
+  const addAboutYou = () => {
+    const about = aboutYouIn(messages);
+    if (!about?.text.trim()) return;
+    followingRef.current = true;
+    const addition = interviewAddition(about.text, userIdRef.current);
+    setMessages((prev) => changeAboutYou(prev, { text: addition.summary, answer: "yes" }));
+    addWaiting(addition);
+  };
+
   /** Reading it took a while, and they may have made an account in the meantime. */
   const addedBy = (whenStarted: string | null) =>
     whenStarted ?? (userIdRef.current === newAccountRef.current ? newAccountRef.current : null);
@@ -720,14 +774,14 @@ export function HomeChatPanel({
   const sayNo = (addition: ProfileAddition, saveFailed = false) => {
     answeredRef.current = true;
     forgetAddition(addition, saveFailed);
-    changeWaiting(withoutAddition(waitingRef.current, addition));
+    const withoutIt = addressRemover(messages, addition);
+    changeWaiting(withoutAddressIn(withoutAddition(waitingRef.current, addition), withoutIt));
     if (cvSummary && isSameCv(cvSummary, addition)) {
       setCvSummary(null);
       setCvManifestPreview(null);
       setCvFileName(null);
       setCvUploadState("idle");
     }
-    const withoutIt = addressRemover(messages, addition);
     forgottenRef.current = [...forgottenRef.current, withoutIt];
     setMessages((prev) => withoutLink(prev, addition, saveFailed));
     setDraft(withoutIt);
@@ -775,25 +829,32 @@ export function HomeChatPanel({
 
   const finishAuthFlow = async () => {
     const saved = await saveWaiting();
-    setMessages((prev) => [
-      ...prev,
-      {
+    const about = aboutYouIn(messagesRef.current);
+    const askAboutYou = !about?.answer && Boolean(about?.text.trim() || ownAnswers(messagesRef.current));
+    setMessages((prev) => {
+      const youreIn: ChatMessage = {
         id: id(),
         role: "assistant",
-        text: saved
-          ? "You're in. You can safely leave and we'll email you with a task later."
-          : "You're in. One thing you added isn't on your profile yet. See below.",
-      },
-      { id: id(), role: "assistant", text: "", postAuthActions: true },
-    ]);
-    setProfileDrawerOpen(true);
+        text: !saved
+          ? "You're in. One thing you added isn't on your profile yet. See below."
+          : askAboutYou
+            ? "You're in. One thing is left: what you told us isn't on your profile yet. Would you like a text about you there?"
+            : "You're in. You can safely leave and we'll email you with a task later.",
+      };
+      const next = askAboutYou
+        ? withAboutYou([...prev, youreIn], id(), aboutYouIn(prev) ?? { text: "" })
+        : [...prev, youreIn];
+      return [...next, { id: id(), role: "assistant", text: "", postAuthActions: true }];
+    });
+    // It would cover the question.
+    if (saved && !askAboutYou) setProfileDrawerOpen(true);
     try {
       await saveOnboardingContext({
         persona: inviteToken ? "invite_link" : "general",
         inviteToken: inviteToken ?? null,
         inviteEmail: inviteProfile?.email ?? user?.email ?? null,
         onboardingStep: "authenticated_home_chat",
-        summary: draft.trim() || null,
+        summary: null,
       });
     } catch {
       // Non-blocking in case context endpoint is unavailable.
@@ -820,7 +881,26 @@ export function HomeChatPanel({
       return;
     }
     // Stay here if there is something to ask or to try again.
-    if (await saveWaiting()) navigate("/dashboard");
+    if (!(await saveWaiting())) return;
+    const about = aboutYouIn(messagesRef.current);
+    if (about?.text.trim() && !about.answer) {
+      setMessages((prev) =>
+        withAboutYou(
+          [
+            ...prev,
+            {
+              id: id(),
+              role: "assistant",
+              text: "You're signed in. The text about you isn't on your profile yet. You can say yes or no to it here, or go to your dashboard.",
+            },
+          ],
+          id(),
+          aboutYouIn(prev) ?? about,
+        ),
+      );
+      return;
+    }
+    navigate("/dashboard");
   };
 
   const submitUserText = async (raw: string) => {
@@ -832,6 +912,7 @@ export function HomeChatPanel({
     const conversation = conversationRef.current;
     followingRef.current = true;
     setChatError(null);
+    setReplyFailed(false);
     setDraft("");
     onUserMessage?.(userIndex, text);
 
@@ -855,6 +936,12 @@ export function HomeChatPanel({
       return;
     }
 
+    if (isUserEditProfileMessage(text)) {
+      setMessages((prev) => [...prev, userMsg]);
+      openAboutYou();
+      return;
+    }
+
     const history = [...messages, userMsg];
     setMessages(history);
     const forgottenBefore = forgottenRef.current.length;
@@ -864,7 +951,8 @@ export function HomeChatPanel({
     setChatLoading(true);
     try {
       const answer = await postOnboardingChat({
-        inviteToken: stands === "no" ? null : inviteToken,
+        // Also when it stopped working. The server leaves it out then, but still has to know that notes came with it.
+        inviteToken,
         entryOpeningLine,
         messages: history.map((m) => ({
           role: m.role,
@@ -873,32 +961,24 @@ export function HomeChatPanel({
       });
       if (conversation !== conversationRef.current) return;
       const message = withoutForgotten(answer.message);
+      // A newer text can take the place of the box they're in. Then the keyboard goes on from the new one.
+      const card = messagesRef.current.filter((m) => m.inlineProfilePreview).at(-1);
+      const focused = document.activeElement;
+      if (card && document.getElementById(cardId(card))?.contains(focused)) askedForCardRef.current = focused;
       setMessages((prev) => {
-        const withAssistant: ChatMessage[] = [
-          ...prev,
-          { id: id(), role: "assistant", text: message },
-        ];
+        const withAssistant: ChatMessage[] = withReply(prev, message, id);
         const userOnly = withAssistant
           .filter((m) => m.role === "user")
           .map((m) => ({ text: m.text }));
         if (
-          !inChatProfilePreviewShownRef.current &&
+          !aboutYouIn(withAssistant) &&
           shouldShowInChatProfilePreview(
             message,
             userOnly,
             HELP_ME_ONBOARD_PROMPT,
           )
         ) {
-          inChatProfilePreviewShownRef.current = true;
-          return [
-            ...withAssistant,
-            {
-              id: id(),
-              role: "assistant",
-              text: "",
-              inlineProfilePreview: true,
-            },
-          ];
+          return withAboutYou(withAssistant, id(), { text: "" });
         }
         return withAssistant;
       });
@@ -908,6 +988,7 @@ export function HomeChatPanel({
     } catch (e) {
       if (conversation !== conversationRef.current) return;
       setChatError((e as Error).message);
+      setReplyFailed(true);
       announce((e as Error).message);
       setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
       setDraft(withoutForgotten(text));
@@ -999,7 +1080,7 @@ export function HomeChatPanel({
       setCvUploadState("parsed");
       setMessages((prev) => [
         ...prev,
-        { id: id(), role: "user", text: `Uploaded CV: ${file.name}` },
+        { id: id(), role: "user", text: uploadedCv(file.name) },
         {
           id: id(),
           role: "assistant",
@@ -1041,11 +1122,20 @@ export function HomeChatPanel({
   };
 
   const openCreateAccountFromProfilePreview = (name: string, link: LinkDerivedProfile | null) => {
-    addAuthCard("register", { ...splitDisplayNameForRegister(name), from: link?.sourceUrl });
+    // Without a link, the only name here is what we show while nobody is signed in.
+    addAuthCard("register", link ? { ...splitDisplayNameForRegister(name), from: link.sourceUrl } : undefined);
   };
 
   const continueInWorkspace = async () => {
     if (graduating) return;
+    const about = aboutYouIn(messages);
+    if (about?.text.trim() && !about.answer) {
+      toast({
+        title: "The text about you isn't on your profile yet",
+        description: "Say yes or no to it in the chat, then continue.",
+      });
+      return;
+    }
     setGraduating(true);
     try {
       if (!(await saveWaiting())) {
@@ -1229,7 +1319,7 @@ export function HomeChatPanel({
                     onContinueInterview={() => {
                       if (busy) return;
                       goOnFromMessageBox();
-                      void submitUserText("Continue interview");
+                      void submitUserText(CONTINUE_INTERVIEW);
                     }}
                     onSkipOnboarding={() => addAuthCard("register")}
                   />
@@ -1281,24 +1371,32 @@ export function HomeChatPanel({
               );
             }
             if (m.inlineProfilePreview) {
-              const profileSummary = profileWith(linkDerivedProfile);
+              const inLine = waiting.find((a) => a.kind === "interview");
               return (
-                <ChatTurn key={m.id} from={m.role} className="text-left pr-8 max-w-md space-y-4">
-                  <InlineProfilePreview
-                    name={profileSummary.name}
-                    email={profileSummary.email}
-                    inviteToken={profileSummary.inviteToken}
-                    description={profileSummary.inviteDescription}
-                    researchSummary={profileSummary.inviteResearchSummary}
-                    headline={profileSummary.headline}
-                    sourcePageUrl={profileSummary.sourcePageUrl}
-                  />
-                  <ProfilePreviewFollowUp
+                <ChatTurn
+                  key={m.id}
+                  from={m.role}
+                  className="text-left pr-8 max-w-xl"
+                  card={{ id: cardId(m), name: "About you" }}
+                >
+                  <AboutYouCard
+                    about={m.about ?? { text: "" }}
+                    progress={!inLine ? "saved" : inLine.addedBy && saving ? "saving" : "waiting"}
                     signedIn={Boolean(user)}
-                    onCreateAccount={() => openCreateAccountFromProfilePreview(profileSummary.name, linkDerivedProfile)}
-                    onEditProfile={() => {
-                      void submitUserText(USER_EDIT_PROFILE_MESSAGE);
+                    answers={ownAnswers(messages, replyFailed ? draft : "")}
+                    onChange={(text) => setMessages((prev) => changeAboutYou(prev, { text, edited: true }))}
+                    onYes={addAboutYou}
+                    onNo={() => setMessages((prev) => changeAboutYou(prev, { answer: "no" }))}
+                    onReopen={() => {
+                      changeWaiting(waitingRef.current.filter((a) => a.kind !== "interview"));
+                      setMessages((prev) => changeAboutYou(prev, { answer: undefined }));
                     }}
+                    onCreateAccount={() =>
+                      openCreateAccountFromProfilePreview(
+                        profileWith(linkDerivedProfile).name,
+                        linkDerivedProfile,
+                      )
+                    }
                   />
                 </ChatTurn>
               );
@@ -1328,9 +1426,7 @@ export function HomeChatPanel({
                   <ProfilePreviewFollowUp
                     signedIn={Boolean(user)}
                     onCreateAccount={() => openCreateAccountFromProfilePreview(profileSummary.name, m.link ?? null)}
-                    onEditProfile={() => {
-                      void submitUserText(USER_EDIT_PROFILE_MESSAGE);
-                    }}
+                    onWriteAboutYou={openAboutYou}
                   />
                 </ChatTurn>
               );
@@ -1419,7 +1515,10 @@ export function HomeChatPanel({
             className="text-xs mb-2 border border-border px-2 py-1.5 space-y-2"
           >
             <p ref={questionRef} tabIndex={-1} className={questionClass}>
-              Add {nameOf(toAskAbout)} to your profile? It was added before you signed in.
+              Add {nameOf(toAskAbout)} to your profile?{" "}
+              {toAskAbout.kind === "interview"
+                ? "You said yes to it before you signed in."
+                : "It was added before you signed in."}
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -1447,9 +1546,14 @@ export function HomeChatPanel({
           </p>
         )}
         {chatError && (
-          <p className="text-xs text-destructive mb-2 border border-destructive/50 px-2 py-1.5">
-            {chatError}
-          </p>
+          <div className="text-xs text-destructive mb-2 border border-destructive/50 px-2 py-1.5 space-y-2">
+            <p>{chatError}</p>
+            {replyFailed ? (
+              <button type="button" onClick={openAboutYou} className={navButtonClass}>
+                Write about yourself instead
+              </button>
+            ) : null}
+          </div>
         )}
         <div
           ref={composerRef}
@@ -1543,6 +1647,7 @@ export function HomeChatPanel({
         open={profileDrawerOpen}
         onOpenChange={setProfileDrawerOpen}
         profile={profileWith(linkDerivedProfile)}
+        aboutYou={waiting.length === 0 && aboutYouIn(messages)?.answer === "yes" ? aboutYouIn(messages)!.text : null}
       />
       <Dialog open={loginModalOpen} onOpenChange={setLoginModalOpen}>
         <DialogContent className="max-w-md border border-border font-mono">

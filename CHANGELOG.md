@@ -22,6 +22,46 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 We checked this in Chromium, with the keyboard and with what the browser hands to a screen reader. We haven't tried a real screen reader yet.
 
+## December 26, 2026 · Reviewers see the people an agent introduced
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While writing down what the interviewer should know, we saw that someone whose AI agent introduced them for the Public AI Policy Fellowship could do the interview and create an account, and the fellowship's reviewers would never see them. Their list only had people from the fellowship's own page.
+
+**What we weighed.**
+
+- *Who counts.* Only people who joined through a link that our page for agents made for the fellowship. An invite from a member doesn't count, whatever it says.
+- *What reviewers see.* The same as for everyone else, and "Introduced by an AI agent" beside the name. We leave out the agent's name and notes, because the person may not have confirmed them. What counts is what they write themselves.
+- *Telling people first.* Reviewers can read the start of these profiles, so we say so before someone joins, right above the button, whether they create an account or log in. That's also there for links we emailed earlier.
+
+**What changed.**
+
+- People introduced for the fellowship are on the reviewers' list once they join through their link, also those who did before today. Someone who came in both ways is listed once, with the earlier date.
+- The CSV has a new last column, "introduced_by_ai_agent".
+- The email, the page where you create your account or log in, the box for the text about you, the help beside profile.md and the interviewer all say who can read what.
+- An agent can write "policy-fellowship" with a dash too. Before, we didn't recognize that as the fellowship.
+
+## December 26, 2026 · What you tell us in the interview can go on your profile
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Our first page invites you to tell your story by talking, without a CV or a link. We followed someone who does just that, and at the end their profile was still empty. No task could find them, and the fellowship's reviewers would have seen a name and an address. The chat even offered to "update your profile", and then nothing did.
+
+**What we weighed.**
+
+- *Who writes the text.* The interviewer, at the end of the conversation, in the same reply that wraps up. It doesn't take another call to the AI service. We ask it to use only what you said about yourself, and to leave out health, family and other people. It can still get something wrong, so you see the text in a box first, and can change every word.
+- *When someone else wrote notes about you.* If a friend or an agent introduced you with notes, the interviewer has read them, and they could slip into a text that says "I". So then we don't ask it for one. You start from your own answers instead.
+- *When the interviewer can't answer.* You can write the text yourself, from an empty box or from what you've said so far.
+- *Your words or an addition.* For matching, a CV counts a little less than your own words. This text counts as your own words, because you read it and said yes.
+- *The bio.* Reviewers mostly read the bio. If yours is a copy of your profile, for example of a CV you added first, this text goes below it, and nothing else does. A bio that says something else stays as it is.
+
+**What changed.**
+
+- Near the end of the interview there's a box with a text about you. Under it, we say who can read it on your profile. Nothing goes there until you say yes.
+- After a yes, it goes below what you wrote, once, also if you press twice or reload the page.
+- Without an account, it waits until you create one. If you sign in to one you already have, we ask again first.
+- If saving fails, we say so, and your text is still there to try again.
+- Creating an account or signing in before you've answered brings the box back, so it isn't forgotten.
+- "Edit profile" is now "Write about yourself", and opens that box.
+- "Forget it" takes a link's address out of the text too.
+- The help beside profile.md says all this.
+
 ## December 26, 2026 · A short break after many sign-ins that don't work
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. After giving a sign-in that doesn't work plainer words, we looked at what should happen when it keeps not working.
