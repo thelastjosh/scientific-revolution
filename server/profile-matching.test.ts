@@ -106,25 +106,40 @@ test("neither the owner, the volunteer nor the saved run gets words from profile
   assert.ok(!JSON.stringify(shown).includes(secret));
 });
 
-test("the text for the matcher has each thing once, and none of the lines we add around it", () => {
+test("the matcher gets each thing once, with additions apart, and none of the lines we write around them", () => {
   const about = (bio: string | null, profileMarkdown: string | null) => aboutThemselves({ ...person, bio, profileMarkdown });
   const withAdditions = (bio: string | null, profileMarkdown: string | null) => {
     const one = mergeAddition({ ...person, bio, profileMarkdown }, cv)!;
     const two = mergeAddition({ ...person, bio, profileMarkdown, ...one }, page("https://github.com/ana", "Boats"))!;
-    return about(one.bio ?? bio, two.profileMarkdown)!.split(/\n+/);
+    const { bio: own, additions } = about(one.bio ?? bio, two.profileMarkdown);
+    assert.deepEqual(additions!.split(/\n+/), [cv.summary, "Boats"]);
+    return own;
   };
 
-  assert.deepEqual(withAdditions("Baker", null), ["Baker", cv.summary, "Boats"]);
-  assert.deepEqual(withAdditions(null, null), [cv.summary, "Boats"]);
-  assert.deepEqual(withAdditions("# Me", "# Me\nSource: my gran\n## Summary\nBaker"), ["# Me", "Source: my gran", "## Summary", "Baker", cv.summary, "Boats"]);
+  assert.equal(withAdditions("Baker", null), "Baker");
+  assert.equal(withAdditions(null, null), null);
+  assert.equal(withAdditions("# Me", "# Me\nSource: my gran\nBaker"), "# Me\nSource: my gran\nBaker");
 
-  assert.equal(about(null, null), null);
-  assert.equal(about(" ", ""), null);
-  assert.equal(about("Baker", null), "Baker");
-  assert.equal(about("Baker", " \n"), "Baker");
-  assert.equal(about("Baker", "Sailor"), "Baker\nSailor");
-  assert.equal(about("Art", "Partner in a firm"), "Art\nPartner in a firm");
+  // Older ways of writing it, and ones that someone changed.
+  for (const heading of [
+    "## CV Summary\n", "# CV Summary\n\n", "## CV Import\n\nSource file: cv.pdf\n\n", "### CV Import\r\nSource file: cv.pdf\r\n", "CV Import\n",
+    "## Link-Derived Profile\n\nSource: https://ana.example.org/\n\n", "# Link-Derived Profile\nSource: https://ana.example.org/\n", "## Link-Derived Profile\n",
+  ]) {
+    assert.deepEqual(about("Baker", `Baker\n\n${heading}Knots\n\n## Now\nSailor`), { bio: "Baker\n\n## Now\nSailor", additions: "Knots" }, heading);
+  }
+  for (const top of ["# Profile: Ana Example\n\n## Summary\n", "## Profile: Ana Example\n", "# Summary\n\n"]) {
+    assert.equal(about(null, `${top}Baker`).bio, "Baker", top);
+  }
+  assert.equal(about(null, "# Profile: Translator").bio, "# Profile: Translator");
+
+  const only = (bio: string | null) => ({ bio, additions: null });
+  assert.deepEqual(about(null, null), only(null));
+  assert.deepEqual(about(" ", ""), only(null));
+  assert.deepEqual(about("Baker", null), only("Baker"));
+  assert.deepEqual(about("Baker", " \n"), only("Baker"));
+  assert.deepEqual(about("Baker", "Sailor"), only("Baker\nSailor"));
+  assert.deepEqual(about("Art", "Partner in a firm"), only("Art\nPartner in a firm"));
   // The dashboard copies the first 6,000 characters, which can cut a word or an emoji in half.
-  assert.equal(about("Baker and sai", "Baker and sailor"), "Baker and sailor");
-  assert.equal(about("Baker \ufffd", "Baker \u{1F35E} and sailor"), "Baker \u{1F35E} and sailor");
+  assert.deepEqual(about("Baker and sai", "Baker and sailor"), only("Baker and sailor"));
+  assert.deepEqual(about("Baker \ufffd", "Baker \u{1F35E} and sailor"), only("Baker \u{1F35E} and sailor"));
 });

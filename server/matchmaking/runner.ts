@@ -20,7 +20,7 @@ import { getDb } from "../db";
 import { logFailure } from "../errors";
 import { getActiveMatchmaker } from "./registry";
 import { aboutThemselves } from "./profile-text";
-import { reasonsForCandidate } from "./why-you";
+import { reasonForOwner, reasonsForCandidate } from "./why-you";
 import {
   sendTaskMatchOfferEmail,
   matchOfferUrls,
@@ -110,7 +110,7 @@ async function loadCandidates(): Promise<MatchmakingInput["candidates"]> {
     email: u.email,
     firstName: u.firstName,
     lastName: u.lastName,
-    bio: aboutThemselves(u),
+    ...aboutThemselves(u),
     skillMarkdown: u.skillMarkdown ?? null,
     organizationIds: orgsByUser.get(u.id) ?? [],
   }));
@@ -309,7 +309,7 @@ export async function getTaskMatchmakingStatus(taskId: string): Promise<TaskMatc
 
   const run = runRows[0];
   const latestRun = run
-    ? { id: run.id, decision: run.decision, reasons: run.decision === "wait" ? (run.reasons ?? []).slice(0, 1) : [] }
+    ? { id: run.id, decision: run.decision, reasons: run.decision === "wait" ? reasonForOwner(run.reasons?.[0]) : [] }
     : null;
   const pendingProposal = pending ? { expiresAt: pending.expiresAt.toISOString() } : null;
   const waitingForMatch =

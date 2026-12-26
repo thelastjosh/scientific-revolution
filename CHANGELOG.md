@@ -10,15 +10,18 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - *Copy it into the bio, or read the profile itself.* We read the profile. Nothing is copied, nobody can read more than before, and what people added earlier counts too, without them doing anything.
 - *People with only a bio.* Nothing changes for them. If a bio says something that isn't in the profile text, both count.
-- *Our own headings.* Above each CV we write "CV Import" and the file's name, and above each link "Link-Derived Profile" and its address. In a trial with twelve made-up CVs, those words alone made all twelve fit a task about broken links on profile pages. Now they don't count, and neither do the heading and the name we put above a bio.
+- *Your own words first.* With everything counted alike, we would have asked about twice as many people by chance, and people whose own words fit were found less often. So each person gets the better of two scores: their own words alone, or everything with their links and CVs, less a little. We tried taking off 0, 0.02, 0.03 and 0.04, and chose 0.02. More than that lost more good matches through CVs than it avoided chance ones.
+- *Our own headings.* Above each CV we write "CV Import" and the file's name, and above each link "Link-Derived Profile" and its address. In a trial with twelve made-up CVs, those words alone made all twelve fit a task about broken links on profile pages. Now they don't count, also when someone changed them a little, and neither do the older "CV Summary" or the heading with your name.
 - *A limit on length.* Not needed. With 60 people who all added a CV, looking takes a few hundredths of a second longer.
 
-**What it costs.** More words also means more chance matches. In a trial with 20 made-up people, about six of them with a CV and none of them right for the task, someone was asked for 72 of 360 tasks, up from 38. With 60 people it was 86, up from 72. In return, someone whose CV has the one line that fits was the one we asked for 309 of 360 tasks, instead of 2.
+**What it costs.** More words still means more chance matches. We tried it with two sets of made-up people, 20 at a time, about six of them with a CV. When nobody was right for the task, someone was asked for 11 of 192 tasks in one set, up from 10, and for 68 of 360 in the other, up from 33. In return, someone whose CV has the one line that fits was the one we asked for 144 of 192 and 306 of 360 tasks, up from 0 and 1.
 
 **What changed.**
 
 - A CV or a link you share in the interview counts for the next task, also at the end of a long profile.
 - The help beside profile.md says so, and how to take something out again.
+- While a task waits for a match, its owner gets the kind of reason, without a score. The page reads the same as before.
+- Repeated text in a long profile counts once, and runs stay quick.
 
 ## December 26, 2026 · Who reads what you write on your profile
 
