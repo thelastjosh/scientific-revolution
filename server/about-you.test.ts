@@ -62,8 +62,33 @@ test("the text comes out of the reply, however the model writes the line above i
   assert.deepEqual(splitProfileText(reply), { said: "Thanks!", profileText: text });
   assert.deepEqual(splitProfileText(`**${PROFILE_TEXT_LINE}**\n${text}`), { said: "", profileText: text });
   assert.deepEqual(splitProfileText(`Done.\n${PROFILE_TEXT_LINE.toUpperCase()} I bake.`), { said: "Done.", profileText: "I bake." });
-  assert.equal(splitProfileText("What would you like on your profile?"), null);
-  assert.equal(splitProfileText(`Thanks!\n${PROFILE_TEXT_LINE}\n`), null);
+  const line = PROFILE_TEXT_LINE;
+  for (const odd of [
+    `"${line}"`, `“${line}”`, "**Text for your profile**:", `- ${line}`, `1. ${line}`, `### ${line}`, `<b>${line}</b>`,
+    "Text for your profile", "Text for your profile :", "Here is the text for your profile:", `---\n${line}`,
+  ]) {
+    assert.deepEqual(splitProfileText(`Thanks!\n${odd}\n${text}`), { said: "Thanks!", profileText: text }, odd);
+  }
+  assert.deepEqual(splitProfileText(`Thanks! ${line}\n"I bake."`), { said: "Thanks!", profileText: "I bake." });
+  for (const nothing of ["", "\n", "\n**", "\n---"]) {
+    assert.deepEqual(splitProfileText(`Thanks!\n${line}${nothing}`), { said: "Thanks!", profileText: "" });
+  }
+  for (const other of ["What would you like on your profile?", "What should the text for your profile say?", "Shall I write the text for your profile?"]) {
+    assert.equal(splitProfileText(other), null);
+  }
+});
+
+test("a line with nothing below it brings an empty box, or leaves theirs as it is", () => {
+  const empty = `Thanks!\n${PROFILE_TEXT_LINE}`;
+  assert.deepEqual(aboutYouIn(withReply([], empty, newId)), { text: "" });
+  const first = withReply([], reply, newId);
+  assert.deepEqual(aboutYouIn(withReply(first, empty, newId)), { text });
+  const theirs = changeAboutYou(first, { text: "I sail.", edited: true });
+  for (const said of [empty, PROFILE_TEXT_LINE]) {
+    const later = withReply(theirs, said, newId);
+    assert.deepEqual(aboutYouIn(later), aboutYouIn(theirs));
+    assert.ok(later.at(-1)!.text && !later.at(-1)!.text.includes(PROFILE_TEXT_LINE));
+  }
 });
 
 test("the text goes in a box to change, not in the chat", () => {
@@ -132,9 +157,21 @@ test("the bio, which the fellowship's reviewers read, gets it too, without losin
     additions: "Ten years of baking",
   });
 
+  // A CV that came after the bio stays out of it: they were only asked about the text.
+  const later = `I bake\n\n## CV Import\nSource file: cv.pdf\n\nTen years of baking`;
+  const added = mergeAddition({ ...ana, bio: "I bake", profileMarkdown: later }, said)!;
+  assert.equal(added.bio, `I bake\n\n## From the Interview\n\n${text}`);
+  assert.equal(aboutThemselves({ ...ana, bio: added.bio!, profileMarkdown: added.profileMarkdown }).additions, "Ten years of baking");
+  assert.equal(aboutThemselves({ ...ana, bio: added.bio!, profileMarkdown: added.profileMarkdown }).bio!.split("I bake\n").length, 2);
+  // The start of a line isn't a copy.
+  assert.equal(mergeAddition({ ...ana, bio: "I bake", profileMarkdown: "I bake bread at home." }, said)!.bio, undefined);
+
   // Reviewers read no further than the first 6,000 characters.
   const long = "x".repeat(5_990);
-  assert.equal(mergeAddition({ ...ana, bio: long, profileMarkdown: long }, said)!.bio!.length <= 6_000, true);
+  assert.equal(mergeAddition({ ...ana, bio: long, profileMarkdown: long }, said)!.bio, undefined);
+  const most = "x".repeat(5_000);
+  const cut = mergeAddition({ ...ana, bio: most, profileMarkdown: most }, interviewAddition("I bake. ".repeat(300), null))!;
+  assert.ok(cut.bio!.length > 5_900 && cut.bio!.length <= 6_000);
   const longer = "x".repeat(7_000);
   assert.equal(mergeAddition({ ...ana, bio: longer.slice(0, 6_000), profileMarkdown: longer }, said)!.bio, undefined);
 });
@@ -240,6 +277,9 @@ test("the interviewer is asked for the text, but not when someone else's notes c
   assert.equal(await askedFor(invite({ token: FELLOWSHIP_INVITE.token, description: FELLOWSHIP_INVITE.description })), true);
   assert.equal(await askedFor(invite({ description: "Runs a school" })), false);
   assert.equal(await askedFor(invite({ researchSummary: "Runs a school" })), false);
+  // The invite stopped working since, and earlier replies can hold its notes.
+  await completeOnboardingReply(null, [{ role: "user", content: "I bake" }], null, false, invite({ researchSummary: "Runs a school" }));
+  assert.ok(!system.includes(PROFILE_TEXT_LINE));
   // By message there is no box to put it in.
   assert.equal(await askedFor(null, true), false);
 });

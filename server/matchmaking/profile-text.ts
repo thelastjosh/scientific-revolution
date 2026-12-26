@@ -20,7 +20,8 @@ export function aboutThemselves(user: {
   const profile = user.profileMarkdown?.trim() ?? "";
   // The copy can end in half an emoji, which the database keeps as this mark.
   const bio = (user.bio ?? "").replace(/\ufffd$/, "").trim();
-  const copied = `\n${profile}`.includes(`\n${bio}`);
+  // The text from the interview goes below the bio too, where the profile can have a CV in between.
+  const copied = bio.split(FROM_THE_INTERVIEW).every((part) => `\n${profile}`.includes(`\n${part.trim()}`));
   const own: string[] = [];
   const added: string[] = [];
   for (const text of copied ? [profile] : [bio, profile]) sortLines(text, `${user.firstName} ${user.lastName}`, own, added);
@@ -32,6 +33,7 @@ export function aboutThemselves(user: {
  * these lines, so any number of # will do.
  */
 const ADDED_HEADING = /^#{0,6} ?(?:(Link-Derived Profile)|(From the Interview)|CV Import|CV Summary)$/i;
+const FROM_THE_INTERVIEW = /^## From the Interview$/m;
 const HEADING = /^#{1,6} /;
 /** The dashboard's start for a profile without text of its own. */
 const SUMMARY_HEADING = /^#{1,6} ?Summary$/i;

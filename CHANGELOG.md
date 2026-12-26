@@ -12,7 +12,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - *When someone else wrote notes about you.* If a friend or an agent introduced you with notes, the interviewer has read them, and they could slip into a text that says "I". So then we don't ask it for one. You start from your own answers instead.
 - *When the interviewer can't answer.* You can write the text yourself, from an empty box or from what you've said so far.
 - *Your words or an addition.* For matching, a CV counts a little less than your own words. This text counts as your own words, because you read it and said yes.
-- *The bio.* Reviewers mostly read the bio. If yours is a copy of your profile, for example of a CV you added first, it now goes on to this text. A bio that says something else stays as it is.
+- *The bio.* Reviewers mostly read the bio. If yours is a copy of your profile, for example of a CV you added first, this text goes below it, and nothing else does. A bio that says something else stays as it is.
 
 **What changed.**
 
@@ -23,7 +23,6 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Creating an account or signing in before you've answered brings the box back, so it isn't forgotten.
 - "Edit profile" is now "Write about yourself", and opens that box.
 - "Forget it" takes a link's address out of the text too.
-- Creating an account in the chat only sends along what you've sent.
 - The help beside profile.md says all this.
 
 ## December 26, 2026 · Start the interview without a mouse

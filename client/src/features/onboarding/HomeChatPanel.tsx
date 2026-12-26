@@ -951,7 +951,8 @@ export function HomeChatPanel({
     setChatLoading(true);
     try {
       const answer = await postOnboardingChat({
-        inviteToken: stands === "no" ? null : inviteToken,
+        // Also when it stopped working. The server leaves it out then, but still has to know that notes came with it.
+        inviteToken,
         entryOpeningLine,
         messages: history.map((m) => ({
           role: m.role,
@@ -960,6 +961,10 @@ export function HomeChatPanel({
       });
       if (conversation !== conversationRef.current) return;
       const message = withoutForgotten(answer.message);
+      // A newer text can take the place of the box they're in. Then the keyboard goes on from the new one.
+      const card = messagesRef.current.filter((m) => m.inlineProfilePreview).at(-1);
+      const focused = document.activeElement;
+      if (card && document.getElementById(cardId(card))?.contains(focused)) askedForCardRef.current = focused;
       setMessages((prev) => {
         const withAssistant: ChatMessage[] = withReply(prev, message, id);
         const userOnly = withAssistant
