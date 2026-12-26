@@ -52,10 +52,9 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 
 ## 3. Admin roles
 
-**Where it stands:** Access belongs to an account, not a shared password. `users.role` is `member`, `reviewer` (reads the fellowship list) or `admin`. Every admin route goes through `requireRole` in `server/admin-access.ts`, and `server/admin-events.ts` keeps a record in `admin_events` of what admins change and when someone reads people's details. `server/roles.test.ts` checks both.
+**Where it stands:** Access belongs to an account, not a shared password. `users.role` is `member`, `reviewer` (reads the fellowship list) or `admin`. Every admin route goes through `requireRole` in `server/admin-access.ts`, and `server/admin-events.ts` keeps a record in `admin_events` of what admins change and when someone reads people's details. Admins read it in the Record tab of the admin page (`server/routes/record-routes.ts`). `server/roles.test.ts` checks both.
 
 **Done:** admins give and take away roles in the Roles tab of the admin page (`server/routes/role-routes.ts`). Nobody can change their own, so there is always an admin left. Someone who has access through an address list is shown that way.
 
 **What's left**
-- retire the address lists in `server/admin-access.ts` and `FELLOWSHIP_REVIEWER_EMAILS` once those accounts carry their role. The Roles tab shows who is still on a list. Another admin has to give them the role, because nobody can change their own,
-- show the record on the admin page.
+- retire the address lists in `server/admin-access.ts` and `FELLOWSHIP_REVIEWER_EMAILS` once those accounts carry their role. The Roles tab shows who is still on a list. Another admin has to give them the role, because nobody can change their own.

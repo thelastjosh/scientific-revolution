@@ -401,6 +401,8 @@ export const adminEvents = pgTable("admin_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export type AdminEvent = typeof adminEvents.$inferSelect;
+
 /** Federated multi-tenant agent gateway registered per org (BYO or Sail-managed). */
 export const organizationAgents = pgTable("organization_agents", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

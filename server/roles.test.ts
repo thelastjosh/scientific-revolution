@@ -149,7 +149,7 @@ test("every admin route turns away visitors, members and reviewers", async () =>
   // Routes behind an express.Router() wouldn't be in our list. Extend the list if you add one.
   assert.equal(nestedRouters, 0);
   const guarded = routes.filter(forAdmins);
-  for (const known of ["/api/admin/summary", "/api/admin/roles", "/api/admin/members/:userId/role", "/api/admin/network/agents", "/api/admin/matchmaking/demo",
+  for (const known of ["/api/admin/summary", "/api/admin/roles", "/api/admin/record", "/api/admin/members/:userId/role", "/api/admin/network/agents", "/api/admin/matchmaking/demo",
     "/api/ui-experiments/:key", "/api/users", "/api/profiles"]) {
     assert.ok(guarded.some((r) => r.path === known), `found ${known}`);
   }
@@ -637,14 +637,142 @@ test("if it can't be recorded, a change isn't made and a read goes on", async ()
   }
 });
 
-test("the summary shows the newest 200 events, newest first", async () => {
-  await db.insert(adminEvents).values(Array.from({ length: 205 }, (_, i) => ({
-    actorUserId: ids.reader!, eventType: "test", createdAt: new Date(Date.now() + 60_000 + i),
-    payload: { i },
-  })));
-  const { adminEvents: shown } = JSON.parse((await call("GET", "/api/admin/summary", "reader")).body);
-  assert.equal(shown.length, 200);
-  const ours = shown.filter((e: { actorUserId: string }) => e.actorUserId === ids.reader);
-  assert.deepEqual(ours.slice(0, 2).map((e: { payload: { i: number } }) => e.payload.i), [204, 203]);
-  await db.delete(adminEvents).where(and(eq(adminEvents.actorUserId, ids.reader!), eq(adminEvents.eventType, "test")));
+type Entry = { id: string; at: string; who: string | null; what: string; failed: boolean };
+
+const unmarked = (text: string) => text.replace(/[\u2068\u2069]/g, "");
+
+/** How the record names someone: their account's ID comes along, because anyone can pick any name. */
+const named = (name: string) => `${name} ${run} (${ids[name]!.slice(0, 8)})`;
+
+/** The whole record as an admin reads it, one page after the other. */
+async function readRecord(): Promise<{ pages: Entry[][]; entries: Entry[] }> {
+  const pages: Entry[][] = [];
+  for (let before = ""; ; ) {
+    const r = await call("GET", `/api/admin/record${before && `?before=${before}`}`, "ann");
+    assert.equal(r.status, 200, r.body);
+    const { entries, older } = JSON.parse(r.body);
+    // The marks that keep a name apart from its sentence have their own test.
+    pages.push(entries.map((e: Entry) => ({ ...e, who: e.who && unmarked(e.who), what: unmarked(e.what) })));
+    if (!older) return { pages, entries: pages.flat() };
+    before = older;
+  }
+}
+
+test("the record tells an admin who did what, in words, for everything the tests above did", async () => {
+  const { entries } = await readRecord();
+  const said = (name: string) => entries.filter((e) => e.who === named(name)).map((e) => e.what);
+  const all = Object.keys(ids).flatMap(said);
+  const rows = await db.select().from(adminEvents).where(inArray(adminEvents.actorUserId, Object.values(ids)));
+  assert.equal(all.length, rows.length);
+  assert.deepEqual(all.filter((what) => /no words|can't find \(\)|undefined|null|\(, |, \)|: $/.test(what)), []);
+  for (const what of [
+    `changed the role of ${named("newcomer")} from member to reviewer`,
+    `saved the phone number of ${named("member")}`,
+    `sent a test email to ${named("member")}`,
+    `changed the experiment ${experimentKey}: turned on, set to variant_b`,
+    `registered an agent for ${orgId} (test, active)`,
+    `set the agent of ${orgId} to disabled`,
+    `marked a message from ${orgId} as rejected`,
+    `closed the shared invite that starts with ${sharedInvite.slice(0, 8)}… (${orgId})`,
+    `removed the phone number of an account we can't find (nobody-${run.slice(0, 1)})`,
+  ]) assert.ok(said("admin").includes(what), what);
+  assert.ok(said("reviewer").includes("read the fellowship list"));
+  assert.ok(said("helper").includes(`made an invite to ${otherOrgId}`));
+
+  const missed = entries.filter((e) => e.who === named("admin") && e.what.includes("can't find"));
+  assert.ok(missed.length > 0 && missed.every((e) => e.failed));
+  assert.ok(entries.some((e) => e.what === `sent a test email to ${named("member")}` && !e.failed));
+});
+
+test("the record leaves out what a row shouldn't have held, and gives names only", async () => {
+  const old = await db.insert(adminEvents).values([
+    { actorUserId: ids.reader!, eventType: "admin_test_email", targetType: "user", targetId: ids.member!, payload: { to: phone, body: words } },
+    { actorUserId: ids.reader!, eventType: "constructor", targetType: "user", targetId: phone, payload: { secret: words } },
+  ]).returning({ id: adminEvents.id });
+  const { entries } = await readRecord();
+  assert.deepEqual(old.map(({ id }) => entries.find((e) => e.id === id)!.what), [
+    `sent a test email to ${named("member")}`,
+    "did something this page has no words for yet (constructor)",
+  ]);
+  assert.deepEqual(Object.keys(entries[0]!).sort(), ["at", "failed", "id", "what", "who"]);
+  const [agent] = await db.select().from(organizationAgents).where(eq(organizationAgents.organizationId, orgId));
+  const everything = JSON.stringify(entries);
+  for (const text of [phone, words, "@example.org", chatId, sharedInvite, agent!.signingSecret, "key:"]) {
+    assert.ok(!everything.includes(text), text);
+  }
+});
+
+test("the record tells people with the same name apart, however it's typed, and copes when an account is gone", async () => {
+  const names = [" Lead", "le\u200bad\u00a0", "\u202elead", "\u2067lead\n \u3164", "\u0644\u064a\u0644\u0649", "\u2800", "gone"];
+  const accounts = await db.insert(users).values(names.map((firstName, i) => ({
+    email: address(`same${i}`), passwordHash: "none", firstName, lastName: i === 5 ? "\u200b" : run,
+  }))).returning({ id: users.id });
+  const gone = accounts.at(-1)!.id;
+  const made = await db.insert(adminEvents).values(accounts.map(({ id }) => ({
+    actorUserId: id === gone ? gone : ids.lead!, eventType: "admin_test_email", targetType: "user", targetId: id,
+  }))).returning({ id: adminEvents.id });
+  try {
+    await db.delete(users).where(eq(users.id, gone));
+    const { entries } = JSON.parse((await call("GET", "/api/admin/record", "ann")).body) as { entries: Entry[] };
+    const told = made.map(({ id }) => entries.find((e) => e.id === id)!);
+    const shown = ["Lead", "lead", "lead", "lead", "\u0644\u064a\u0644\u0649"].map((n) => `\u2068${n} ${run}\u2069`);
+    assert.deepEqual(told.map((e) => e.what), [
+      ...[...shown, "Someone"].map((name, i) => `sent a test email to ${name} (${accounts[i]!.id.slice(0, 8)})`),
+      `sent a test email to an account we can't find (${gone.slice(0, 8)})`,
+    ]);
+    assert.equal(told[0]!.who, `\u2068lead ${run}\u2069 (${ids.lead!.slice(0, 8)})`);
+    assert.equal(told.at(-1)!.who, null);
+  } finally {
+    await db.delete(adminEvents).where(inArray(adminEvents.id, made.map((e) => e.id)));
+    await db.delete(users).where(inArray(users.id, accounts.map((u) => u.id)));
+  }
+});
+
+test("the record comes a page at a time, newest first, with nothing twice or left out", async () => {
+  // Many in the same instant, and many within one millisecond, which is as fine as a Date gets.
+  await db.execute(sql`insert into admin_events (actor_user_id, event_type, payload, created_at)
+    select ${ids.reader!}, 'test', jsonb_build_object('i', i),
+      date_trunc('second', now()) + interval '1 hour' + (greatest(i - 60, 0) * interval '1 microsecond')
+    from generate_series(1, 125) i`);
+  try {
+    const { pages, entries } = await readRecord();
+    assert.ok(pages.length >= 3);
+    assert.ok(pages.slice(0, -1).every((p) => p.length === 50));
+    assert.equal(new Set(entries.map((e) => e.id)).size, entries.length);
+    const rows = await db.select().from(adminEvents)
+      .where(and(eq(adminEvents.actorUserId, ids.reader!), eq(adminEvents.eventType, "test")));
+    const numbers = new Map(rows.map((r) => [r.id, r.payload!.i as number]));
+    const shown = entries.slice(0, 125).map((e) => numbers.get(e.id)!);
+    assert.deepEqual(shown.slice(0, 65), Array.from({ length: 65 }, (_, n) => 125 - n));
+    assert.deepEqual(shown.slice(65).sort((a, b) => a - b), Array.from({ length: 60 }, (_, n) => n + 1));
+    const times = entries.map((e) => e.at);
+    assert.deepEqual(times, [...times].sort().reverse());
+  } finally {
+    await db.delete(adminEvents)
+      .where(and(eq(adminEvents.actorUserId, ids.reader!), eq(adminEvents.eventType, "test")));
+  }
+});
+
+test("the record is for admins to read, and nobody can change it", async () => {
+  const [entry] = (await readRecord()).entries;
+  for (const [name, status] of [["visitor", 401], ["member", 403], ["reviewer", 403], ["listed", 403]] as const) {
+    for (const path of ["/api/admin/record", `/api/admin/record?before=${entry!.id}`]) {
+      const r = await call("GET", path, name);
+      assert.equal(r.status, status, `${name} ${path}`);
+      assert.deepEqual(Object.keys(JSON.parse(r.body)), ["message"], `${name} ${path}`);
+    }
+  }
+  assert.deepEqual(routes.filter((r) => /record|event/i.test(r.path) && forAdmins(r)).map((r) => `${r.method} ${r.path}`).sort(), [
+    "GET /api/admin/record", "POST /api/admin/network/test-append-event",
+  ]);
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    for (const path of ["/api/admin/record", `/api/admin/record/${entry!.id}`]) {
+      assert.equal((await call(method, path, "ann", {})).status, 404, `${method} ${path}`);
+    }
+  }
+  for (const before of ["nonsense", "%00", ids.ann!, `${entry!.id}&before=${entry!.id}`]) {
+    assert.equal((await call("GET", `/api/admin/record?before=${before}`, "ann")).status, 400, before);
+  }
+  // It no longer comes along with the summary, all at once.
+  assert.equal(JSON.parse((await call("GET", "/api/admin/summary", "ann")).body).adminEvents, undefined);
 });
