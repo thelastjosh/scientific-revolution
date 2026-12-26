@@ -1,7 +1,13 @@
 /** What someone reads when their invite didn't work. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inviteNotice } from "../client/src/features/onboarding/invite-notice";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { inviteNotice, inviteStands } from "../client/src/features/onboarding/invite-notice";
+import { OnboardingAuthCard } from "../client/src/features/onboarding/OnboardingAuthCard";
+
+// The page's build brings React along by itself. Here, the card looks for it.
+Object.assign(globalThis, { React });
 
 type State = Parameters<typeof inviteNotice>[0];
 const notice = (state: Partial<State>) =>
@@ -67,4 +73,43 @@ test("a page that brings its own invite doesn't send anyone to the person who se
     assert.match(text, /carry on without it/);
     assert.doesNotMatch(text, /person who sent it/);
   }
+});
+
+/** The sign-up form someone gets with an invite made out to Ada, who may not be them. */
+function form(state: Pick<State, "validity" | "used">) {
+  const stands = inviteStands(state);
+  const ada = { token: "made-up", firstName: "Ada", email: "ada@example.org", description: "Met Ada.", researchSummary: null };
+  const html = renderToStaticMarkup(
+    React.createElement(OnboardingAuthCard, {
+      inviteProfile: stands === "no" ? null : ada,
+      inviteEmailFixed: stands === "yes",
+      onLogin: async () => {},
+      onRegister: async () => {},
+    }),
+  );
+  const email = /<input[^>]*name="email"[^>]*>/.exec(html)![0];
+  return { html, email: /value="([^"]*)"/.exec(email)?.[1] ?? "", fixed: /readonly/i.test(email) };
+}
+
+test("without a working invite, people sign up with their own name and address", () => {
+  for (const validity of kinds) {
+    for (const used of [false, "asking", "unchecked"] as const) {
+      const { html, email, fixed } = form({ validity, used });
+      assert.deepEqual({ email, fixed }, { email: "", fixed: false }, validity);
+      assert.doesNotMatch(html, /Ada|invitation/, validity);
+    }
+  }
+});
+
+test("a working invite keeps its address in the form, and fixed", () => {
+  const { html, email, fixed } = form({ validity: "valid", used: false });
+  assert.deepEqual({ email, fixed }, { email: "ada@example.org", fixed: true });
+  assert.match(html, /value="Ada"/);
+  assert.match(html, /Your invitation is for this address/);
+});
+
+test("when we couldn't check the invite, its address is filled in but can be changed", () => {
+  const { html, email, fixed } = form({ validity: "unchecked", used: false });
+  assert.deepEqual({ email, fixed }, { email: "ada@example.org", fixed: false });
+  assert.doesNotMatch(html, /Your invitation is for this address/);
 });

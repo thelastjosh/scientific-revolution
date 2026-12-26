@@ -9,7 +9,7 @@ import { ProfileSummaryDrawer } from "./ProfileSummaryDrawer";
 import { InlineProfilePreview } from "./InlineProfilePreview";
 import { ProfilePreviewFollowUp } from "./ProfilePreviewFollowUp";
 import { shouldShowOnboardingBlock } from "./onboarding-intent";
-import { inviteNotice, type InviteSource } from "./invite-notice";
+import { inviteNotice, inviteStands, type InviteSource } from "./invite-notice";
 import { CV_ACCEPT, cvFileProblem } from "@shared/cv-file";
 import { shouldShowInChatProfilePreview } from "@shared/onboarding-interview-end";
 import {
@@ -129,8 +129,8 @@ export function HomeChatPanel({
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const [inviteFirstName, setInviteFirstName] = useState<string | null>(null);
-  const [inviteProfile, setInviteProfile] = useState<{
+  const [givenFirstName, setInviteFirstName] = useState<string | null>(null);
+  const [givenProfile, setInviteProfile] = useState<{
     token: string;
     creatorUserId?: string | null;
     organizationId?: string | null;
@@ -308,6 +308,9 @@ export function HomeChatPanel({
     // Until we know who is here, we can't tell if it was theirs.
     return authKnown ? false : "unchecked";
   };
+  const stands = inviteStands({ validity: inviteValidity, used: usedByThem() });
+  const inviteProfile = stands === "no" ? null : givenProfile;
+  const inviteFirstName = stands === "no" ? null : givenFirstName;
   const notice =
     ready && givenInvite !== null
       ? inviteNotice({
@@ -629,7 +632,7 @@ export function HomeChatPanel({
     setChatLoading(true);
     try {
       const { message } = await postOnboardingChat({
-        inviteToken: inviteToken ?? null,
+        inviteToken: stands === "no" ? null : inviteToken,
         entryOpeningLine,
         messages: history.map((m) => ({
           role: m.role,
@@ -994,6 +997,7 @@ export function HomeChatPanel({
                   <OnboardingAuthCard
                     mode={m.authCardMode}
                     inviteProfile={inviteProfile}
+                    inviteEmailFixed={stands === "yes"}
                     registerNamePrefill={m.authRegisterNamePrefill ?? null}
                     onLogin={async (email, password) => {
                       await completeLoginToDashboard(email, password);
@@ -1252,6 +1256,7 @@ export function HomeChatPanel({
           <OnboardingAuthCard
             mode="login"
             inviteProfile={inviteProfile}
+            inviteEmailFixed={stands === "yes"}
             registerNamePrefill={null}
             onLogin={completeLoginToDashboard}
             onRegister={createAccount}

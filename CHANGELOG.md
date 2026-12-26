@@ -18,6 +18,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - A note above the first message says that the invite doesn't work, why, and what you can do. There is one for each case: expired, already used, cancelled, or a link that isn't complete.
 - An invite that works no longer shows "INVITE STATUS: VALID", since there's nothing you need to do about it.
 - The fellowship page brings its own invite, so its note doesn't tell you to ask whoever sent it.
+- If you carry on without it, you start fresh: we don't greet you with the name on the invite, and you type your own name and email. Before, an invite someone else had used kept their address in the form, and you couldn't change it.
 - Which invites work hasn't changed.
 
 ## December 26, 2026 · You can zoom in on your phone

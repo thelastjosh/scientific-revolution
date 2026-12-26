@@ -20,6 +20,16 @@ const ASK = "Ask the person who sent it for a new one, or carry on without it.";
 const UNCHECKED =
   "We couldn't check your invite just now, so we don't know if it still works. Reload the page to try again, or carry on without it.";
 
+/**
+ * Whether to go by what the invite says about the person: their name, their email, the notes that
+ * came with it. Not once it has stopped working, unless they came in through it: someone else may
+ * have used it, and whoever carries on without it needs their own name and address.
+ */
+export function inviteStands({ validity, used }: Pick<InviteState, "validity" | "used">): "yes" | "no" | "unsure" {
+  if (validity === "valid" || used === true) return "yes";
+  return ["expired_time", "exhausted_uses", "revoked", "not_found"].includes(validity) ? "no" : "unsure";
+}
+
 /** Null when there is nothing to say. */
 export function inviteNotice({ validity, source, signedIn, used }: InviteState): string | null {
   if (validity === "valid") return null;
