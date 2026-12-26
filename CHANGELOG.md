@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Keep typing when you get a new role
+
+**Where it came from.** Reviewing "A fresh page when you sign in or out", below. When an admin gave you a role, your open page loaded again by itself, and anything half-written was gone.
+
+**What we weighed.**
+
+- *Asking first, or keeping the text.* Carrying text over to a new page means knowing about every box you can type in. Leaving the page as it is keeps all of them, so you choose when to move on.
+- *When a role is taken away.* The page still starts fresh at once, and what you were typing goes with it. We thought about keeping that text too, but it can sit next to things you may no longer see, and those have to go first.
+
+**What changed.**
+
+- If your new role opens more, the page stays as it is. A note at the top says what you can open now, and takes you there when you're ready.
+- Tasks you've found in a document keep the organization shown beside them.
+- If it opens less, or someone else signs in, the page starts fresh right away, as before.
+
 ## December 26, 2026 · You can zoom in on your phone
 
 **Where it came from.** Much of our text is small, and the site told phones not to let you make it bigger. On many Android phones, pinching did nothing at all.
