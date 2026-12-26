@@ -2,6 +2,23 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · The email with a task says what's true
+
+**Where it came from.** Reading the emails a volunteer gets, one after the other. Someone says yes on Sourceful, and the email with their task opens with the name of a product they have never heard of. It ends with "Replies are reviewed by your contact", but the person who posted the task only sees that a reply came. A volunteer could wait for an answer to a question nobody had read.
+
+**What we weighed.**
+
+- *Leaving out how replies work.* Shorter, but then people assume that someone reads them, as with any other email.
+- *Who gets these words.* A volunteer who said yes, a contact whose address the owner entered, and the owner, whose Telegram message uses them too. So the first line doesn't say "you said yes", and nothing in it is untrue for any of them.
+- *Whether owners should be able to read replies.* That isn't settled here. If the answer becomes yes, one sentence changes.
+
+**What changed.**
+
+- The first line says that the task comes through Sourceful, and which organization the person who posted it is in.
+- The end says what happens to a reply: it's kept with the task, if it comes within 90 days and from the address we wrote to. The person who posted the task sees that it came, but not what it says. If the organization uses a software agent here, that agent may get the words.
+- If you have a question or can't do the task after all, it asks you to tell the person who posted it directly too, if you know who they are.
+- No new email goes out, and the other emails are as they were.
+
 ## December 26, 2026 · A task's email isn't sent twice when our note about it is lost
 
 **Where it came from.** The review of "If our own record of an email can't be saved, the server log says so", below. When a task's email goes out, the task keeps a note of it. If that note couldn't be saved, putting the task back to draft and opening it again sent the volunteer the same email a second time.

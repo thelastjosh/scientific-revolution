@@ -21,10 +21,18 @@ export async function getCommTemplatesForOrg(organizationId: string) {
     organizationId,
     brandName: orgName,
     productName: "Sail",
+    // In the email with a task, for a volunteer or for the contact the owner entered. The task's owner gets the
+    // same words on Telegram, so they have to be true for all three. Replies stop counting when the reply
+    // address runs out (HANDOFF_TTL_MS in email/task-handoff-email.ts).
     firstContactEmail: {
       subjectPattern: `[${orgName}] Update regarding your task`,
-      openingLine: `You are receiving this message because ${orgName} uses Sail to coordinate work.`,
-      replyExpectation: "Reply to this email to add context or ask questions. Replies are reviewed by your contact.",
+      openingLine: `This task comes to you through Sourceful. Someone in ${orgName} posted it there.`,
+      replyExpectation: [
+        "If you reply to this task's email within 90 days, from the address it went to, your reply is kept with the task on Sourceful.",
+        "The person who posted the task can see there that a reply came, but that page doesn't show them what it says.",
+        `If ${orgName} uses a software agent on Sourceful, that agent may get what you wrote.`,
+        "If you have a question or can't do the task after all, and you know who posted it, please tell them directly too.",
+      ].join(" "),
     },
     coldInboundAutoReplySnippet:
       "We received your message. If you were trying to reach a Sail workspace, use the secure link we sent separately to connect this address to your account.",
