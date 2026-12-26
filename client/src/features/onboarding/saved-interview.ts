@@ -7,6 +7,13 @@
  */
 import { z } from "zod";
 import { linkDerivedProfileSchema } from "@shared/link-profile";
+import {
+  cvAddition,
+  linkAddition,
+  profileAdditionSchema,
+  withoutAddition,
+  type ProfileAddition,
+} from "./profile-additions";
 
 const PREFIX = "sr_interview:";
 const KEEP_FOR_MS = 24 * 60 * 60 * 1000;
@@ -37,9 +44,15 @@ const interviewSchema = z.object({
   cv: z
     .object({ fileName: z.string().nullable(), summary: z.string(), preview: z.string().nullable() })
     .nullable(),
+  /** Links and CVs that aren't on their profile yet. */
+  waiting: z.array(profileAdditionSchema),
 });
 
-const recordSchema = interviewSchema.extend({ savedAt: z.number() });
+const recordSchema = interviewSchema.extend({
+  savedAt: z.number(),
+  /** Missing from copies saved before December 26, 2026. */
+  waiting: interviewSchema.shape.waiting.optional(),
+});
 
 export type SavedInterview = z.infer<typeof interviewSchema>;
 
@@ -94,7 +107,12 @@ export function loadInterview(
       return null;
     }
     const { savedAt: _savedAt, ...interview } = parsed.data;
-    return putUnansweredBack(interview);
+    const { linkProfile, cv } = interview;
+    const waiting = interview.waiting ?? [
+      ...(linkProfile ? [linkAddition(linkProfile)] : []),
+      ...(cv ? [cvAddition(cv.fileName, cv.summary)] : []),
+    ];
+    return putUnansweredBack({ ...interview, waiting });
   } catch {
     return null;
   }
@@ -118,6 +136,23 @@ export function claimSavedInterviews(userId: string, storage = tabStorage()): vo
     } catch {
       /* storage is blocked */
     }
+  }
+}
+
+/** It's on their profile now. Goes straight to the saved copy, because the chat may have closed since. */
+export function forgetWaiting(
+  inviteToken: string | null,
+  addition: ProfileAddition,
+  storage = tabStorage(),
+): void {
+  const key = PREFIX + (inviteToken ?? "");
+  try {
+    const parsed = recordSchema.safeParse(JSON.parse(storage?.getItem(key) ?? ""));
+    if (!parsed.success || !parsed.data.waiting) return;
+    const waiting = withoutAddition(parsed.data.waiting, addition);
+    storage?.setItem(key, JSON.stringify({ ...parsed.data, waiting }));
+  } catch {
+    /* nothing saved, or storage is blocked */
   }
 }
 
