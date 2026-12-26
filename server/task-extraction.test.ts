@@ -1125,6 +1125,7 @@ test("leaves out what isn't a task", () => {
     "Ana will take Friday off, she needs a rest. Ana will take Friday off so she can rest.",
     "Ana will take Friday off and be back on Monday. Ana will take Friday off and will be back on Monday. Ana will take Friday off and Monday.",
     "Ana will take Friday off, sadly. Ana will take Friday off to spend time with her kids. Ana will take Friday off and go to Spain.",
+    "Ana will take Friday off for her best friend's birthday. Ana will take Friday off, most likely. Ana will take Friday off to visit family in Spain.",
     "Ana said she will take a nice long break. Ana said she will take some well deserved time off.",
     "You must get cold. You must get cold in that hall. You must get tired of it.",
     "You must be 18.",
@@ -1220,7 +1221,7 @@ test("work that only sounds like personal news is still a task", () => {
   assert.equal(only("I'll take Friday off and will send the slides.").title, "Send the slides");
 });
 
-test("a job we can't read beside someone's time off keeps the whole line, unticked", () => {
+test("a job we can't read beside someone's time off keeps the whole line, unticked and for nobody yet", () => {
   for (const line of [
     "Take Friday off and bake the cakes on Saturday",
     "Take Friday off, sand the benches",
@@ -1232,13 +1233,23 @@ test("a job we can't read beside someone's time off keeps the whole line, untick
     "Take Friday off or send the slides",
     "Take Friday off and on Tuesday send the slides",
     "Take Friday off and care for the garden",
+    "Take Friday off with Bo to run the stall",
+    "Take Friday off in May with Bo to run the stall",
+    "Take Friday off with the kitchen team to cover the desk",
+    "Take Friday off, with Bo to cover the desk",
+    "Take Friday off, the slides to be sent by Bo",
+    "Take Friday off, desk to be covered by Bo",
+    "Take Friday off, so the slides need sending on Thursday",
+    "Take Friday off, so we need cover for the desk",
+    "Take Friday off, so we need someone on the desk",
+    "Take Friday off (Bo to cover the desk)",
     "Take Friday off and Zed will bake the cakes",
     "Take Friday off and the volunteers will bake the cakes",
   ]) {
     for (const start of ["Ana will", "Ana said she will"]) {
       const text = `Present: Ana, Bo\n\n${start} t${line.slice(1)}.`;
       const task = only(text);
-      assert.deepEqual([task.title, task.assignee, task.confidence], [line, "Ana", "low"], text);
+      assert.deepEqual([task.title, task.assignee, task.confidence], [line, null, "low"], text);
     }
   }
 });
@@ -1247,7 +1258,7 @@ test("someone else's job beside time off is theirs, not for the person who is aw
   for (const away of ["Ana will take Friday off", "Ana said she will take Friday off", "I'll take Friday off"]) {
     for (const [cover, who] of [
       [" and Femi to cover the desk", "Femi"], [", Femi to cover the desk", "Femi"], [" - Bo to cover the desk", "Bo"],
-      [" so Bo will cover the desk", "Bo"], [" and the kitchen team to cover the desk", "the kitchen team"],
+      [" so Bo will cover the desk", "Bo"], [" for Femi to cover the desk", "Femi"], [" and the kitchen team to cover the desk", "the kitchen team"],
       [" and someone needs to cover the desk", null], [", please cover the desk", null],
     ] as const) {
       const text = `Present: Ana, Bo, Femi\n\n${away}${cover}.`;

@@ -544,7 +544,7 @@ const SAID = words("said says mentioned confirmed promised agreed told");
 const NOT_A_JOB =
   /^(?:go (?!through\b|over\b|and\b)|(?:start|stop|finish|move|run|walk|return|close|open) (?:in|on|at|to|late|later|early|soon|home|back|again|next|this|from|around)\b|meet (?!with\b)|turn \d)/i;
 /** What can come after time off. "Take the day off the rota" and "take the holiday rota" are jobs. */
-const NOT_A_THING = String.raw`(?=[^\p{L}\d\s'’-]|$|[-–—]{2}| [-–—] | (?:and|but|or|so|then|soon|again|early|late|later|today|tomorrow|in|on|at|by|before|after|until|when|while|with|for|because|since|as|if|during|over|around|together|instead|(?:this|next) (?:\p{L}{1,20} )?(?:day|week|weekend|month|term|year|time|spring|summer|autumn|winter|${DAY}|${MONTH}))(?![\p{L}\d])| to (?!(?:the|a|an|our|my|your|his|her|their) ))`;
+const NOT_A_THING = String.raw`(?=[^\p{L}\d\s'’-]|$|[-–—]{2}| [-–—] | \(| (?:and|but|or|so|then|soon|again|early|late|later|today|tomorrow|in|on|at|by|before|after|until|once|when|while|with|for|because|since|as|if|during|over|around|together|instead|(?:this|next) (?:\p{L}{1,20} )?(?:day|week|weekend|month|term|year|time|spring|summer|autumn|winter|${DAY}|${MONTH}))(?![\p{L}\d])| to (?!(?:the|a|an|our|my|your|his|her|their) ))`;
 const A_FEW = String.raw`(?:a|an|the|some|any|his|her|their|my|our|this|next|another|few|couple|lot|bit|rest|all|most|much|more|of|whole|entire|full|half|extra|long|first|last|one|two|three|four|five|six|ten|\d{1,2}|nice|well|earned|deserved|much-needed|well-earned|well-deserved|unpaid)`;
 const DAYS = String.raw`(?:time|hours?|mornings?|afternoons?|evenings?|nights?|days?|weeks?|weekends?|months?|terms?|semesters?|years?|(?:${CALENDAR}|${DAY}|${MONTH})(?: (?:and|to|or) (?:${CALENDAR}|${DAY}|${MONTH}))?(?: (?:morning|afternoon|evening))?|the \d{1,2}(?:st|nd|rd|th))`;
 /** "Take some time off to rest", "take Friday off", but not "take Friday off the rota". */
@@ -596,42 +596,75 @@ const OWN = words("his her their my");
 const mayBeAJob = (token: Token | undefined) =>
   token !== undefined && (isVerb(token) || (token.word.length > 2 && LOWER_WORD.test(token.word) && !NOT_ACTIONS.has(token.lower) && !OWN_TIME.has(token.lower)));
 
-/** "Covers the desk", "sending our slides", "care for the garden". */
-function worksOn(token: Token, next: Token | undefined, afterNext: Token | undefined): boolean {
-  const { lower } = token;
-  const verb = VERBS.has(lower) || lower === "care" || lower === "study" || plainVerb(token) !== null ||
-    (lower.endsWith("s") && (VERBS.has(lower.slice(0, -1)) || VERBS.has(lower.slice(0, -2))));
-  const object = ["for", "on", "after", "with"].includes(next?.lower ?? "") && ["care", "look", "work", "help"].includes(lower) ? afterNext : next;
-  return verb && (object?.lower === "the" || object?.lower === "our");
+/** Who, when and why, beside someone's own news. With only these, there is nothing to do in the line. */
+const PLAIN = words(`
+  a an the some any this that these those next last first second third all most rest more much few couple lot bit of whole half other
+  one two three four five six ten both every each same again too also only just then so and or but plus
+  on in at by from to for with without after before until till during over around since as when while because if though although once about
+  he she they i it it's he's she's is are was be been being will would can could should has have had having need needs wants want
+  not back off out away home here there abroad together alone early earlier late later soon now ago long least
+  day days week weeks weekend weekends month months year years hour hours morning mornings afternoon afternoons evening evenings night
+  nights noon midnight term terms semester time date today tomorrow tonight yesterday spring summer autumn winter easter christmas new
+  holiday holidays break leave maybe possibly perhaps probably likely hopefully sadly unfortunately finally thanks thank you sorry everyone
+  go going come coming get getting take taking return returning stay staying see seeing visit visiting look looking spend spending move
+  moving rest resting relax recover recharge sleep travel travelling fly flying hiking camping skiing swimming celebrate study studying care caring attend start finish
+  end good better well tired ill sick unwell poorly busy exhausted nice little
+  work school college uni university house family friend friends kids children baby parents mum mom dad mother father sister brother
+  partner wife husband son daughter grandma grandad doctor dentist hospital appointment surgery operation wedding funeral birthday
+  anniversary honeymoon exam exams revision health personal reasons sun sea beach air fresh sabbatical course job`);
+/** "Her best friend's wedding": these have another word behind them. */
+const HER_BIG = words("best old big older younger little final own new dear next first last whole");
+const A_DAY = new RegExp(`^(?:${DAY}|${MONTH})s?$`, "i");
+
+/** Is this only about when and why, from one token to another? Names of people we know never are. */
+function isPlain(tokens: Token[], from: number, to: number, people: People): boolean {
+  let refused = false;
+  for (let i = from; i < to; i += 1) {
+    const { word, lower, raw } = tokens[i]!;
+    const before = tokens[i - 1]?.lower ?? "";
+    const mine = OWN.has(before) || (OWN.has(tokens[i - 2]?.lower ?? "") && (HER_BIG.has(before) || before.endsWith("'s")));
+    // "To Spain", "at Hillside".
+    const place = looksLikeName(word) && ["to", "in", "at", "from", "around", "near"].includes(before);
+    const plain = !word || PLAIN.has(lower) || OWN.has(lower) || /^\d/.test(word) || A_DAY.test(word) || mine || place;
+    // "And won't send the slides".
+    if (/^(?:not|never|cannot|without)$|n't$/.test(lower)) refused = true;
+    else if (people.known.has(lower) || (!plain && !refused)) return false;
+    if (/[,;:.!?–—]$/.test(raw) || ["and", "but", "so", "then"].includes(lower)) refused = false;
+  }
+  return true;
 }
 
 interface Job {
   verb: number;
   sure: boolean;
-  /** The news may come with a job for someone else. If we don't find that one, we keep this line. */
+  /** Something else is said beside the news. If we find no other job in it, we keep the line, without an owner. */
   spare?: true;
+  /** We can't tell whose job it is, and the person who is away shouldn't get it by mistake. */
+  nobody?: true;
 }
 
 /**
  * Where the job starts, or null when personal news is all it says. "Take Friday off and send the slides on
  * Monday" still has a job in it. If there may be one we can't read ("and bake the cakes"), the whole line stays.
- * With `plan`, starting work may be the plan rather than news: "the painters will start work on Monday". The
+ * It's only left out when nothing but when and why is left. With `plan`, starting work may be the plan rather than news: "the painters will start work on Monday". The
  * caller checks NOT_A_JOB, because "I'll go to the shop" does count.
  */
-function readJob(text: string, tokens: Token[], verb: number, plan = false): Job | null {
+function readJob(text: string, tokens: Token[], verb: number, people: People, plan = false): Job | null {
   const from = tokens[verb]!.start;
   const rest = text.slice(from, from + 200);
   const news = readNews(rest);
   if (news === "no") return { verb, sure: true };
   if (news === "maybe" || (plan && WORK_OR_SCHOOL.test(rest))) return { verb, sure: false };
-  const whole = { verb, sure: false };
+  const whole: Job = { verb, sure: false, nobody: true };
   const end = from + (PERSONAL_NEWS.exec(rest) ?? WORK_OR_SCHOOL.exec(rest))![0].length;
   const joins = (n: number) => /[,;:–—-]$/.test(tokens[n - 1]!.raw) || ["and", "then", "but", "so", "plus"].includes(tokens[n]!.lower);
+  let tail = verb + 1;
+  while (tokens[tail] && tokens[tail]!.start < end) tail += 1;
   let first = true;
-  for (let j = verb + 1; j < tokens.length && j < verb + 40; j += 1) {
-    if (tokens[j]!.start < end) continue;
+  for (let j = tail; j < tokens.length && j < verb + 40; j += 1) {
     if (["because", "since", "as", "if", "when", "until"].includes(tokens[j]!.lower)) first = false;
-    const purpose = first && tokens[j]!.lower === "to";
+    // "With Bo to run the stall" is for Bo.
+    const purpose = first && tokens[j]!.lower === "to" && isPlain(tokens, tail, j, people);
     if (!purpose && !joins(j)) continue;
     if (!purpose) first = false;
     let next = j;
@@ -652,17 +685,9 @@ function readJob(text: string, tokens: Token[], verb: number, plan = false): Job
       if (GET_REST.test(more) || NOT_A_JOB.test(more) || readNews(more) !== "no" || (purpose && (ends || own || OWN.has(object)))) continue;
       return isVerb(word) && !ends ? { verb: next, sure: promised?.kind === "will" } : whole;
     }
-    // "And Femi to cover the desk", "and the volunteers will bake": someone else's.
-    for (let k = next; k < next + 5 && tokens[k] && (k === next || !joins(k)); k += 1) {
-      const theirs = readPromise(tokens, k);
-      if (theirs && mayBeAJob(tokens[theirs.verb])) return { ...whole, spare: true };
-    }
   }
-  // "While Bo covers the desk", "after sending the slides", "or send the slides": not sure who does it, or when.
-  // A question is read as a request.
-  const work = !text.endsWith("?") && tokens.slice(verb + 1, verb + 40).some((token, n, tail) =>
-    token.start >= end && worksOn(token, tail[n + 1], tail[n + 2]) && !/^(?:not|never|cannot|without)$|n't$/.test(tail[n - 1]?.lower ?? ""));
-  return work ? { ...whole, spare: true } : null;
+  // "And the volunteers will bake", "while Bo covers the desk", "the slides to be sent by Bo". A question is read as a request.
+  return text.endsWith("?") || isPlain(tokens, tail, Math.min(tokens.length, tail + 60), people) ? null : { ...whole, spare: true };
 }
 
 /** "You must find it hard" and "you must think we're slow" are guesses about someone. */
@@ -702,7 +727,7 @@ const FOR_ME = /^\S+ (?:\S+ ){0,4}(?:me|us)(?![\w'’])/i;
 const RULE_FOR = words("to if when whenever once unless where wherever");
 
 /** "You need to send me the form", "Pia, you'll need to choose a part", "you must sign it by Friday". */
-function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who: string; next: number; known: boolean } | null): { job: Job; signal: Omit<Signal, "title"> } | null {
+function readYouNeed(text: string, tokens: Token[], people: People, i: number, addressed: { who: string; next: number; known: boolean } | null): { job: Job; signal: Omit<Signal, "title"> } | null {
   const before = tokens[i - 1];
   const comma = before !== undefined && /[,:;)–—-]$/.test(before.raw);
   const opener = !before || comma || /^(?:so|and|but|then|also|now|today|tomorrow)$/.test(before.lower) || (i === 1 && opensSentence(before.lower));
@@ -716,7 +741,7 @@ function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who:
   if (!must && (tokens[need]?.lower !== "need" || tokens[need + 1]?.lower !== "to")) return null;
   const first = skipFillers(tokens, need + (must ? 1 : 2));
   if (!isVerb(tokens[first]) || (must && MUST_BE_SO.test(text.slice(tokens[first]!.start, tokens[first]!.start + 60)))) return null;
-  const job = NOT_A_JOB.test(text.slice(tokens[first]!.start, tokens[first]!.start + 60)) ? null : readJob(text, tokens, first);
+  const job = NOT_A_JOB.test(text.slice(tokens[first]!.start, tokens[first]!.start + 60)) ? null : readJob(text, tokens, first, people);
   if (!job) return null;
   const { verb } = job;
   const rest = text.slice(tokens[verb]!.start, tokens[verb]!.start + 200);
@@ -739,8 +764,9 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
   const hits: Array<{ from: number; verb: number; signal: Omit<Signal, "title"> }> = [];
   let spare: { at: number; hit: (typeof hits)[number] } | null = null;
   const add = (job: Job, hit: (typeof hits)[number]) => {
-    if (job.spare) spare ??= { at: hits.length, hit };
-    else hits.push(hit);
+    const signal = job.nobody ? { ...hit.signal, who: null, reason: "It says someone is away, and there may be something to do beside that." } : hit.signal;
+    if (job.spare) spare ??= { at: hits.length, hit: { ...hit, signal } };
+    else hits.push({ ...hit, signal });
   };
   const topic = tokens.slice(0, 4).findIndex((t) => t.raw.endsWith(":"));
   const subject = readOwner(tokens, topic + 1, people);
@@ -752,7 +778,7 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
     const asked = i > 0 && ["asked", "ask", "need", "needs", "for", "want", "wants"].includes(tokens[i - 1]!.lower);
 
     if (lower === "you") {
-      const need = readYouNeed(text, tokens, i, subject);
+      const need = readYouNeed(text, tokens, people, i, subject);
       if (!need) continue;
       add(need.job, { from: i, verb: need.job.verb, signal: need.signal });
       i = need.job.verb;
@@ -764,7 +790,7 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
       const promise = readPromise(tokens, i + 1);
       if (!promise || (promise.kind === "to") !== (lower === "me") || !isVerb(tokens[promise.verb])) continue;
       if (PRONOUNS.has(lower) && (hits.length > 0 || promise.kind !== "will")) continue;
-      const job: Job | null = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, !me);
+      const job: Job | null = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, people, !me);
       if (!job) { i = promise.verb; continue; }
       const who = me ? speaker : null;
       const soft = promise.kind === "should" || promise.kind === "can";
@@ -798,7 +824,7 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
       const would = tokens[said.next]?.lower === "would";
       const promise = would ? { verb: skipFillers(tokens, said.next + 1), kind: "will" } : readPromise(tokens, said.next);
       const verb = promise?.kind === "will" ? tokens[promise.verb] : undefined;
-      const job = verb && isVerb(verb) && !text.endsWith("?") && !NOT_A_JOB.test(text.slice(verb.start, verb.start + 60)) ? readJob(text, tokens, promise!.verb) : null;
+      const job = verb && isVerb(verb) && !text.endsWith("?") && !NOT_A_JOB.test(text.slice(verb.start, verb.start + 60)) ? readJob(text, tokens, promise!.verb, people) : null;
       if (job) {
         // One person and "they" could be about someone else.
         const sure = owner.known && !would && (said.pronoun !== "they" || / and |^the /.test(owner.who));
@@ -815,7 +841,7 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
     const fits = isVerb(verb) || (anyVerb && verb !== undefined && verb.word.length > 2 && LOWER_WORD.test(verb.word) && !NOT_ACTIONS.has(verb.lower));
     if (!promise || !fits) continue;
     // "Ana to take Friday off" was written down as something to do.
-    const job: Job | null = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, true);
+    const job: Job | null = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, people, true);
     if (!job) { i = promise.verb; continue; }
     const soft = promise.kind === "should" || promise.kind === "can";
     add(job, {
