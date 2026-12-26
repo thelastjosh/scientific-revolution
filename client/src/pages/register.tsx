@@ -57,7 +57,7 @@ export default function RegisterPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            {submitError ? <AuthError message={submitError} /> : null}
+            <AuthError message={submitError} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="firstName">First name</Label>

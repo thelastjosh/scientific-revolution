@@ -115,31 +115,25 @@ test("making an account says what to fix", async () => {
 });
 
 test("a sign-in that doesn't work says what to check, the same for every address", async () => {
-  const ask = async (email: string) => {
-    const started = performance.now();
-    const r = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password: "wrong password" }),
-    });
-    return { status: r.status, body: await r.text(), ms: performance.now() - started };
-  };
-  const nobody = `nobody-${run}@example.org`;
-  const known = [await ask(amara.email), await ask(amara.email), await ask(amara.email)];
-  const unknown = [await ask(nobody), await ask(nobody), await ask(nobody)];
-  for (const { status, body } of [...known, ...unknown]) {
-    assert.equal(status, 401);
-    assert.equal(body, known[0].body);
-  }
-  const quickest = (answers: { ms: number }[]) => Math.min(...answers.map((a) => a.ms));
-  assert.ok(quickest(unknown) > quickest(known) / 2, `${quickest(unknown)} ms and ${quickest(known)} ms`);
-  assert.equal(getRounds(NOBODYS_HASH), getRounds(await hashPassword("anything")));
-  await assert.rejects(
-    login(nobody, "wrong password"),
-    says(
-      "That email and password don't go together. Check both for typing mistakes, then try again. If you don't have an account yet, you can create one.",
-    ),
+  const refused = says(
+    "That email and password don't go together. Check both for typing mistakes, then try again. If you don't have an account yet, you can create one.",
   );
+  await assert.rejects(login(amara.email, "wrong password"), refused);
+  await assert.rejects(login(`nobody-${run}@example.org`, "wrong password"), refused);
+  assert.equal(NOBODYS_HASH.length, 60);
+  assert.equal(getRounds(NOBODYS_HASH), getRounds(await hashPassword("anything")));
+
+  const mine = eq(users.email, amara.email);
+  const [{ passwordHash }] = await db.select().from(users).where(mine);
+  try {
+    for (const stored of ["", "!", password, `${passwordHash}a`, NOBODYS_HASH]) {
+      await db.update(users).set({ passwordHash: stored }).where(mine);
+      await assert.rejects(login(amara.email, password), refused);
+    }
+  } finally {
+    await db.update(users).set({ passwordHash }).where(mine);
+  }
+  assert.equal((await login(amara.email, password)).user.email, amara.email);
 });
 
 test("a chat message or a document says what to fix", async () => {

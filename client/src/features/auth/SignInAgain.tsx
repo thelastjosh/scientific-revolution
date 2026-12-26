@@ -66,7 +66,7 @@ export function SignInAgain({
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            {error ? <AuthError message={error} /> : null}
+            <AuthError message={error} />
             <div className="space-y-2">
               <Label htmlFor="again-email">Email</Label>
               <Input

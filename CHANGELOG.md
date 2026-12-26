@@ -10,7 +10,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - *One answer for everyone.* The words are the same for every address, so they can't be used to find out who has an account. That's why they also say that you can create one.
 - *What we can't offer yet.* There is no way to reset a password today, so the message doesn't hint at one.
-- *Read out once.* We could announce the message or move to it. Moving to it does both: it is read out, it's in view on a phone, and on the sign-in page the next Tab takes you to your email.
+- *Read out once.* We could announce the message or move to it. Moving to it does both: it is read out, it's in view on a phone, and on the sign-in page the next Tab takes you to your email. If you're already typing again when it arrives, you stay where you are, and it's only read out.
 
 **What changed.**
 

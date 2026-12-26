@@ -229,12 +229,10 @@ export function OnboardingAuthCard({
           ) : null}
         </TabsContent>
       </Tabs>
-      {submitError ? (
-        <AuthError
-          message={submitError}
-          className="text-xs font-normal rounded-none border-destructive/40 px-2 py-1.5"
-        />
-      ) : null}
+      <AuthError
+        message={submitError}
+        className="text-xs font-normal rounded-none border-destructive/40 px-2 py-1.5"
+      />
     </div>
   );
 }

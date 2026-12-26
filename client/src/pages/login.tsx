@@ -49,7 +49,7 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            {submitError ? <AuthError message={submitError} /> : null}
+            <AuthError message={submitError} />
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
