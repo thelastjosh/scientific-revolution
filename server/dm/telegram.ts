@@ -3,8 +3,9 @@ import type { Express } from "express";
 import { telegramAdapter } from "../connectors/adapters/telegram-adapter";
 import { mayWrite } from "../db";
 import { downloadTelegramDocument, MAX_DM_ATTACHMENT_BYTES } from "./attachment";
-import { connectTelegram, createConnectToken } from "./connect";
+import { connectTelegram, createConnectToken, isTelegramConnected } from "./connect";
 import { processInboundDm } from "./core";
+import { claimNotice, markDelivery } from "./store";
 
 const CONNECT_CMD_RE = /^\/start(?:@[A-Za-z0-9_]+)?\s+connect_(\S+)$/i;
 const BARE_START_CMD_RE = /^\/start(?:@[A-Za-z0-9_]+)?$/i;
@@ -79,7 +80,7 @@ async function handleTelegramUpdate(update: TelegramUpdate, secret: string, botT
   const eventId = String(update.update_id);
   const send = (text: string) => telegramAdapter.sendText({ address: chatId, text });
   const rawText = (message.text ?? message.caption ?? "").trim();
-  const connect = CONNECT_CMD_RE.exec(rawText);
+  const connect = message.text && CONNECT_CMD_RE.exec(rawText);
   if (connect) {
     const label = message.from.username ? "@" + message.from.username : "Telegram";
     const saved = await connectTelegram(connect[1], secret, eventId, chatId, label);
@@ -94,18 +95,29 @@ async function handleTelegramUpdate(update: TelegramUpdate, secret: string, botT
   if (process.env.TELEGRAM_ONBOARDING_ENABLED?.trim() !== "true" ||
       !/^https:\/\/[\w.-]+(:\d+)?$/.test(appBaseUrl)) return;
 
-  const text = BARE_START_CMD_RE.test(rawText) ? "Hi, I'd like to start my Sourceful interview." : rawText;
-  if (text.startsWith("/")) return;
   const doc = message.document;
+  if (!rawText && !doc) return;
+  async function notifyOnce(kind: "member_reply" | "unsupported_cv", text: string) {
+    const event = await claimNotice(chatId, eventId, kind);
+    if (event) await markDelivery(event, (await send(text)).ok);
+  }
+
+  if (await isTelegramConnected(chatId)) {
+    return notifyOnce("member_reply",
+      `Replies here won’t reach your task contact. Please follow up on your Sourceful dashboard at ${appBaseUrl}/dashboard`);
+  }
+
   const filename = doc?.file_name?.trim() ?? "";
   const fileId = doc?.file_id;
-  const attachment = fileId && /\.(pdf|docx)$/i.test(filename) &&
-    (doc.file_size == null || (doc.file_size > 0 && doc.file_size <= MAX_DM_ATTACHMENT_BYTES))
-    ? { filename, download: () => downloadTelegramDocument(botToken, fileId) }
-    : undefined;
-  if (!text && !attachment) return;
+  if (doc && (!fileId || !/\.(pdf|docx)$/i.test(filename) ||
+      (doc.file_size != null && (doc.file_size <= 0 || doc.file_size > MAX_DM_ATTACHMENT_BYTES)))) {
+    return notifyOnce("unsupported_cv", "Please send your CV as a PDF or DOCX up to 4 MiB, or share the highlights in a message.");
+  }
+  const text = BARE_START_CMD_RE.test(rawText) ? "Hi, I'd like to start my Sourceful interview." : rawText;
+  if (!doc && text.startsWith("/")) return;
   await processInboundDm({
-    channel: "telegram", chatId, eventId, send, appBaseUrl, attachment,
+    channel: "telegram", chatId, eventId, send, appBaseUrl,
+    attachment: fileId ? { filename, download: () => downloadTelegramDocument(botToken, fileId) } : undefined,
     content: text.slice(0, 8000) || "I attached my CV.",
     defaultInviteToken: process.env.TELEGRAM_ONBOARDING_DEFAULT_INVITE_TOKEN?.trim() || null,
   });

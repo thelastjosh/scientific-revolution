@@ -28,6 +28,15 @@ export type InboundDm = {
   defaultInviteToken: string | null;
 };
 
+// A notice needs the same protection against duplicate deliveries as an interview turn.
+export async function claimNotice(chatId: string, eventId: string, eventType: "member_reply" | "unsupported_cv") {
+  if (!mayWrite()) return;
+  const [event] = await getDb()!.insert(dmEvents).values({
+    channel: "telegram", externalEventId: eventId, senderId: chatId, eventType,
+  }).onConflictDoNothing().returning({ id: dmEvents.id });
+  return event?.id;
+}
+
 // Commit the incoming message before downloading a CV or calling the model.
 export async function claimTurn({ channel, chatId, eventId, content, defaultInviteToken }: InboundDm) {
   if (!mayWrite()) return;

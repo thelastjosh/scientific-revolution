@@ -25,7 +25,7 @@ export async function processInboundDm(input: InterviewMessage) {
       turn.messages[turn.messages.length - 1].content += "\n\nCV excerpt:\n" + summary;
     } catch {
       turn.messages[turn.messages.length - 1].content += "\n\n[CV unreadable]";
-      note = "I couldn’t read that CV. You can share the highlights in a message.\n\n";
+      note = "I couldn’t read that CV. Please send a PDF or DOCX up to 4 MiB, or share the highlights in a message.\n\n";
     }
   }
 

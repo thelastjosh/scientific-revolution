@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, test } from "node:test";
 import { eq, inArray, sql } from "drizzle-orm";
 import express from "express";
-import { channelCredentials, dmConnectTokens, dmEvents, dmInterviews, onboardingInvites, users } from "@shared/schema";
+import { channelCredentials, dmConnectTokens, dmEvents, dmInterviews, networkTasks, onboardingInvites, organizations, users } from "@shared/schema";
 import { hashPassword } from "./auth";
 import { getDb } from "./db";
 
@@ -151,7 +151,7 @@ after(async () => {
   globalThis.fetch = realFetch;
   server?.close();
   upstream?.close();
-  const ids = Array.from({ length: 6 }, (_, i) => String(chat + i));
+  const ids = Array.from({ length: 8 }, (_, i) => String(chat + i));
   await db.delete(dmEvents).where(inArray(dmEvents.senderId, ids));
   await db.delete(dmInterviews).where(inArray(dmInterviews.externalChatId, ids));
   await db.delete(onboardingInvites).where(eq(onboardingInvites.token, invite));
@@ -237,6 +237,57 @@ test("Signed links expire in ten minutes, are replaced on request and work just 
   assert.equal((await post("/api/connectors/mine/telegram", {}, { cookie }, "DELETE")).status, 200);
   await deliver(update(pending));
   assert.deepEqual(await mine(), []);
+});
+
+test("A connected member’s task reply goes to the dashboard, never into an interview", async () => {
+  process.env.TELEGRAM_ONBOARDING_ENABLED = "true";
+  const id = chat + 6;
+  const organizationId = "org-" + run;
+  const taskId = "task-" + run;
+  await db.insert(organizations).values({ id: organizationId, name: "Local Gardens" });
+  try {
+    await deliver(update(await link(), id));
+    await db.insert(networkTasks).values({
+      id: taskId, ownerUserId: userId, organizationId, title: "Plant trees", description: "Bring a spade.",
+    });
+    const opened = await post("/api/tasks/" + taskId, { status: "open" }, { cookie }, "PUT");
+    assert.equal(opened.status, 200);
+    assert.match(sent[1].text, /\[Task\] Plant trees/);
+    const reply = update("Yes, who do I talk to?", id, { reply_to_message: { message_id: 2 } });
+    await deliver(reply);
+    await deliver(reply);
+    assert.deepEqual(calls, Array(3).fill("POST " + sendPath));
+    assert.doesNotMatch(sent[1].text, /reply to this email/i);
+    assert.match(sent[1].text, /dashboard/i);
+    assert.equal(sent[2].chat_id, String(id));
+    assert.match(sent[2].text, /https:\/\/example\.org\/dashboard/);
+    assert.deepEqual(await db.select().from(dmInterviews).where(eq(dmInterviews.externalChatId, String(id))), []);
+  } finally {
+    await post("/api/connectors/mine/telegram", {}, { cookie }, "DELETE");
+    await db.delete(networkTasks).where(eq(networkTasks.id, taskId));
+    await db.delete(organizations).where(eq(organizations.id, organizationId));
+  }
+});
+
+test("Oversized and unsupported CVs get one clear answer with or without a caption", async () => {
+  process.env.TELEGRAM_ONBOARDING_ENABLED = "true";
+  const id = chat + 7;
+  for (const document of [
+    { file_id: "large", file_name: "CV.pdf", file_size: 6 * 1024 * 1024 },
+    { file_id: "old", file_name: "CV.doc", file_size: 1234 },
+  ]) {
+    for (const caption of [undefined, "Here is my CV"]) {
+      const body = update("", id, { text: undefined, document, caption });
+      await deliver(body);
+      await deliver(body);
+    }
+  }
+  assert.deepEqual(calls, Array(4).fill("POST " + sendPath));
+  for (const reply of sent) {
+    assert.equal(reply.chat_id, String(id));
+    assert.match(reply.text, /PDF or DOCX.*4 MiB/);
+  }
+  assert.deepEqual(await db.select().from(dmInterviews).where(eq(dmInterviews.externalChatId, String(id))), []);
 });
 
 test("A CV reaches the next turn once and the private web link lasts seven days for the same invite", async () => {

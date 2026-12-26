@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
-import { dmConnectTokens, dmEvents } from "@shared/schema";
+import { and, eq, gt, isNull, like } from "drizzle-orm";
+import { channelCredentials, dmConnectTokens, dmEvents } from "@shared/schema";
+import { telegramAdapter } from "../connectors/adapters/telegram-adapter";
 import { upsertUserConnector } from "../connectors/connector-service";
 import { getDb, mayWrite } from "../db";
 
@@ -26,9 +27,24 @@ export async function createConnectToken(userId: string, secret: string) {
 
 export async function revokeTelegramLink(userId: string) {
   if (!mayWrite()) return;
-  await getDb()!.delete(dmConnectTokens).where(and(
-    eq(dmConnectTokens.userId, userId), eq(dmConnectTokens.provider, provider),
-  ));
+  try {
+    await getDb()!.delete(dmConnectTokens).where(and(
+      eq(dmConnectTokens.userId, userId), eq(dmConnectTokens.provider, provider),
+    ));
+  } catch (error) {
+    // Before migration 0015 there are no pending links to revoke. Members can still opt out.
+    if ((error as { code?: string }).code !== "42P01") throw error;
+  }
+}
+
+export async function isTelegramConnected(chatId: string) {
+  // Narrow the candidates in Postgres, then compare the complete ID using the adapter's parser.
+  const rows = await getDb()!.select({ ref: channelCredentials.credentialRef })
+    .from(channelCredentials).where(and(
+      eq(channelCredentials.provider, provider), eq(channelCredentials.status, "active"),
+      like(channelCredentials.credentialRef, `%${chatId}%`),
+    ));
+  return rows.some(({ ref }) => telegramAdapter.parseCredentialRef(ref)?.chatId === chatId);
 }
 
 export async function connectTelegram(

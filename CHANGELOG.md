@@ -8,7 +8,9 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What we weighed.** We tried keeping the box for that number alongside a link. A mistyped number could send a task to someone else. When you tap Start, the bot can tell which chat is yours, so we took the box out. We kept sign-up on the web so you can read over the conversation before you join.
 
-**What changed.** Choose **Connect Telegram** in Connectors and tap **Start**. The dashboard lets you know when you're connected. If the organizers turn on interviews, you can also tell the bot about yourself in a private chat, share a CV and follow a private link to finish on Sourceful within seven days.
+**What changed.** Choose **Connect Telegram** in Connectors and tap **Start**. The dashboard lets you know when you're connected. If the organizers turn on interviews, newcomers can share a CV in a private chat and follow a private link to finish on Sourceful within seven days.
+
+**What we caught in review.** Replying to a task started an interview, so the bot now points connected members back to the dashboard. It also tells newcomers when a CV needs to be a PDF or DOCX up to 4 MiB. People who connected earlier can still disable or disconnect Telegram before the new tables are in place.
 
 ## December 26, 2026 · The dashboard, by ear and in high contrast
 
