@@ -186,6 +186,9 @@ test("it knows how each task is going, and nothing about the people", async () =
     }],
   });
   await addTask(owner, "Finished", 8, { status: "completed" });
+  await addTask(owner, "Not emailed", 9, {
+    status: "open", assigneeUserId: volunteer, history: [yes, { kind: "handoff_email_not_sent", at }],
+  });
 
   const prompt = await ask("owner");
   assert.deepEqual(listed(prompt).map((t) => [t.title, t.status, t.notes]), [
@@ -197,6 +200,7 @@ test("it knows how each task is going, and nothing about the people", async () =
     ["Someone has it", "open", [`Someone said yes on ${new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" })}`]],
     ["They wrote back", "open", ["A reply came"]],
     ["Finished", "completed", undefined],
+    ["Not emailed", "open", [`Someone said yes, but our email with the task didn't go out on ${new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`]],
   ]);
   for (const secret of ["Volunteera", volunteer, owner, "@", "secret", "token-", "proposal-", "http", "Somebody else", `T-${run}`]) {
     assert.ok(!prompt.includes(secret), `the assistant isn't told "${secret}"`);
@@ -263,7 +267,7 @@ test("it speaks as Sourceful, and knows what an admin sees only when it helps on
   assert.match(member, /They see names only/);
   assert.doesNotMatch(member, /admin/i);
   assert.doesNotMatch(member, /open task|draft open/, '"open" is a status, so it never means the task on the screen');
-  assert.match(member, /Without one, nobody gets the task from us, also after a yes/);
+  assert.match(member, /A volunteer who said yes gets that email with or without an organization\./);
 });
 
 test("the buttons and labels it names are on the page", () => {

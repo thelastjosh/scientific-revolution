@@ -106,7 +106,7 @@ test("an email carries its link or reply address, and our log only notes that it
     ["task_handoff", "failed"], ["task_handoff", "sent"],
     ["task_match_offer", "failed"], ["task_match_offer", "sent"], ["task_match_offer", "skipped"],
   ]);
-  assert.deepEqual(after!.history.map((h) => h.kind), ["handoff_email_sent"]);
+  assert.deepEqual(after!.history.map((h) => h.kind), ["handoff_email_not_sent", "handoff_email_unsure", "handoff_email_sent"]);
   assert.equal(mails.filter((e) => e.errorMessage?.startsWith("We can't send this:")).length, 2);
   const all = JSON.stringify([log, mails, after]);
   const refused = tokenFromReplyLocalPart(sent[1]!.reply_to![0]!.split("@")[0]!)!;

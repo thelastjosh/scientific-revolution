@@ -181,8 +181,17 @@ test("after a real yes, the owner reads that someone said yes and when, and no n
     const task = await seen(path);
     const yes = task.history.find((h) => h.kind === "match_accepted")!;
     said = `Someone we offered this task to said yes on ${shown(String(yes.at))}.`;
-    assert.equal(confirmedReplyText(task.history), `${said} This page doesn't show who it was. ${ifAsked}`, path);
-    assert.equal(replyLine(task.history), `Someone said yes on ${day(String(yes.at))}`, path);
+    // No mail service is set up here, so the owner also reads that the email didn't go out.
+    const { at } = task.history.find((h) => h.kind === "handoff_email_not_sent")!;
+    assert.equal(
+      confirmedReplyText(task.history),
+      `Our email with this task didn't go out on ${shown(String(at))}. The person who said yes can still read the task on the page where they answered. To try again, set the status to draft and save, then to open and save. If it fails again, ask an admin. ${said} This page doesn't show who it was. ${ifAsked}`,
+      path,
+    );
+    assert.equal(replyLine(task.history), `Someone said yes, but our email with the task didn't go out on ${shown(String(at))}`, path);
+    const emailed = task.history.filter((h) => h.kind !== "handoff_email_not_sent");
+    assert.equal(confirmedReplyText(emailed), `${said} This page doesn't show who it was. ${ifAsked}`, path);
+    assert.equal(replyLine(emailed), `Someone said yes on ${day(String(yes.at))}`, path);
     for (const hidden of ["Maya", "Writer", address("volunteer")]) {
       assert.ok(!JSON.stringify(task).includes(hidden), `${path}: ${hidden}`);
     }
@@ -326,6 +335,9 @@ test("in every order of yes, replies and new match, the note is true and says no
   const kinds = {
     yes, named: (at: string) => confirmed(at, { name: "Maya Writer" }), nameless: confirmed, unsure: reply,
     released: (at: string) => ({ kind: "match_released", at }),
+    unsent: (at: string) => ({ kind: "handoff_email_not_sent", at }),
+    needsOrg: (at: string) => ({ kind: "handoff_email_needs_organization", at }),
+    sent: (at: string) => ({ kind: "handoff_email_sent", at }),
   };
   type Kind = keyof typeof kinds;
   let orders: Kind[][] = [[]];
@@ -346,6 +358,14 @@ test("in every order of yes, replies and new match, the note is true and says no
       assert.equal(text.includes("Maya Writer"), order[lastFiled] === "named", label);
       assert.equal(text.includes("Since then you asked for a new match"), lastYes >= 0 && order.lastIndexOf("released") > lastYes, label);
       assert.equal(text.includes("couldn't confirm"), order.lastIndexOf("unsure") > lastFiled, label);
+      const clears = Math.max(...(["yes", "released", "sent"] as const).map((k) => order.lastIndexOf(k)));
+      const unsentAt = Math.max(order.lastIndexOf("unsent"), order.lastIndexOf("needsOrg"));
+      assert.equal(text.includes("didn't go out"), unsentAt > clears, label);
+      const holds = lastYes > order.lastIndexOf("released");
+      assert.equal(text.includes("The person who said yes can still"), unsentAt > clears && holds && order[unsentAt] === "unsent", label);
+      const line = replyLine(history);
+      assert.equal(!!line?.includes("didn't go out"), unsentAt > clears, label);
+      assert.equal(!!line?.startsWith("Someone said yes, but"), unsentAt > clears && holds && line!.indexOf("A reply") < 0, label);
       for (const note of notes) {
         const sentences = note.split(/(?<=\.) (?=[A-Z])/);
         assert.equal(new Set(sentences).size, sentences.length, label);

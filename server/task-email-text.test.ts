@@ -139,6 +139,34 @@ test("a task without an organization names one its owner is in", async () => {
   assert.equal(paragraphs(mails[0]!.html)[0], FIRST);
 });
 
+test("without any organization, a volunteer who said yes reads words that are true for them", async (t) => {
+  await db.delete(organizationMembers).where(eq(organizationMembers.userId, ids.owner!));
+  t.after(() => db.insert(organizationMembers).values({ organizationId: orgId, userId: ids.owner! }));
+  const task = await newTask({
+    organizationId: null, assigneeUserId: ids.ada!, history: [{ kind: "match_accepted", candidateUserId: ids.ada! }],
+  });
+  await send(task);
+  assert.deepEqual(mails.map((m) => [m.to, m.subject]), [[address("ada"), "[Task] Scan the maps"]]);
+  assert.deepEqual(paragraphs(mails[0]!.html), [
+    "You said yes to this task on Sourceful. Thank you!",
+    "Scan the maps",
+    "Forty maps.\nBring gloves.",
+    "Can't do this task, or have a question? If you know who posted it, tell them. If you don't, reply to this email within 90 days, from the address it went to. They'll see that a reply came, but not what you wrote. They may see your name.",
+    `Task ID: ${task.id}`,
+  ]);
+
+  // The reply is filed as the email says.
+  const reply = await applyInboundTaskEmailReply({
+    provider: "resend", externalEmailId: `no-org-${run}`, from: address("ada"), senderConfirmed: true,
+    subject: "Re: Task", bodyText: "Private words", bodyHtml: null, messageIdForThread: `no-org-${run}`,
+    recipientAddresses: mails[0]!.reply_to,
+  });
+  assert.deepEqual(reply, { routed: true, taskId: task.id });
+  const { history } = taskForOwner(await stored(task.id));
+  assert.match(confirmedReplyText(history)!, /ada Writer replied to this task by email/);
+  assert.ok(!JSON.stringify(history).includes("Private words"));
+});
+
 test("what the email says about a reply is what happens to it", async () => {
   const task = await newTask({ assigneeUserId: ids.ada! });
   const sentAt = Date.now();

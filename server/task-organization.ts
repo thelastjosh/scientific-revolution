@@ -1,5 +1,7 @@
 import { and, asc, eq, like, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Task } from "@shared/network-feed";
+import { EMAIL_UNSURE, unsentEmail, type UnsentKind } from "@shared/task-email";
 import {
   communicationEvents, emailEvents, networkTasks, organizationMembers, organizations, users, type NetworkTask, type User,
 } from "@shared/schema";
@@ -118,6 +120,35 @@ export async function noteHandoff(
     .where(eq(networkTasks.id, taskId))
     .returning({ history: networkTasks.history, externalRefs: networkTasks.externalRefs });
   return saved;
+}
+
+/**
+ * Notes that the task's email surely didn't go out, for its owner to read. Without a `kind`, notes that an earlier
+ * note like that no longer counts, if there is one. Returns the history as it is now, or nothing when the task has
+ * passed to someone else since `task` was read. `mayHaveGoneOut` is asked with the task held, so that a try that
+ * ends at the same moment either counts there or takes the note back afterwards.
+ */
+export async function noteUnsentEmail(
+  task: NetworkTask,
+  kind?: UnsentKind,
+  mayHaveGoneOut: (tx: Pick<NodePgDatabase, "select">) => Promise<boolean> = async () => false,
+) {
+  const db = getDb();
+  if (!db) return undefined;
+  return db.transaction(async (tx) => {
+    const [now] = await tx.select().from(networkTasks).where(eq(networkTasks.id, task.id)).for("update");
+    if (!now || now.assigneeUserId !== task.assigneeUserId) return undefined;
+    const { history } = now;
+    const holds = kind && !taskHandoffAlreadySent(now, "email") && !(await mayHaveGoneOut(tx));
+    if (!holds && !unsentEmail(history)) return { history };
+    const entry = { kind: holds ? kind : EMAIL_UNSURE, at: new Date().toISOString() };
+    const [saved] = await tx
+      .update(networkTasks)
+      .set({ history: [...history, entry], updatedAt: new Date() })
+      .where(eq(networkTasks.id, task.id))
+      .returning({ history: networkTasks.history });
+    return saved;
+  });
 }
 
 /** The task's notify address. */
