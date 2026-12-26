@@ -9,8 +9,8 @@ import {
   taskSyncBodySchema,
 } from "./network-agent/contract";
 import { verifyNetworkSignature } from "./network-agent/hmac";
+import { appendAgentEvent } from "./agent-event-service";
 import {
-  appendCommunicationEvent,
   listCommunicationEventsForOrg,
   syncTaskExternalRefs,
 } from "./network-communication-service";
@@ -118,7 +118,7 @@ export function registerNetworkRoutes(app: Express): void {
     if (!agent) {
       return res.status(401).json({ message: "Invalid or missing agent signature" });
     }
-    const out = await appendCommunicationEvent({
+    const out = await appendAgentEvent({
       organizationId: body.organizationId,
       traceId: body.traceId,
       dedupeKey: body.dedupeKey,
@@ -358,7 +358,7 @@ export function registerNetworkRoutes(app: Express): void {
         targetId: b.organizationId,
         payload: { channel: b.channel, direction: b.direction },
       },
-      () => appendCommunicationEvent({
+      () => appendAgentEvent({
         organizationId: b.organizationId,
         traceId: b.traceId,
         dedupeKey: b.dedupeKey,

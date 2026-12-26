@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Tidier task references from agents
+
+**Where it came from.** Reading how an organization's software agent and Sourceful both write about the same task, after "A task's email isn't sent twice when our note about it is lost", below.
+
+**What we weighed.**
+
+- *Refusing a request, or leaving a part out.* An agent that is already connected should keep working. So a field we don't use is left out, and the rest of its request is kept.
+- *Whose names are whose.* Agents give each message a key, so the same one isn't saved twice. Two organizations could pick the same key without knowing. Now each has its own set, and so does Sourceful.
+
+**What changed.**
+
+- A message from an agent is linked to a task when that task belongs to the agent's organization. Otherwise it is saved without a task.
+- References that Sourceful writes on a task, about its own messages and replies, come from Sourceful. Agents add their own next to them, as before.
+- Messages an agent sent earlier are still recognized when it sends them again.
+- If a line of our own can't be added to the message log because its key is in use, the server log says so.
+- The [gateway guide](ARCHITECTURE-AGENT-GATEWAY.md) explains this for people who build agents.
 ## December 26, 2026 · After a yes, the page says whether the email went out
 
 **Where it came from.** When someone says yes to a task, we send them an email with it. The page they said yes on could only say that an email "may" come, because the server didn't tell it what became of the email. A volunteer couldn't know whether to look for it, or whether there was nothing to find.
