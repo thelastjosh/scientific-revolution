@@ -204,6 +204,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       actorExternalHandle: to,
       body: `Handoff: ${task.title}`,
       payload: { outboundId, provider, messageId, assigneeUserId },
+      ownHandoff: true,
     });
     noted = true;
   } catch (e) {

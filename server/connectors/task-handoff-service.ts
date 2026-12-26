@@ -75,6 +75,7 @@ export async function sendConnectorHandoffsIfNeeded(input: {
         actorExternalHandle: conn.address,
         body: `Handoff: ${task.title}`,
         payload: { externalId: sent.externalId, provider },
+        ownHandoff: true,
       });
       noted = true;
     } catch (e) {

@@ -35,7 +35,7 @@ const { hashPassword } = await import("./auth");
 const { applyInboundTaskEmailReply } = await import("./email/apply-inbound-task-email");
 const { appendCommunicationEvent } = await import("./network-communication-service");
 const {
-  channelCredentials, communicationEvents, emailEvents, matchmakingProposals, matchmakingRuns, networkTasks,
+  channelCredentials, emailEvents, matchmakingProposals, matchmakingRuns, networkTasks,
   organizationMembers, organizations, users,
 } = await import("@shared/schema");
 
@@ -263,47 +263,39 @@ test("an email the mail service refused is no proof: opening the task again trie
   assert.equal(mails.length, 2);
 });
 
-test("records from before they said whom an email was for go by where it went", async () => {
-  for (const broken of [["note", "log"], ["note", "list"]] as const) {
-    mails.length = 0;
-    const id = await newTask();
-    await breakRecords(...broken);
-    await accept(id, "ada");
-    await mendRecords();
-    await db.update(emailEvents).set({ payload: sql`${emailEvents.payload} - 'assigneeUserId'` })
-      .where(sql`${emailEvents.payload}->>'taskId' = ${id}`);
-    await db.update(communicationEvents).set({ payload: sql`${communicationEvents.payload} - 'assigneeUserId'` })
-      .where(eq(communicationEvents.taskId, id));
-    await reopen(id);
-    assert.equal(mails.length, 1);
-    assert.ok(await replyCounts("ada"));
-    await setStatus(id, "draft");
-    await accept(id, "ben");
-    assert.deepEqual(mails.map((m) => m.to), [address("ada"), address("ben")]);
-  }
+test("a line in our list from before it said whom the email was for goes by where it went", async () => {
+  const id = await newTask();
+  await breakRecords("note", "log");
+  await accept(id, "ada");
+  await mendRecords();
+  await db.update(emailEvents).set({ payload: sql`${emailEvents.payload} - 'assigneeUserId'` })
+    .where(sql`${emailEvents.payload}->>'taskId' = ${id}`);
+  await reopen(id);
+  assert.equal(mails.length, 1);
+  assert.ok(await replyCounts("ada"));
+  await setStatus(id, "draft");
+  await accept(id, "ben");
+  assert.deepEqual(mails.map((m) => m.to), [address("ada"), address("ben")]);
 });
 
-test("the message log alone doesn't add an address we don't hold, and only the task's own organization counts", async () => {
+test("the message log is a record of a handoff only in the lines the server wrote about it", async () => {
   const id = await newTask();
-  const line = (organizationId: string) => appendCommunicationEvent({
-    organizationId, traceId: "handoff-x", dedupeKey: `resend:handoff:${randomBytes(6).toString("hex")}`,
-    direction: "outbound", channel: "email", threadKey: "x", taskId: id, actorExternalHandle: address("stranger"),
-    body: "", payload: { assigneeUserId: ids.ada },
+  const line = (who: string, payload: object) => appendCommunicationEvent({
+    organizationId: orgId, traceId: "handoff-x", dedupeKey: `resend:handoff:${randomBytes(6).toString("hex")}`,
+    direction: "outbound", channel: "email", threadKey: "x", taskId: id, actorExternalHandle: address(who),
+    body: "", payload: { ...payload },
   });
-  const other = `missed-other-${run}`;
-  await db.insert(organizations).values({ id: other, name: other });
-  try {
-    await line(other);
-    await breakRecords("note", "list");
-    await accept(id, "ada");
-    await mendRecords();
-    assert.equal(mails.length, 1, "another organization's line isn't about this email");
-    await line(orgId);
-    assert.ok(!(await replyCounts("stranger")));
-    assert.ok(await replyCounts("ada"));
-  } finally {
-    await db.delete(organizations).where(eq(organizations.id, other));
-  }
+  await line("ada", { assigneeUserId: ids.ada });
+  await line("ada", {});
+  await breakRecords("note", "list");
+  await accept(id, "ada");
+  await mendRecords();
+  assert.deepEqual(mails.map((m) => m.to), [address("ada")]);
+  await line("ben", { assigneeUserId: ids.ada });
+  assert.ok(!(await replyCounts("ben")));
+  assert.ok(await replyCounts("ada"));
+  await reopen(id);
+  assert.equal(mails.length, 1);
 });
 
 test("a Telegram message whose note is missing isn't sent again when the message log has it", async () => {

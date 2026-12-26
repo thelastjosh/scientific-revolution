@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, like, sql } from "drizzle-orm";
 import type { Task } from "@shared/network-feed";
 import {
   communicationEvents, emailEvents, networkTasks, organizationMembers, organizations, users, type NetworkTask, type User,
@@ -6,6 +6,7 @@ import {
 import { isAdminUser } from "./admin-access";
 import { getDb } from "./db";
 import { senderAddress } from "./email/sender";
+import { HANDOFF_LINE } from "./network-communication-service";
 
 export async function isOrganizationMember(userId: string, organizationId: string): Promise<boolean> {
   const db = getDb();
@@ -136,12 +137,11 @@ export function warnUnrecordedHandoff(taskId: string, channel: HandoffChannel): 
 
 /**
  * The task, with a note in its history for each handoff that went out but whose own note couldn't be saved.
- * Two other records tell us: our list of emails (`email_events`), which only we write, and the message log. For
- * asking who has had the task. Never save this copy.
+ * Two other records tell us: our list of emails (`email_events`), and the lines the server wrote about its own
+ * handoffs in the message log. For asking who has had the task. Never save this copy.
  */
 export async function withMissedHandoffs(task: NetworkTask): Promise<NetworkTask> {
   const db = getDb();
-  const organizationId = await resolveOrganizationIdForTask(task);
   if (!db) return task;
   const [recorded, logged] = await Promise.all([
     db.select().from(emailEvents).where(and(
@@ -149,14 +149,10 @@ export async function withMissedHandoffs(task: NetworkTask): Promise<NetworkTask
       eq(emailEvents.status, "sent"),
       sql`${emailEvents.payload}->>'taskId' = ${task.id}`,
     )).orderBy(asc(emailEvents.createdAt)),
-    organizationId
-      ? db.select().from(communicationEvents).where(and(
-          eq(communicationEvents.taskId, task.id),
-          eq(communicationEvents.organizationId, organizationId),
-          eq(communicationEvents.direction, "outbound"),
-          sql`${communicationEvents.dedupeKey} ~ '^[a-z]+:handoff:'`,
-        )).orderBy(asc(communicationEvents.createdAt))
-      : [],
+    db.select().from(communicationEvents).where(and(
+      eq(communicationEvents.taskId, task.id),
+      like(communicationEvents.id, `${HANDOFF_LINE}%`),
+    )).orderBy(asc(communicationEvents.createdAt)),
   ]);
 
   const known = new Set((task.externalRefs ?? []).map((r) => `${r.system}:${r.id}`));
@@ -164,36 +160,30 @@ export async function withMissedHandoffs(task: NetworkTask): Promise<NetworkTask
   const missed = [
     ...recorded.map((e) => ({
       key: `${e.payload?.provider}:handoff:${e.payload?.outboundId}`, at: e.createdAt, channel: "email",
-      to: e.recipient, ours: true, assigneeUserId: e.payload?.assigneeUserId,
+      to: e.recipient, assigneeUserId: e.payload?.assigneeUserId,
     })),
     ...logged.map((e) => ({
       key: e.dedupeKey, at: e.occurredAt, channel: e.channel,
-      to: e.actorExternalHandle ?? "", ours: false, assigneeUserId: e.payload.assigneeUserId,
+      to: e.actorExternalHandle ?? "", assigneeUserId: e.payload.assigneeUserId,
     })),
   ].filter((m) => isNew(m.key));
   if (missed.length === 0) return task;
 
-  const holders = [task.assigneeUserId, ...missed.map((m) => m.assigneeUserId)].filter((id) => typeof id === "string");
-  const people = holders.length
-    ? await db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.id, holders))
+  const [volunteer] = task.assigneeUserId
+    ? await db.select({ email: users.email }).from(users).where(eq(users.id, task.assigneeUserId)).limit(1)
     : [];
-  const addressOf = (id: unknown) => senderAddress(people.find((p) => p.id === id)?.email ?? "");
+  const theirs = senderAddress(volunteer?.email ?? "");
   const contact = senderAddress(parseFirstEmailChannel(task) ?? "");
 
-  const notes = missed.flatMap(({ at, channel, to, ours, assigneeUserId }) => {
+  const notes = missed.flatMap(({ at, channel, to, assigneeUserId }) => {
     const entry = { kind: `handoff_${channel}_sent`, at: at.toISOString() };
     if (channel !== "email") return [entry];
+    if (assigneeUserId !== undefined) return [{ ...entry, assigneeUserId, to }];
+    // Older records don't say whom it was for, only where it went.
     const address = senderAddress(to);
-    let holder = assigneeUserId;
-    if (holder === undefined) {
-      // Older records don't say whom it was for, only where it went.
-      if (address && address === addressOf(task.assigneeUserId)) holder = task.assigneeUserId;
-      else if (address && address === contact) holder = null;
-      else return [];
-    }
-    // We aren't the only ones who write in the message log, so on its own it can't add an address we don't hold.
-    const trusted = ours || (!!address && [addressOf(holder), contact].includes(address));
-    return [{ ...entry, assigneeUserId: holder, to: trusted ? to : undefined }];
+    if (address && address === theirs) return [{ ...entry, assigneeUserId: task.assigneeUserId, to }];
+    if (address && address === contact) return [{ ...entry, assigneeUserId: null, to }];
+    return [];
   });
   return { ...task, history: [...notes, ...(task.history ?? [])] };
 }

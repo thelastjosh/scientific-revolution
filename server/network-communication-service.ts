@@ -1,6 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { communicationEvents, networkTasks, type CommunicationEvent } from "@shared/schema";
 import { getDb } from "./db";
+
+/** How the ID of a line starts when the server wrote it about its own handoff. Every other line gets a plain ID. */
+export const HANDOFF_LINE = "handoff:";
 
 export async function appendCommunicationEvent(input: {
   organizationId: string;
@@ -14,6 +18,8 @@ export async function appendCommunicationEvent(input: {
   body: string;
   payload?: Record<string, unknown>;
   occurredAt?: Date;
+  /** Only for a handoff the server just sent. Never pass this on from a request. */
+  ownHandoff?: true;
 }) {
   const db = getDb();
   if (!db) throw new Error("Database is not configured");
@@ -22,6 +28,7 @@ export async function appendCommunicationEvent(input: {
     const [row] = await db
       .insert(communicationEvents)
       .values({
+        ...(input.ownHandoff && { id: HANDOFF_LINE + randomUUID() }),
         organizationId: input.organizationId,
         traceId: input.traceId,
         dedupeKey: input.dedupeKey,

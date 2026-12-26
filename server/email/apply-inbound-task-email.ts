@@ -62,7 +62,7 @@ const deliveryHash = (input: { provider: EmailProviderId; externalEmailId: strin
 async function replyAddresses(task: NetworkTask): Promise<Set<string>> {
   const mailbox = (to: unknown) => (typeof to === "string" && senderAddress(to)) || undefined;
   const emails = handoffEmails(task);
-  const holder = mailbox(handoffEmailsToHolder(task).findLast((e) => e.to)?.to);
+  const holder = mailbox(handoffEmailsToHolder(task).at(-1)?.to);
   const notify = mailbox(parseFirstEmailChannel(task));
   const contact = emails.some((e) => e.holder === null && mailbox(e.to) === notify) ? notify : undefined;
 
