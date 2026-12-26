@@ -38,7 +38,7 @@ export function storable(text: string): string {
   return text.replace(/\0/g, "").replace(HALF_CHARACTER, "\ufffd");
 }
 
-const ENTITIES: Record<string, string> = {
+export const ENTITIES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", shy: "\u00ad", ensp: "\u2002", emsp: "\u2003",
   thinsp: "\u2009", zwnj: "\u200c", zwj: "\u200d", lrm: "\u200e", rlm: "\u200f", ZeroWidthSpace: "\u200b",
   NoBreak: "\u2060", Tab: "\t", NewLine: "\n", period: ".", sol: "/", bsol: "\\", commat: "@", hyphen: "-", dash: "-",

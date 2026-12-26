@@ -6,6 +6,7 @@ import { BlockList, isIP } from "node:net";
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
 import { CV_MAX_BYTES, CV_OLD_WORD, CV_TOO_BIG, LINK_NOT_READABLE, cvKind, type CvKind } from "@shared/cv-file";
+import { characterSet, readWords } from "./character-set";
 import { extractCvText } from "./onboarding-cv-service";
 
 const TIMEOUT_MS = 15_000;
@@ -143,16 +144,12 @@ function kindOf(content: Buffer, type: string, url: URL): "page" | CvKind {
   throw sayWhy(LINK_NOT_READABLE);
 }
 
-/** True for the inside of a picture, a zip or another file that isn't words. */
-function isUnreadable(text: string): boolean {
-  const controls = text.match(/[\x00-\x08\x0e-\x1f\x7f-\x9f]/g)?.length ?? 0;
-  return controls > text.length * 0.02 || /^\s*(%!PS|\{\\rtf)/.test(text);
-}
-
-type Answer = { kind: "page" | CvKind; content: Buffer };
+/** `type` is all the server says about it, character set included. */
+type Answer = { kind: "page" | CvKind; content: Buffer; type: string };
 
 async function readAnswer(res: http.IncomingMessage, url: URL): Promise<Answer> {
-  const type = (res.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
+  const fullType = res.headers["content-type"] ?? "";
+  const type = fullType.split(";")[0]!.trim().toLowerCase();
   let page: Readable = res;
   if (/^(x-)?gzip$/i.test(res.headers["content-encoding"] ?? "")) {
     const unzip = createGunzip();
@@ -172,18 +169,24 @@ async function readAnswer(res: http.IncomingMessage, url: URL): Promise<Answer> 
     if (size > CV_MAX_BYTES) throw sayWhy(CV_TOO_BIG);
   }
   const content = Buffer.concat(chunks);
-  return { kind: kind ?? kindOf(content, type, url), content };
+  return { kind: kind ?? kindOf(content, type, url), content, type: fullType };
 }
 
-async function wordsIn({ kind, content }: Answer): Promise<string> {
+async function wordsIn({ kind, content, type }: Answer): Promise<string> {
   if (kind === "page") {
-    const body = new TextDecoder().decode(content);
-    if (isUnreadable(body)) throw sayWhy(LINK_NOT_READABLE);
+    const body = readWords(content, characterSet(content, type, true));
+    if (body === null) throw sayWhy(LINK_NOT_READABLE);
     return body;
   }
   // A zip file with no Word document inside.
   if (kind === "docx" && content.toString("latin1", 0, 2) === "PK" && !content.includes("word/")) {
     throw sayWhy(LINK_NOT_READABLE);
+  }
+  if (kind === "text") {
+    // An upload can't say which character set it's in, but a server can. The reader below knows UTF-8.
+    const set = characterSet(content, type, false);
+    const words = set === "utf-8" ? null : readWords(content, set);
+    if (words) content = Buffer.from(words);
   }
   // The same reader as for an uploaded CV, with the same messages.
   const cv = await extractCvText({
@@ -194,8 +197,8 @@ async function wordsIn({ kind, content }: Answer): Promise<string> {
   return cv.extractedText;
 }
 
-/** What a link opens. `cv` is only there for a file, and then `body` is its words. */
-export type PublicPage = { body: string; finalUrl: string; cv?: true };
+/** What a link opens. `cv` is only there for a file: its kind, and then `body` is its words. */
+export type PublicPage = { body: string; finalUrl: string; cv?: CvKind };
 
 export async function readPublicPage(
   address: string,
@@ -203,7 +206,7 @@ export async function readPublicPage(
 ): Promise<PublicPage> {
   const { answer, finalUrl } = await fetchAnswer(address, overrides);
   const body = await wordsIn(answer);
-  return answer.kind === "page" ? { body, finalUrl } : { body, finalUrl, cv: true };
+  return answer.kind === "page" ? { body, finalUrl } : { body, finalUrl, cv: answer.kind };
 }
 
 async function fetchAnswer(

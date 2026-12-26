@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Your name, spelled your way
+
+**Where it came from.** Building and reviewing "Link to your CV and we'll read it", below. We tried made-up pages like the ones many universities still have, and Zoë Müller from Köln came out as "Zo� M�ller, Universit�t K�ln". That name is also what we fill in on the sign-up card, so it was a poor hello.
+
+**What we weighed.**
+
+- *Whom to believe.* Older pages use other character sets than most of the web does now, and say so in up to three places, not always the same. We follow the order browsers do: how the file starts, then the server, then the page.
+- *When a page is plainly newer than its server says.* Some servers name one old set for every page they have. If a page reads well as UTF-8, the set most of the web uses, we read it that way, so no page that came out right before gets worse.
+- *Not guessing.* A page that names no set, or one we don't know, is read as before.
+- *Pictures stay out.* In some older sets almost any bytes look like letters. So we check whether something is words before we read it that way.
+
+**What changed.**
+
+- Names and words on a page you link to come out right in Greek, Cyrillic, Hebrew, Arabic, Thai, Chinese, Japanese, Korean and accented letters, also on older pages. The same goes for a linked text file, if its server says which set it's in.
+- Characters that a page writes as a code are shown as themselves: `Ana&#8217;s lab &amp; garden` is now "Ana’s lab & garden".
+- The name we suggest from a page's title keeps its hyphen, so Anne-Marie is no longer just Anne.
+- A PDF or Word CV that writes about web code, such as `</p>`, keeps everything in angle brackets, an email address included.
+
 ## December 26, 2026 · Set limits for reading CV files
 
 **Where it came from.** Building and reviewing "Link to your CV and we'll read it", below. A CV can now come from an upload, a link or an email, and all three go through one reader. So we gave that reader clear limits.
