@@ -2,6 +2,25 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Link to your CV and we'll read it
+
+**Where it came from.** In the interview you can add a link, and we start your profile from it. For many people that link is their CV, as a PDF. We read every link as if it were a web page, so a PDF ended up in the notes about you as code. We found this by trying it with a made-up CV.
+
+**What we weighed.**
+
+- *How to tell what a link opens.* The address isn't enough: a page can end in `.pdf`, and a CV can sit at an address that says nothing. We look at how the file starts, then at what the site calls it. The ending of the address only counts when the site doesn't say.
+- *One reader for CVs.* A linked CV goes through the same reader as an uploaded one, so you get the same words, and the same plain message if it's empty, a scan, locked or broken.
+- *Which address to keep.* Shared files often open at a temporary address. We keep the one you gave us, so the link on your profile still works later.
+- *The web search.* We also looked each link up in a search service, for a line or two of background. We only need the page you chose, so we dropped it.
+
+**What changed.**
+
+- You can link to a CV as a PDF, DOCX, TXT or MD file of up to 3 MB, the same as for an upload.
+- If a link opens a picture, a zip or something else we can't read, we say so and suggest uploading your CV or telling us in the chat.
+- We read only the page or file you link to.
+- From a very long PDF, linked or uploaded, we read the first 200 pages.
+- Web pages are read as before. One that's sent as plain text no longer keeps its code.
+
 ## December 26, 2026 · Forgetting one link leaves the others alone
 
 **Where it came from.** The review of "Adding a link keeps what you wrote", below, noticed it. Someone adds two links in the interview, signs in, says yes to one and "No, forget it" to the other. The preview cards of both disappeared. The link they kept was safe on their profile, but it looked gone.

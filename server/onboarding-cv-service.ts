@@ -32,13 +32,16 @@ function fileProblem(message: string): Error {
   return Object.assign(new Error(message), { status: 400 });
 }
 
+/** Far more than a CV has, and few enough to read in a moment. */
+const MAX_PDF_PAGES = 200;
+
 async function readPdf(buffer: Buffer): Promise<string> {
   await ensurePdfCanvasPolyfills();
   const { PDFParse } = await import("pdf-parse");
   const parser = new PDFParse({ data: buffer });
   try {
     // By default the parser adds "-- 1 of 2 --" after each page, which would hide an empty scan.
-    const parsed = await parser.getText({ pageJoiner: "" });
+    const parsed = await parser.getText({ pageJoiner: "", first: MAX_PDF_PAGES });
     return parsed.text ?? "";
   } finally {
     await parser.destroy();

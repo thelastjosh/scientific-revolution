@@ -22,6 +22,10 @@ export const CV_UNREADABLE_DOCX = "We couldn't read that file. Please try a DOCX
 export const CV_NOT_TEXT =
   "That file is named like a text file, but there's something else inside. Please open it in the app it came from and save it as a PDF or DOCX.";
 
+/** For a link to something that is neither a page nor a CV. */
+export const LINK_NOT_READABLE =
+  "That link opens something we can't read. Please upload your CV as a PDF or DOCX, or just tell us about yourself in the chat.";
+
 export type CvKind = "pdf" | "docx" | "text";
 
 /** Goes by the end of the file's name, and by its type when the name doesn't say. */
