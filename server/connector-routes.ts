@@ -1,3 +1,5 @@
+import { requestSlackCode } from "./slack/connector-code";
+import { mayWrite } from "./db";
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { isConnectorId } from "@shared/connectors/types";
@@ -13,6 +15,7 @@ import {
 const upsertBodySchema = z.object({
   accountLabel: z.string().max(120).optional(),
   chatId: z.string().max(32).optional(),
+  code: z.string().max(64).optional(),
   credential: z.record(z.unknown()).optional(),
 });
 
@@ -30,6 +33,10 @@ function requireUserId(req: Request, res: Response): string | null {
 }
 
 function parseProviderParam(param: string, res: Response) {
+  if (param === "slack" && !mayWrite()) {
+    res.status(403).json({ message: "Slack is disabled on previews" });
+    return null;
+  }
   if (!isConnectorId(param)) {
     res.status(400).json({ message: "Unknown connector provider" });
     return null;
@@ -47,6 +54,14 @@ export function registerConnectorRoutes(app: Express): void {
     if (!userId) return;
     const connectors = await listUserConnectors(userId);
     res.json({ connectors });
+  });
+
+  app.post("/api/connectors/mine/slack/code", async (req, res) => {
+    const userId = requireUserId(req, res);
+    if (!userId) return;
+    const message = await requestSlackCode(userId, req.body?.credential);
+    if (message) return res.status(400).json({ message });
+    res.json({ ok: true });
   });
 
   app.put("/api/connectors/mine/:provider", async (req: Request, res: Response) => {
@@ -67,6 +82,7 @@ export function registerConnectorRoutes(app: Express): void {
       provider,
       accountLabel: parsed.data.accountLabel ?? "",
       credential,
+      code: parsed.data.code,
     });
     if (!out.ok) {
       return res.status(out.status ?? 400).json({ message: out.message });

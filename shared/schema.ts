@@ -129,6 +129,31 @@ export const emailInterviews = pgTable("email_interviews", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const slackInterviews = pgTable("slack_interviews", {
+  id: text("id").primaryKey(),
+  sender: text("sender").notNull(),
+  inviteToken: varchar("invite_token", { length: 128 })
+    .references(() => onboardingInvites.token, { onDelete: "cascade" }),
+  messages: jsonb("messages").$type<{ role: "user" | "assistant"; content: string }[]>()
+    .notNull().default(sql`'[]'::jsonb`),
+  resumeToken: text("resume_token").unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const slackConnectorCodes = pgTable("slack_connector_codes", {
+  userId: varchar("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  address: text("address").notNull(),
+  digest: text("digest"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const slackEvents = pgTable("slack_events", {
+  id: text("id").primaryKey(),
+  status: text("status").notNull().default("received"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const emailEvents = pgTable("email_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
