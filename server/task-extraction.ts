@@ -616,7 +616,7 @@ const PLAIN = words(`
   work school college uni university house family friend friends kids children baby parents mum mom dad mother father sister brother
   partner wife husband son daughter grandma grandad doctor dentist hospital appointment surgery operation wedding funeral birthday
   anniversary honeymoon exam exams revision health personal reasons sun sea beach air fresh sabbatical course job
-  ok okay right alright fine that's`);
+  ok okay right alright fine that's must`);
 /** "Her best friend's wedding": these have another word behind them. */
 const HER_BIG = words("best old big older younger little final own new dear next first last whole");
 const A_DAY = new RegExp(`^(?:${DAY}|${MONTH})s?$`, "i");
