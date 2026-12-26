@@ -1,144 +1,131 @@
+import type { ReactNode } from "react";
 import { CircleHelp } from "lucide-react";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 export type ManifestFieldId = "profile" | "relationship" | "skill";
 
-const HELP: Record<
-  ManifestFieldId,
-  { heading: string; body: React.ReactNode }
-> = {
+type Help = {
+  name: string;
+  purpose: string;
+  example: string;
+  readers: ReactNode;
+  matching: string;
+  additions: ReactNode;
+};
+
+/**
+ * People decide what to write from this, so it has to stay true. When one of these changes, change it here too:
+ * - who reads: `userToPerson` (server/dashboard-service.ts), /api/admin/summary (server/routes.ts) and
+ *   `listFellowshipPeople` (server/fellowship-pilot/invite.ts);
+ * - matching: `loadCandidates` (server/matchmaking/runner.ts), and the bio that DashboardPage.tsx saves along with
+ *   profile.md, which is its first 6,000 characters;
+ * - what we add: client/src/features/onboarding/profile-additions.ts, and the two services that read links and CVs.
+ */
+const HELP: Record<ManifestFieldId, Help> = {
   profile: {
-    heading: "profile.md",
-    body: (
+    name: "profile.md",
+    purpose: "Who you are: what you do, what you've done and what you care about.",
+    example: "I run a seed library, and I used to teach maths.",
+    readers: (
       <>
-        <p className="mb-2">
-          Your public identity on Sail — role, summary, domains, and recent work. Others see this
-          when browsing People; matchmaking also reads your bio.
+        <p>Sourceful's admins can read all of it.</p>
+        <p>
+          If you came in through the Public AI Policy Fellowship page, the fellowship's reviewers can read up to the
+          first 6,000 characters.
         </p>
-        <p className="mb-1 font-bold uppercase tracking-wider text-[10px] opacity-80">
-          What to put here
+        <p>
+          Other members see your name, but not this text. That includes the people whose tasks you're offered. We don't
+          show it to organizations or their agents either.
         </p>
-        <p className="mb-2">
-          Headings, bullet lists, short paragraphs. Example:{" "}
-          <span className="opacity-90">
-            ## Summary — climate policy researcher; Python + stakeholder interviews.
-          </span>
+      </>
+    ),
+    matching:
+      "We compare the first 6,000 characters with the words in a task, to find someone who fits. No AI service is involved in that.",
+    additions: (
+      <>
+        <p>
+          If you share a link or a CV in the interview, we add it at the end. For a link, that's a short summary, which
+          an AI service may write, or the start of the page. For a CV file, it's the first 3,000 characters, word for
+          word, so check it for things like your address or phone number.
         </p>
-        <p className="mb-1 font-bold uppercase tracking-wider text-[10px] opacity-80">
-          How Sail updates it
-        </p>
-        <ul className="list-disc pl-4 space-y-1 mb-0">
-          <li>
-            <strong>You</strong> edit and click Save — the first ~6k characters also sync to your
-            short bio field.
-          </li>
-          <li>
-            <strong>Onboarding</strong> may append sections when you link a profile or upload a CV,
-            e.g.{" "}
-            <span className="opacity-90 block mt-0.5 font-mono text-[10px]">
-              ## Link-Derived Profile
-              <br />
-              Source: https://…
-            </span>
-          </li>
-        </ul>
+        <p>We don't copy the rest of the interview into this text.</p>
+        <p>What we add may not count for matching until you press "Save Profile" under this text.</p>
       </>
     ),
   },
   relationship: {
-    heading: "relationship.md",
-    body: (
+    name: "relationship.md",
+    purpose: "Who you work with, and the groups you belong to.",
+    example: "Ana and I look after the seed library together.",
+    readers: (
       <>
-        <p className="mb-2">
-          Your network map — who you work with, org affiliations, and how you are connected. Used
-          for context when coordinating across people and orgs.
-        </p>
-        <p className="mb-1 font-bold uppercase tracking-wider text-[10px] opacity-80">
-          What to put here
-        </p>
-        <p className="mb-2">
-          Sections like Peers, Organizations, Mentorship. Example:{" "}
-          <span className="opacity-90">
-            ## Peers — [[UNICEF data team]] — co-authored Q4 report.
-          </span>
-        </p>
-        <p className="mb-1 font-bold uppercase tracking-wider text-[10px] opacity-80">
-          How Sail updates it
-        </p>
-        <ul className="list-disc pl-4 space-y-1 mb-0">
-          <li>
-            <strong>You</strong> maintain this file manually as your network changes.
-          </li>
-          <li>
-            <strong>Onboarding</strong> may add a link-import stub, e.g.{" "}
-            <span className="opacity-90 block mt-0.5 font-mono text-[10px]">
-              ## Link Source
-              <br />- Jane Doe
-            </span>
-          </li>
-        </ul>
+        <p>Sourceful's admins can read all of it.</p>
+        <p>Other members see your name, but not this text. We don't show it to organizations or their agents either.</p>
       </>
     ),
+    matching: "We don't use this text to match you with tasks.",
+    additions: <p>Nothing. Only you write here.</p>,
   },
   skill: {
-    heading: "skill.md",
-    body: (
+    name: "skill.md",
+    purpose: "What you can do, and how and when you like to work.",
+    example: "I translate from Portuguese, mostly in the evenings.",
+    readers: (
       <>
-        <p className="mb-2">
-          How you work and what you can contribute — skills, tools, communication preferences, and
-          availability. Matchmaking reads this (with your bio) to suggest volunteers for tasks.
+        <p>Sourceful's admins can read all of it.</p>
+        <p>
+          Other members see your name, but not this text. That includes the people whose tasks you're offered. We don't
+          show it to organizations or their agents either.
         </p>
-        <p className="mb-1 font-bold uppercase tracking-wider text-[10px] opacity-80">
-          What to put here
-        </p>
-        <p className="mb-2">
-          Capability lists and operating notes. Example:{" "}
-          <span className="opacity-90">
-            ## Capabilities — Python, SQL, survey design; async-first; EU mornings for sync.
-          </span>
-        </p>
-        <p className="mb-1 font-bold uppercase tracking-wider text-[10px] opacity-80">
-          How Sail updates it
-        </p>
-        <ul className="list-disc pl-4 space-y-1 mb-0">
-          <li>
-            <strong>You</strong> edit when your skills or working style change — Sail does not
-            rewrite this file automatically today.
-          </li>
-          <li>
-            <strong>Matchmaking</strong> scores candidates using text from skill.md + bio when you
-            submit a draft task for matching.
-          </li>
-        </ul>
       </>
     ),
+    matching:
+      "We compare all of it with the words in a task, to find someone who fits. No AI service is involved in that.",
+    additions: <p>Nothing. Only you write here.</p>,
   },
 };
 
-export function ManifestFieldHelpTooltip({ field }: { field: ManifestFieldId }) {
-  const { heading, body } = HELP[field];
+function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
+    <section className="space-y-1.5">
+      <h3 className="font-bold">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Opens on a click or a tap. A tooltip doesn't open on a touchscreen, and can't be scrolled. */
+export function ManifestFieldHelpTooltip({ field }: { field: ManifestFieldId }) {
+  const { name, purpose, example, readers, matching, additions } = HELP[field];
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
         <button
           type="button"
           className="inline-flex items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-foreground rounded-sm"
-          aria-label={`About ${heading}`}
+          aria-label={`About ${name}`}
         >
           <CircleHelp className="w-3.5 h-3.5" aria-hidden />
         </button>
-      </TooltipTrigger>
-      <TooltipContent
-        side="left"
-        align="start"
-        className="max-w-[300px] whitespace-normal normal-case text-left leading-relaxed px-3 py-2.5 font-mono text-[11px] bg-popover text-popover-foreground border border-border"
-      >
-        {body}
-      </TooltipContent>
-    </Tooltip>
+      </DialogTrigger>
+      <DialogContent className="max-w-md border-border font-mono text-xs leading-relaxed break-words">
+        <div className="space-y-1.5 pr-6">
+          <DialogTitle className="text-sm">About {name}</DialogTitle>
+          <DialogDescription className="text-xs leading-relaxed text-foreground">{purpose}</DialogDescription>
+          <p className="text-muted-foreground">For example: "{example}"</p>
+        </div>
+        <Part title="Who can read it">{readers}</Part>
+        <Part title="Matching">
+          <p>{matching}</p>
+        </Part>
+        <Part title="What we add">{additions}</Part>
+      </DialogContent>
+    </Dialog>
   );
 }
