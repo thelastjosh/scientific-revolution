@@ -543,10 +543,73 @@ const SAID = words("said says mentioned confirmed promised agreed told");
 /** "Go home", "start in May", "meet the conditions": what will happen or has to be true, not a job. */
 const NOT_A_JOB =
   /^(?:go (?!through\b|over\b|and\b)|(?:start|stop|finish|move|run|walk|return|close|open) (?:in|on|at|to|late|later|early|soon|home|back|again|next|this|from|around)\b|meet (?!with\b)|turn \d)/i;
-/** "Get better soon", "take a holiday", but not "get better quotes", "take the holiday rota" or "start work on the website". */
-const PERSONAL_NEWS =
-  /^(?:get (?:married|engaged|divorced|better|home|there)|(?:start|finish) (?:work|school)(?! on (?!\S+day\b|\d))|take (?:(?:a|an|some|the|her|his|their) )?(?:\S+ )?(?:holiday|break|leave|(?:\S+day|day|week|month|year|time) off))(?=[^\w\s'’-]|$| (?:and|but|soon|again|early|late|later|today|tomorrow|this|next|in|on|at|by|from|before|after|until|when|with)\b)/i;
-const isJob = (text: string) => !NOT_A_JOB.test(text) && !PERSONAL_NEWS.test(text);
+/** What can come after time off. "Take the day off the rota" and "take the holiday rota" are jobs. */
+const NOT_A_THING = String.raw`(?=[^\p{L}\d\s'’-]|$|[-–—]{2}| [-–—] | (?:and|but|or|so|then|soon|again|early|late|later|today|tomorrow|in|on|at|by|before|after|until|when|while|with|for|because|since|as|if|during|over|around|together|instead|(?:this|next) (?:\p{L}{1,20} )?(?:day|week|weekend|month|term|year|time|spring|summer|autumn|winter|${DAY}|${MONTH}))(?![\p{L}\d])| to (?!(?:the|a|an|our|my|your|his|her|their) ))`;
+const A_FEW = String.raw`(?:a|an|the|some|any|his|her|their|my|our|this|next|another|few|couple|lot|bit|rest|all|most|much|more|of|whole|entire|full|half|extra|long|first|last|one|two|three|four|five|six|ten|\d{1,2}|much-needed|well-earned|unpaid)`;
+const DAYS = String.raw`(?:time|hours?|minutes?|mornings?|afternoons?|evenings?|nights?|days?|weeks?|weekends?|months?|terms?|semesters?|years?|(?:${CALENDAR}|${DAY}|${MONTH})(?: (?:and|to|or) (?:${CALENDAR}|${DAY}|${MONTH}))?(?: (?:morning|afternoon|evening))?|the \d{1,2}(?:st|nd|rd|th))`;
+/** "Take some time off to rest", "take Friday off", but not "take Friday off the rota". */
+const TIME_OFF = String.raw`take (?:${A_FEW} ){0,5}${DAYS} off(?:(?= (?:work|school|college|sick)(?![\p{L}\d'’-]))|(?= from (?!(?:the|our|your|this|that) \p{L}))|${NOT_A_THING})`;
+/** "Take a holiday", "take two weeks' leave", but not "take the holiday rota". */
+const HOLIDAY = String.raw`take (?:(?:a|an|some|the|her|his|their|my|our) )?(?:(?:\S{1,12} )?(?:days?|weeks?|months?)['’]?s?(?: of)? )?(?:(?!(?:over|on|up|out|down|off) )\S{1,30} )?(?:holidays?|break|leave|sabbatical|gap year)(?:(?= from )|${NOT_A_THING})`;
+/** Personal news, not a job: time off, or something that happens in someone's life. "Get better quotes" is a job. */
+const PERSONAL_NEWS = new RegExp(
+  `^(?:${TIME_OFF}|${HOLIDAY}|(?:get (?:married|engaged(?! (?:with|in))|divorced|better|home|there)|move (?:house|home))(?:(?= from )|${NOT_A_THING}))`,
+  "iu",
+);
+/** "Start work", "finish school", "start her new job". What comes after says whether it's news. */
+const WORK_OR_SCHOOL =
+  /^(?:start|finish) (?:work|school|college|uni|university|(?:(?:a|the|his|her|their|my) )?(?:new (?:job|role|school|course)|(?:maternity|paternity|parental) leave))(?![\w'’-])/i;
+const A_DATE = String.raw`(?:${WHEN}|${DAY} (?:the )?\d{1,2}(?:st|nd|rd|th)|(?:the )?(?:first|second|third) of ${MONTH}|time)(?=$| (?:and|but|or|so|to|at|in|on|with|for|from|after|before|because|as|if|when|while|then|again|morning|afternoon|evening|night)(?!\p{L}))`;
+/** "Start work next week on the posters". Not "start work on the 3rd of May". */
+const ON_SOMETHING = new RegExp(String.raw`(?<!\p{L})on (?!${A_DATE})`, "iu");
+const SOME_DAY = new RegExp(
+  String.raw`^(?:(?:again|early|earlier|late|later|soon|properly) ?){0,2}(?:$|(?:(?:on|in|at|by|from|before|after|until) )?(?:${A_DATE}|\d|(?:the )?(?:new year|spring|summer|autumn|winter|easter|christmas|holidays)(?!\p{L})|(?:a|\p{L}{1,10}|\d{1,2}) (?:days|weeks?|months?)(?:$| time))|(?:and|but) )`,
+  "iu",
+);
+const MAYBE_SOME_DAY = /^(?:in|at|by|from|before|after|until|when|with|this|next)\b/i;
+
+/** Is this someone's own news? "Maybe" when it could as well be a job: "start work in the garden". */
+function readNews(text: string): "yes" | "maybe" | "no" {
+  if (PERSONAL_NEWS.test(text)) return "yes";
+  const start = WORK_OR_SCHOOL.exec(text);
+  if (!start) return "no";
+  const after = text.slice(start[0].length).replace(", on ", " on ").split(/[.,;:!?()]/, 1)[0]!;
+  if (after && !after.startsWith(" ")) return "no";
+  const when = after.trim();
+  if (ON_SOMETHING.test(when)) return "no";
+  return SOME_DAY.test(when) ? "yes" : MAYBE_SOME_DAY.test(when) ? "maybe" : "no";
+}
+
+/** What people take time off for. */
+const OWN_TIME = words("visit walk run train get move think look talk practice practise");
+const OWN = words("his her their my");
+
+/**
+ * Where the job starts, or null when it's only news. "Take Friday off and send the slides on Monday" still has
+ * a job in it, but we're less sure of it. With `plan`, starting work may be the plan rather than news: "the painters will
+ * start work on Monday". The caller checks NOT_A_JOB, because "I'll go to the shop" does count.
+ */
+function readJob(text: string, tokens: Token[], verb: number, plan = false): { verb: number; sure: boolean } | null {
+  const rest = text.slice(tokens[verb]!.start, tokens[verb]!.start + 200);
+  const news = readNews(rest);
+  if (news === "no") return { verb, sure: true };
+  if (news === "maybe" || (plan && WORK_OR_SCHOOL.test(rest))) return { verb, sure: false };
+  for (let j = verb + 1; j < tokens.length && j < verb + 20; j += 1) {
+    const { lower } = tokens[j]!;
+    if (/[.;!?]$/.test(tokens[j - 1]!.raw) || lower === "because" || lower === "i" || lower === "we" || PRONOUNS.has(lower)) break;
+    if (!["and", "then", "but", "to"].includes(lower)) continue;
+    const next = skipFillers(tokens, j + 1);
+    const object = tokens[next + 1]?.lower;
+    if (!isVerb(tokens[next]) || !object || /[.,;:!?]$/.test(tokens[next]!.raw)) continue;
+    if (lower === "to" ? OWN_TIME.has(tokens[next]!.lower) || OWN.has(object) : ["get", "think"].includes(tokens[next]!.lower)) continue;
+    const more = text.slice(tokens[next]!.start, tokens[next]!.start + 200);
+    if (!NOT_A_JOB.test(more) && readNews(more) === "no") return { verb: next, sure: false };
+  }
+  return null;
+}
+
+/** "You must find it hard" and "you must think we're slow" are guesses about someone. */
+const MUST_BE_SO = /^(?:think (?!of\b|about\b|up\b|through\b)|find (?:it|this|that|them|us|me) (?:(?:so|very|really|quite|all|a bit|pretty) )?(?:hard|easy|difficult|strange|odd|funny|boring|confusing|frustrating|tiring|exhausting|annoying|useful|helpful|interesting)\b|get (?:very |so |really )?(?:tired|bored|lonely|cold|hungry|busy)\b)/i;
 
 /** "Ana said she", "Bo told us that he": returns where "will" should be. */
 function readSaid(tokens: Token[], i: number): { next: number; pronoun: string } | null {
@@ -581,7 +644,7 @@ const FOR_ME = /^\S+ (?:\S+ ){0,4}(?:me|us)(?![\w'’])/i;
 /** "To join, you need to pay" and "when you arrive, you need to sign in" are rules, not tasks. */
 const RULE_FOR = words("to if when whenever once unless where wherever");
 
-/** "You need to send me the form", "Pia, you'll need to choose a part". */
+/** "You need to send me the form", "Pia, you'll need to choose a part", "you must sign it by Friday". */
 function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who: string; next: number; known: boolean } | null): { verb: number; signal: Omit<Signal, "title"> } | null {
   const before = tokens[i - 1];
   const comma = before !== undefined && /[,:;)–—-]$/.test(before.raw);
@@ -592,11 +655,14 @@ function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who:
   let need = i + 1;
   if (tokens[need]?.lower === "will") need += 1;
   while (FILLERS.has(tokens[need]?.lower ?? "")) need += 1;
-  if (tokens[need]?.lower !== "need" || tokens[need + 1]?.lower !== "to") return null;
-  const verb = skipFillers(tokens, need + 2);
-  if (!isVerb(tokens[verb])) return null;
+  const must = tokens[need]?.lower === "must";
+  if (!must && (tokens[need]?.lower !== "need" || tokens[need + 1]?.lower !== "to")) return null;
+  const first = skipFillers(tokens, need + (must ? 1 : 2));
+  if (!isVerb(tokens[first]) || (must && MUST_BE_SO.test(text.slice(tokens[first]!.start, tokens[first]!.start + 60)))) return null;
+  const job = NOT_A_JOB.test(text.slice(tokens[first]!.start, tokens[first]!.start + 60)) ? null : readJob(text, tokens, first);
+  if (!job) return null;
+  const { verb } = job;
   const rest = text.slice(tokens[verb]!.start, tokens[verb]!.start + 200);
-  if (!isJob(rest)) return null;
   const who = named ? addressed.who : null;
   // Without a name, a deadline or "send me", it may be advice for anyone who reads it.
   const meant = who !== null || FOR_ME.test(rest) || DEADLINE.test(rest);
@@ -604,7 +670,7 @@ function readYouNeed(text: string, tokens: Token[], i: number, addressed: { who:
     verb,
     signal: {
       who,
-      confidence: meant ? "medium" : "low",
+      confidence: meant && job.sure ? "medium" : "low",
       reason: who ? `It says ${who} needs to do it.` : meant ? "It says you need to do it." : "It says you need to do it, but it could be general advice.",
       firm: false,
     },
@@ -636,16 +702,18 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
       const promise = readPromise(tokens, i + 1);
       if (!promise || (promise.kind === "to") !== (lower === "me") || !isVerb(tokens[promise.verb])) continue;
       if (PRONOUNS.has(lower) && (hits.length > 0 || promise.kind !== "will")) continue;
+      const job = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, !me);
+      if (!job) { i = promise.verb; continue; }
       const who = me ? speaker : null;
       const soft = promise.kind === "should" || promise.kind === "can";
-      const confidence = soft || PRONOUNS.has(lower) ? "low" : who ? "high" : "medium";
+      const confidence = soft || !job.sure || PRONOUNS.has(lower) ? "low" : who ? "high" : "medium";
       const reason = soft
         ? promise.kind === "can" ? "Someone offers to do it, but it isn't settled." : "Someone suggests doing it, but it isn't settled."
         : who ? `${who} says they will do it.`
         : me ? "Someone says they will do it."
         : lower === "we" ? "The group says it will do it, but not who." : "It says someone will do it, but not who.";
-      hits.push({ from: i, verb: promise.verb, signal: { who, confidence, reason, firm: me && !soft } });
-      i = promise.verb;
+      hits.push({ from: i, verb: job.verb, signal: { who, confidence, reason, firm: me && !soft && job.sure } });
+      i = job.verb;
       continue;
     }
 
@@ -668,13 +736,14 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
       const would = tokens[said.next]?.lower === "would";
       const promise = would ? { verb: skipFillers(tokens, said.next + 1), kind: "will" } : readPromise(tokens, said.next);
       const verb = promise?.kind === "will" ? tokens[promise.verb] : undefined;
-      if (verb && isVerb(verb) && !text.endsWith("?") && isJob(text.slice(verb.start, verb.start + 60))) {
+      const job = verb && isVerb(verb) && !text.endsWith("?") && !NOT_A_JOB.test(text.slice(verb.start, verb.start + 60)) ? readJob(text, tokens, promise!.verb) : null;
+      if (job) {
         // One person and "they" could be about someone else.
         const sure = owner.known && !would && (said.pronoun !== "they" || / and |^the /.test(owner.who));
-        hits.push({ from: i, verb: promise!.verb, signal: { who: owner.who, confidence: sure ? "high" : "medium", reason: `It says ${owner.who} will do it.`, firm: true } });
+        hits.push({ from: i, verb: job.verb, signal: { who: owner.who, confidence: !job.sure ? "low" : sure ? "high" : "medium", reason: `It says ${owner.who} will do it.`, firm: job.sure } });
       }
       // Either way, "she will" has been read.
-      i = promise?.verb ?? said.next;
+      i = job?.verb ?? promise?.verb ?? said.next;
       continue;
     }
     const promise = readPromise(tokens, owner.next);
@@ -683,18 +752,21 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
     const anyVerb = owner.known && !asked && promise?.kind !== "can";
     const fits = isVerb(verb) || (anyVerb && verb !== undefined && verb.word.length > 2 && LOWER_WORD.test(verb.word) && !NOT_ACTIONS.has(verb.lower));
     if (!promise || !fits) continue;
+    // "Ana to take Friday off" was written down as something to do.
+    const job = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, true);
+    if (!job) { i = promise.verb; continue; }
     const soft = promise.kind === "should" || promise.kind === "can";
     hits.push({
       from: i,
-      verb: promise.verb,
+      verb: job.verb,
       signal: {
         who: owner.who,
-        confidence: soft ? "low" : owner.known || promise.kind === "to" ? "high" : "medium",
+        confidence: soft || !job.sure ? "low" : owner.known || promise.kind === "to" ? "high" : "medium",
         reason: soft ? `It suggests ${owner.who} could do it, but it isn't settled.` : `It says ${owner.who} will do it.`,
-        firm: !soft,
+        firm: !soft && job.sure,
       },
     });
-    i = promise.verb;
+    i = job.verb;
   }
   return hits
     .map(({ verb, signal }, n) => ({

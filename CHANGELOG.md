@@ -2,6 +2,18 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Your time off isn't a task
+
+**Where it came from.** The review of "you need to" and "Ana said she will" (how we find tasks in notes you paste) turned up two lines that still came back as tasks: "Ana said she will take some time off to rest" and "start work on the 3rd of May". The same list of gaps had "you must ...", which we didn't read at all.
+
+**What we weighed.** A simple rule, such as leaving out anything with "time off" or "start work", would also lose real work: "take Friday off the rota", "start work on the 3 benches". So we look at what comes next. When a line could be either, like "start work in the garden", we keep it and leave it unticked, because a task you can skip is better than one you never see.
+
+**What changed.**
+
+- Time off, holidays, and starting or finishing work or school on a date stay out of the tasks we find.
+- If there's a job in the same sentence ("take Friday off and send the slides on Monday"), you get the job, unticked.
+- "You must send me the form by Friday" is now found, the same way as "you need to". "You must be 18" isn't.
+
 ## December 25, 2026 · We say when an organization already has an agent
 
 **Where it came from.** The review of "Error messages on the admin side" (the network pages) tried to register a second agent for an organization. The answer was "Please try again in a moment", which would never have worked.
