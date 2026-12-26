@@ -1,8 +1,11 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Task } from "@shared/network-feed";
-import { networkTasks, organizationMembers, organizations, type NetworkTask, type User } from "@shared/schema";
+import {
+  communicationEvents, emailEvents, networkTasks, organizationMembers, organizations, users, type NetworkTask, type User,
+} from "@shared/schema";
 import { isAdminUser } from "./admin-access";
 import { getDb } from "./db";
+import { senderAddress } from "./email/sender";
 
 export async function isOrganizationMember(userId: string, organizationId: string): Promise<boolean> {
   const db = getDb();
@@ -114,6 +117,85 @@ export async function noteHandoff(
     .where(eq(networkTasks.id, taskId))
     .returning({ history: networkTasks.history, externalRefs: networkTasks.externalRefs });
   return saved;
+}
+
+/** The task's notify address. */
+export function parseFirstEmailChannel(task: NetworkTask): string | null {
+  const ch = task.deliveryChannels ?? [];
+  const email = ch.find((c) => c.kind === "email" && typeof c.address === "string" && c.address.includes("@"));
+  return email?.address.trim() ?? null;
+}
+
+/** Nothing says that it went out, so opening the task again sends a second copy. That beats nobody getting the task. */
+export function warnUnrecordedHandoff(taskId: string, channel: HandoffChannel): void {
+  console.warn(
+    `[task-handoff/${channel}-unrecorded] task ${taskId}: the message went out, but nothing about it could be saved. ` +
+      "If the task is opened again, that may send a second copy.",
+  );
+}
+
+/**
+ * The task, with a note in its history for each handoff that went out but whose own note couldn't be saved.
+ * Two other records tell us: our list of emails (`email_events`), which only we write, and the message log. For
+ * asking who has had the task. Never save this copy.
+ */
+export async function withMissedHandoffs(task: NetworkTask): Promise<NetworkTask> {
+  const db = getDb();
+  const organizationId = await resolveOrganizationIdForTask(task);
+  if (!db) return task;
+  const [recorded, logged] = await Promise.all([
+    db.select().from(emailEvents).where(and(
+      eq(emailEvents.emailType, "task_handoff"),
+      eq(emailEvents.status, "sent"),
+      sql`${emailEvents.payload}->>'taskId' = ${task.id}`,
+    )).orderBy(asc(emailEvents.createdAt)),
+    organizationId
+      ? db.select().from(communicationEvents).where(and(
+          eq(communicationEvents.taskId, task.id),
+          eq(communicationEvents.organizationId, organizationId),
+          eq(communicationEvents.direction, "outbound"),
+          sql`${communicationEvents.dedupeKey} ~ '^[a-z]+:handoff:'`,
+        )).orderBy(asc(communicationEvents.createdAt))
+      : [],
+  ]);
+
+  const known = new Set((task.externalRefs ?? []).map((r) => `${r.system}:${r.id}`));
+  const isNew = (key: string) => !known.has(key) && !!known.add(key);
+  const missed = [
+    ...recorded.map((e) => ({
+      key: `${e.payload?.provider}:handoff:${e.payload?.outboundId}`, at: e.createdAt, channel: "email",
+      to: e.recipient, ours: true, assigneeUserId: e.payload?.assigneeUserId,
+    })),
+    ...logged.map((e) => ({
+      key: e.dedupeKey, at: e.occurredAt, channel: e.channel,
+      to: e.actorExternalHandle ?? "", ours: false, assigneeUserId: e.payload.assigneeUserId,
+    })),
+  ].filter((m) => isNew(m.key));
+  if (missed.length === 0) return task;
+
+  const holders = [task.assigneeUserId, ...missed.map((m) => m.assigneeUserId)].filter((id) => typeof id === "string");
+  const people = holders.length
+    ? await db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.id, holders))
+    : [];
+  const addressOf = (id: unknown) => senderAddress(people.find((p) => p.id === id)?.email ?? "");
+  const contact = senderAddress(parseFirstEmailChannel(task) ?? "");
+
+  const notes = missed.flatMap(({ at, channel, to, ours, assigneeUserId }) => {
+    const entry = { kind: `handoff_${channel}_sent`, at: at.toISOString() };
+    if (channel !== "email") return [entry];
+    const address = senderAddress(to);
+    let holder = assigneeUserId;
+    if (holder === undefined) {
+      // Older records don't say whom it was for, only where it went.
+      if (address && address === addressOf(task.assigneeUserId)) holder = task.assigneeUserId;
+      else if (address && address === contact) holder = null;
+      else return [];
+    }
+    // We aren't the only ones who write in the message log, so on its own it can't add an address we don't hold.
+    const trusted = ours || (!!address && [addressOf(holder), contact].includes(address));
+    return [{ ...entry, assigneeUserId: holder, to: trusted ? to : undefined }];
+  });
+  return { ...task, history: [...notes, ...(task.history ?? [])] };
 }
 
 export type HandoffChannel = "email" | import("@shared/connectors/types").ConnectorId;

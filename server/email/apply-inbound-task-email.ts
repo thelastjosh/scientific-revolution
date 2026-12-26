@@ -9,12 +9,13 @@ import {
   handoffEmails,
   handoffEmailsToHolder,
   letGoUserIds,
+  parseFirstEmailChannel,
   resolveOrganizationIdForTask,
+  withMissedHandoffs,
 } from "../task-organization";
 import { dispatchToOrgAgent } from "../network-dispatch-service";
 import { getAgentByOrganizationId } from "../organization-agent-service";
 import type { EmailProviderId } from "./email-provider";
-import { parseFirstEmailChannel } from "./task-handoff-email";
 import { senderAddress } from "./sender";
 import { decodeEntities, storable, withoutLinks } from "./stored-text";
 
@@ -61,7 +62,7 @@ const deliveryHash = (input: { provider: EmailProviderId; externalEmailId: strin
 async function replyAddresses(task: NetworkTask): Promise<Set<string>> {
   const mailbox = (to: unknown) => (typeof to === "string" && senderAddress(to)) || undefined;
   const emails = handoffEmails(task);
-  const holder = mailbox(handoffEmailsToHolder(task).at(-1)?.to);
+  const holder = mailbox(handoffEmailsToHolder(task).findLast((e) => e.to)?.to);
   const notify = mailbox(parseFirstEmailChannel(task));
   const contact = emails.some((e) => e.holder === null && mailbox(e.to) === notify) ? notify : undefined;
 
@@ -146,7 +147,7 @@ export async function applyInboundTaskEmailReply(received: {
   const body = inboundBodyText(received.bodyText, received.bodyHtml);
   const address = senderAddress(received.from);
   // The address as it came: one we had to tidy up first isn't the one we wrote to.
-  if (!address || !received.senderConfirmed || !(await replyAddresses(task)).has(address)) {
+  if (!address || !received.senderConfirmed || !(await replyAddresses(await withMissedHandoffs(task))).has(address)) {
     await setAside(task, input, body);
     return { routed: false };
   }

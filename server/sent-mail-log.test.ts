@@ -79,11 +79,13 @@ test("an email carries its link or reply address, and our log only notes that it
   }).returning();
 
   const offer = { task: task!, proposal: proposal!, candidate: candidate!, reasons: [], organizationDisplayName: null };
-  assert.deepEqual(await sendTaskMatchOfferEmail(offer), { ok: true });
-  assert.deepEqual(await sendTaskHandoffEmailIfNeeded({ task: task!, previousStatus: "draft" }), { ok: true });
+  // Refused first: once the task's email has gone out, it isn't sent again.
   refuse = true;
   assert.equal((await sendTaskMatchOfferEmail(offer)).ok, false);
   assert.equal((await sendTaskHandoffEmailIfNeeded({ task: task!, previousStatus: "draft" })).ok, false);
+  refuse = false;
+  assert.deepEqual(await sendTaskMatchOfferEmail(offer), { ok: true });
+  assert.deepEqual(await sendTaskHandoffEmailIfNeeded({ task: task!, previousStatus: "draft" }), { ok: true });
   process.env.MATCHMAKER_SKIP_EMAIL = "true";
   assert.deepEqual(await sendTaskMatchOfferEmail(offer), { ok: true, skipped: true });
   assert.deepEqual(sent.map((m) => m.to), Array(4).fill(volunteer));
@@ -91,9 +93,9 @@ test("an email carries its link or reply address, and our log only notes that it
   // What people get still works.
   const link = `https://example.org/match/offer/${proposal!.token}`;
   for (const part of [`"${link}?action=accept"`, `"${link}?action=decline"`, `"${link}"`]) {
-    assert.ok(sent[0]!.html.includes(part), part);
+    assert.ok(sent[2]!.html.includes(part), part);
   }
-  const routeToken = tokenFromReplyLocalPart(sent[1]!.reply_to![0]!.split("@")[0]!)!;
+  const routeToken = tokenFromReplyLocalPart(sent[3]!.reply_to![0]!.split("@")[0]!)!;
   assert.equal(decodeTaskEmailRouteToken(routeToken)!.taskId, taskId);
 
   const log = await db.select().from(communicationEvents).where(eq(communicationEvents.organizationId, orgId));
@@ -107,6 +109,6 @@ test("an email carries its link or reply address, and our log only notes that it
   assert.deepEqual(after!.history.map((h) => h.kind), ["handoff_email_sent"]);
   assert.equal(mails.filter((e) => e.errorMessage?.startsWith("We can't send this:")).length, 2);
   const all = JSON.stringify([log, mails, after]);
-  const refused = tokenFromReplyLocalPart(sent[3]!.reply_to![0]!.split("@")[0]!)!;
+  const refused = tokenFromReplyLocalPart(sent[1]!.reply_to![0]!.split("@")[0]!)!;
   for (const key of [proposal!.token, ...routeToken.split("."), refused.split(".")[1]!]) assert.ok(!all.includes(key));
 });
