@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A fresh page when you sign in or out
+
+**Where it came from.** Going over what happens on the page around signing in and out.
+
+**What we weighed.**
+
+- *Resetting each part, or loading the page again.* We could have reset every part of the page by itself, but each new part would have to be added to that list. Loading the page again needs no list. It takes a moment, and only when someone signs out or changes accounts.
+- *Your conversation.* If you start a conversation and then create an account or sign in, it stays with you, as before.
+
+**What changed.**
+
+- The page starts fresh when you sign out, when you sign in with another account, and when your role changes.
+- Other tabs you have open follow along.
+- If you've been signed out while you were away, the page notices when you come back to it.
+- If we can't reach the server to check, the page stays as it is, and so does what you were typing.
+
 ## December 26, 2026 · Every job beside someone's time off is kept
 
 **Where it came from.** The last review of "Your time off isn't a task", further down, found a sentence that says three things: "Ana will take Friday off, so the slides need sending and Bo will cover the desk." We found Bo's job, and the slides disappeared without a word.
