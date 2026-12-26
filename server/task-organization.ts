@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
-import { networkTasks, organizationMembers, organizations, type User } from "@shared/schema";
+import type { Task } from "@shared/network-feed";
+import { networkTasks, organizationMembers, organizations, type NetworkTask, type User } from "@shared/schema";
 import { isAdminUser } from "./admin-access";
 import { getDb } from "./db";
 
@@ -55,19 +56,41 @@ export async function resolveOrganizationIdForTask(task: typeof networkTasks.$in
 }
 
 /**
- * Task history as the task's owner sees it: what happened, with no addresses, and only the person who took it on.
- * Of an email reply, that is when it came and the name we hold, and nothing the sender wrote.
+ * Task history as the task's owner sees it: what happened and when, by which mail service, and the name we
+ * hold for someone who wrote back. Of the people a task was offered to, only the one who took it on.
  */
 export function visibleTaskHistory(history: unknown): Record<string, unknown>[] {
   if (!Array.isArray(history)) return [];
   return history.map((entry: Record<string, unknown>) => {
-    const { to: _to, from: _from, candidateUserId, ...rest } = entry ?? {};
-    if (rest.kind === "email_reply_received") {
-      const { kind, at, name, provider } = rest;
-      return { kind, at, name, provider };
-    }
-    return rest.kind === "match_accepted" ? { ...rest, candidateUserId } : rest;
+    const { kind, at, provider, name, candidateUserId } = entry ?? {};
+    return {
+      kind,
+      at,
+      provider,
+      name: kind === "email_reply_received" ? name : undefined,
+      candidateUserId: kind === "match_accepted" ? candidateUserId : undefined,
+    };
   });
+}
+
+/** A task as its owner sees it. Every route that answers with a task uses this, so add a field here if the page needs it. */
+export function taskForOwner(row: NetworkTask): Task {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    status: row.status,
+    organizationId: row.organizationId ?? null,
+    ownerUserId: row.ownerUserId,
+    assigneeUserId: row.assigneeUserId ?? null,
+    sourceSessionId: row.sourceSessionId ?? null,
+    rawSourceDoc: row.rawSourceDoc ?? null,
+    extractedBy: row.extractedBy ?? null,
+    deliveryChannels: row.deliveryChannels ?? [],
+    history: visibleTaskHistory(row.history),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
 }
 
 /**
