@@ -2,6 +2,23 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · When a form can't be saved, it says what to fix
+
+**Where it came from.** Trying the dashboard with the kind of slips people make. If you cleared your first name and pressed Save, the message was "[object Object]". Making an account with half an email address said "Invalid input". And without a connection, the button said "Saving..." and nothing else, for as long as you cared to wait.
+
+**What we weighed.**
+
+- *Where to fix it.* The server already says which field is wrong, only not in words for people. We turn that into sentences on the page, in one place that signing up, signing in and the dashboard share. What the server accepts hasn't changed.
+- *Passing on what the server says.* If it's a sentence written for you, you see it as it is. Codes, error pages and notes about our setup stay out, and you get a plain sentence.
+- *Saving by itself once you're back online.* That is what the dashboard quietly did. But you couldn't tell, and closing the tab lost your words. Now it tells you straight away, and you press Save again.
+
+**What changed.**
+
+- The message names each field and what to do, such as "First name can't be empty. Last name is too long. Keep it to 50 characters or fewer."
+- If you've been signed out, it says so, and how to carry on without losing what you typed.
+- If there's no connection, or something breaks on our side, it says that. What you typed stays in the form.
+- These messages stay up for ten seconds instead of five, so there's time to read them. Screen readers say them out loud, as before.
+
 ## December 26, 2026 · After you say yes, you know what happens next
 
 **Where it came from.** Reading the offer page the way a volunteer would. If you said yes, it answered "You've accepted this task." and stopped there. Until then it said "Status: pending · expires 2026-01-02", which is how computers talk to each other.
