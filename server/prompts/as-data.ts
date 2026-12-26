@@ -4,5 +4,6 @@
 /** Letters from the "tag" block, which people can't see but a model can read. */
 export const INVISIBLE = new RegExp("[\\u{E0000}-\\u{E007F}]+", "gu");
 
-/** As JSON, so a text can't end its own quotes. Without "<", it can't end the list it's in either. */
-export const quoted = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
+/** As JSON on one line, so a text can't end its own quotes. Without "<", it can't end the list it's in either. */
+export const quoted = (value: unknown) =>
+  JSON.stringify(value).replace(/[<\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);

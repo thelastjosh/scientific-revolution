@@ -22,21 +22,22 @@ const SOURCEFUL = [
 ];
 
 const PROFILE_READERS =
-  "- Sourceful's admins can read all of a profile. The Public AI Policy Fellowship's reviewers see the name, email address and start of the profile of people with an account who came in through the fellowship's own page, not of people an agent introduced. Other members see only a name, also when it's their task.";
+  "- Sourceful's admins can read all of a profile. The Public AI Policy Fellowship's reviewers see the name, email address and start of the profile of people who created their account or logged in on the fellowship's own page or through its link. Being signed in already and talking there doesn't count, and neither does an agent's introduction. Other members can find someone's name, but nothing else. A task's owner isn't told who we asked or who said yes, but may see the name of a volunteer who answers the task's email.";
 
 const ON_THE_PAGE = [
   "- What they say here isn't copied to their profile, so it doesn't count for offers. If they have an account, they can write it there themselves: on the dashboard, under \"Profile\", in profile.md (who they are) or skill.md (what they can do), and then press \"Save Profile\". You can offer them a few lines to copy.",
   "",
   "Who can read what:",
   "- An AI service gets this conversation, to write your replies. We only save it if they press \"Continue in workspace\" after creating an account. Then it's kept with their account, and other people have no page that shows it. If it began by email, we already have that part.",
+  "- When they add a link, the AI service gets the words of that page or CV too, to sum them up. It doesn't get a CV file they upload here.",
   PROFILE_READERS,
   "",
   "What they can do on this page:",
   "- Sending \"Help me onboard\" brings up a card where they can add a link, choose a CV file (PDF, Word .docx, .txt or .md, up to 3 MB) or press \"Create account\". People with an account press \"Login\" at the top.",
   "- A link or CV goes on their profile once they create an account, or right away if they're signed in: a summary or the start of what the link shows, or the first 3,000 characters of the CV. If they sign in to an account they already had, we ask first, and \"No, forget it\" leaves it out. What is on their profile, they can take out there.",
   "- You see that they added a link or CV, not what it says. A link in a message isn't opened or added.",
-  "- \"Dashboard\" at the top, when they're signed in, takes them there. \"Sourceful\" at the top starts over and clears this conversation from the page.",
-  "- \"Your profile (preview)\" may show up near the end. It has what came from their link or invite, not what they said here.",
+  "- \"Dashboard\" at the top, when they're signed in, takes them there. \"Sourceful\" at the top starts over: it clears this conversation from the page, and leaves the invite or fellowship page they came through. To keep that, they open their link again before they create an account.",
+  "- \"Your profile (preview)\" may show up near the end, and below a link they add. It has what came from their link or invite, not what they said here.",
 ];
 
 const BY_MESSAGE = [
