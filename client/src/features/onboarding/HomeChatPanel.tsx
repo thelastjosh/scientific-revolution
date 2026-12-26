@@ -1254,10 +1254,11 @@ export function HomeChatPanel({
         inviteToken: mayUseInvite ? (inviteProfile?.token ?? inviteToken ?? null) : null,
       });
       if (inviteProfile?.token && mayUseInvite) {
-        await applyInvite({
+        const { message } = await applyInvite({
           inviteToken: inviteProfile.token,
           onboardingStep: "workspace_ready",
         });
+        if (message) toast({ title: "Your invite wasn't added", description: message, duration: 20_000 });
       }
       clearSavedInterviews();
       navigate("/dashboard");

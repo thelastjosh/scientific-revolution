@@ -87,15 +87,16 @@ export function registerAuthRoutes(app: Express): void {
         const token = await signSessionToken(user.id);
         setSessionCookie(res, token);
         const inviteToken = normalizeInviteToken(parsed.data.inviteToken ?? null);
+        let inviteNotice: string | undefined;
         if (inviteToken) {
-          await applyInviteContextToUser({
+          ({ message: inviteNotice } = await applyInviteContextToUser({
             inviteToken,
             userId: user.id,
             userEmail: user.email,
             onboardingStep: "authenticated_register",
-          });
+          }));
         }
-        res.status(201).json({ user: publicUser(user) });
+        res.status(201).json({ user: publicUser(user), inviteNotice });
       } catch (e) {
         next(e);
       }
@@ -128,15 +129,16 @@ export function registerAuthRoutes(app: Express): void {
         const token = await signSessionToken(account.id);
         setSessionCookie(res, token);
         const inviteToken = normalizeInviteToken(parsed.data.inviteToken ?? null);
+        let inviteNotice: string | undefined;
         if (inviteToken) {
-          await applyInviteContextToUser({
+          ({ message: inviteNotice } = await applyInviteContextToUser({
             inviteToken,
             userId: account.id,
             userEmail: account.email,
             onboardingStep: "authenticated_login",
-          });
+          }));
         }
-        res.json({ user: publicUser(account) });
+        res.json({ user: publicUser(account), inviteNotice });
       } catch (e) {
         next(e);
       }

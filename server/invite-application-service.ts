@@ -66,6 +66,15 @@ export function inviteForPage(invite: OnboardingInvite | null) {
   };
 }
 
+const OTHER_ADDRESS =
+  "This invite was sent to another email address, so we haven't added it to this account. Use the account with that address, or ask for an invite to this one.";
+
+/** An invite sent to one address is for the account with that address. Without an address, it's for whoever has the link. */
+function isFor(invite: OnboardingInvite, userEmail: string): boolean {
+  const address = invite.email?.trim().toLowerCase();
+  return !address || address === userEmail.trim().toLowerCase();
+}
+
 export async function applyInviteContextToUser(input: {
   inviteToken: string;
   userId: string;
@@ -116,6 +125,15 @@ export async function applyInviteContextToUser(input: {
   const validity = evaluateInviteValidity(invite);
   if (!invite || validity !== "valid") {
     return { applied: false as const, validity };
+  }
+  if (!isFor(invite, input.userEmail)) {
+    const joinedBefore = await hasUsedInvite(invite.token, input.userId);
+    return {
+      applied: false as const,
+      validity: "other_address" as const,
+      invite: null,
+      message: joinedBefore ? undefined : OTHER_ADDRESS,
+    };
   }
 
   let existingRedemption: Array<{ id: string }> = [];
