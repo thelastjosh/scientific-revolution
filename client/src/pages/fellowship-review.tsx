@@ -114,8 +114,8 @@ export default function FellowshipReviewPage() {
   return (
     <Page title="People from the fellowship call" titleRef={titleRef}>
       <p className="text-xs text-muted-foreground">
-        Everyone here has an account, and came in through the Public AI Policy Fellowship page or an AI agent's
-        introduction for it. Each of them wants to be part of public AI.
+        Everyone here has an account, and joined through the Public AI Policy Fellowship page or its link, or through an
+        AI agent's introduction for it. Each of them wants to be part of public AI.
       </p>
       {people.length === 0 ? (
         <p className="text-sm">Nobody yet.</p>

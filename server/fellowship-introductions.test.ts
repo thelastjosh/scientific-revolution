@@ -95,12 +95,12 @@ async function card(token: string, mode: "login" | "register") {
 }
 
 /** Both ways to join say who will read their profile, once and before the button. */
-async function assertTold(token: string) {
+async function assertTold(token: string, words = readers) {
   for (const mode of ["login", "register"] as const) {
     const html = await card(token, mode);
     assert.equal(html.split("the fellowship's reviewers can read").length, 2, mode);
-    assert.match(html, readers, mode);
-    assert.ok(html.search(readers) < html.indexOf('type="submit"'), mode);
+    assert.match(html, words, mode);
+    assert.ok(html.search(words) < html.indexOf('type="submit"'), mode);
   }
 }
 
@@ -146,10 +146,12 @@ test("someone introduced for the fellowship is told who reads their profile, the
   const { invite, email } = await introduce("ana", FELLOWSHIP_INVITE.token);
   for (const body of [email.html, email.text]) {
     assert.match(body, readers);
+    assert.match(body, /introduced you\. You also become a member of Public AI on Sourceful/);
     assert.ok(body.search(readers) < body.indexOf(`invite=${invite.token}`), "before they start");
     assert.match(body, /If you don't respond, nothing happens and nothing is shared with anyone\./);
   }
   await assertTold(invite.token);
+  assert.match(await card(invite.token, "register"), /introduced you\. You also become a member of Public AI on Sourceful/);
   assert.deepEqual(await listed("ana"), [], "not before they have an account");
 
   const { id } = await join("ana", invite.token);
@@ -180,6 +182,35 @@ test("the ways an agent writes the fellowship all count, and logging in through 
   const { invite } = await introduce("member", "Policy Fellowship");
   assert.equal((await call("/api/auth/login", "", { email: address("member"), password, inviteToken: invite.token })).status, 200);
   assert.equal((await listed("member"))[0]!.introducedByAgent, true);
+});
+
+test("the fellowship's own invite says who reads a profile too, without the part about agents", async () => {
+  await assertTold(FELLOWSHIP_INVITE.token, /can read your name, email address and the start of your profile\. You also become a member of Public AI on Sourceful, so it can read messages about tasks you own, unless they belong to another organization\.</);
+});
+
+test("someone signed in joins the list with a yes, once, and is told where they stand", async () => {
+  const you = async (cookie?: string) => JSON.parse((await call("/api/fellowship/pilot", cookie)).text).you;
+  const { id, cookie } = await join("signed-in");
+  assert.deepEqual(await you(cookie), { id, onList: false });
+  assert.equal(await you(), null);
+
+  // Opening the page and talking there don't count.
+  await call(`/api/onboarding/bootstrap?invite=${FELLOWSHIP_INVITE.token}`, cookie);
+  assert.deepEqual(await listed("signed-in"), []);
+  for (let i = 0; i < 2; i++) {
+    const r = await call("/api/onboarding/invite/apply", cookie, { inviteToken: FELLOWSHIP_INVITE.token });
+    assert.equal(JSON.parse(r.text).applied, true);
+    assert.equal((await listed("signed-in")).length, 1);
+    assert.deepEqual(await you(cookie), { id, onList: true });
+  }
+
+  // Someone an agent introduced is on it already, so the page doesn't ask them.
+  const { invite } = await introduce("introduced-before", FELLOWSHIP_INVITE.token);
+  const introduced = await join("introduced-before", invite.token);
+  assert.deepEqual(await you(introduced.cookie), { id: introduced.id, onList: true });
+  const elsewhere = await introduce("introduced-elsewhere", "Translating");
+  const other = await join("introduced-elsewhere", elsewhere.invite.token);
+  assert.deepEqual(await you(other.cookie), { id: other.id, onList: false });
 });
 
 test("someone introduced for something else isn't listed, and isn't told about reviewers", async () => {
