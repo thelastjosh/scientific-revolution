@@ -4,9 +4,9 @@ import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, beforeEach, mock, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { eq, like, sql } from "drizzle-orm";
+import { count, eq, like, sql } from "drizzle-orm";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
 assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local database only.");
@@ -34,9 +34,11 @@ const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
 const { applyInboundTaskEmailReply } = await import("./email/apply-inbound-task-email");
 const { syncTaskExternalRefs } = await import("./network-communication-service");
-const { resetTaskMatchmakingForDemo } = await import("./matchmaking/runner");
-const { channelCredentials, emailEvents, networkTasks, organizationMembers, organizations, users } =
-  await import("@shared/schema");
+const { acceptMatchProposal, resetTaskMatchmakingForDemo } = await import("./matchmaking/runner");
+const {
+  channelCredentials, communicationEvents, emailEvents, matchmakingProposals, matchmakingRuns, networkTasks,
+  organizationMembers, organizations, users,
+} = await import("@shared/schema");
 
 const db = getDb()!;
 const orgId = `handoff-${run}`;
@@ -44,6 +46,10 @@ const mails: { to: string; reply_to: string[] }[] = [];
 const chats: { chat_id: string }[] = [];
 /** Runs while a message is on its way out, as another request might. */
 let meanwhile: (service: "email" | "telegram") => Promise<void> = async () => {};
+/** What the mail service and Telegram answer. A refused message was never sent. */
+let refuse = false;
+let sentId = (n: number): string => `mail-${run}-${n}`;
+let chatMessageId = (n: number): number | string => n;
 const realFetch = globalThis.fetch;
 let server: Server;
 let base: string;
@@ -58,12 +64,14 @@ before(async () => {
     if (url.href === "https://api.resend.com/emails") {
       mails.push(body);
       await meanwhile("email");
-      return Response.json({ id: `mail-${run}-${mails.length}` });
+      if (refuse) return Response.json({ name: "validation_error", statusCode: 422, message: "No" }, { status: 422 });
+      return Response.json({ id: sentId(mails.length) });
     }
     assert.equal(url.href, "https://api.telegram.org/botnot-a-token/sendMessage");
     chats.push(body);
     await meanwhile("telegram");
-    return Response.json({ ok: true, result: { message_id: chats.length } });
+    if (refuse) return Response.json({ ok: false, description: "No" }, { status: 400 });
+    return Response.json({ ok: true, result: { message_id: chatMessageId(chats.length) } });
   };
   const [owner] = await db.insert(users).values({
     email: address("owner"), passwordHash: await hashPassword(password), firstName: "Ola", lastName: "Owner",
@@ -90,6 +98,9 @@ before(async () => {
 beforeEach(() => {
   mails.length = chats.length = 0;
   meanwhile = async () => {};
+  refuse = false;
+  sentId = (n) => `mail-${run}-${n}`;
+  chatMessageId = (n) => n;
 });
 
 after(async () => {
@@ -172,6 +183,75 @@ test("what someone else notes while a message goes out stays too", async () => {
   });
 });
 
+test("the task remembers a message that went out, even when the message log can't be written", async () => {
+  const id = await newTask();
+  // Longer than the log has room for.
+  sentId = (n) => `mail-${run}-${n}-${"x".repeat(300)}`;
+  chatMessageId = (n) => `${n}${"0".repeat(300)}`;
+  const errors = mock.method(console, "error", () => {});
+  try {
+    await setStatus(id, "open");
+  } finally {
+    errors.mock.restore();
+  }
+  const [log] = await db.select({ n: count() }).from(communicationEvents).where(eq(communicationEvents.taskId, id));
+  assert.equal(log!.n, 0, "the log was meant to fail");
+  const kinds = ["handoff_email_sent", "handoff_telegram_sent"];
+  assert.deepEqual((await stored(id)).kinds, kinds);
+  assert.deepEqual(
+    errors.mock.calls.map((c) => String(c.arguments[0]).split(" ")[0]),
+    ["[task-handoff/email-log]", "[task-handoff/telegram-log]"],
+  );
+  // It did go out, so our record of emails says so.
+  const records = await db.select({ status: emailEvents.status }).from(emailEvents)
+    .where(sql`${emailEvents.payload}->>'taskId' = ${id}`);
+  assert.deepEqual(records, [{ status: "sent" }]);
+
+  const reply = await applyInboundTaskEmailReply({
+    provider: "resend", externalEmailId: `unlogged-${run}`, from: address("helper"), senderConfirmed: true,
+    subject: "Re: Task", bodyText: "Happy to", bodyHtml: null, messageIdForThread: `unlogged-${run}`,
+    recipientAddresses: mails[0]!.reply_to,
+  });
+  assert.deepEqual(reply, { routed: true, taskId: id });
+  assert.deepEqual((await stored(id)).kinds, [...kinds, "email_reply_received"]);
+
+  await setStatus(id, "draft");
+  await setStatus(id, "open");
+  assert.deepEqual([mails.length, chats.length], [1, 1]);
+});
+
+test("a message that didn't go out isn't noted, and opening the task again tries again", async () => {
+  const id = await newTask();
+  refuse = true;
+  await setStatus(id, "open");
+  assert.deepEqual(await stored(id), { kinds: [], refs: [] });
+  refuse = false;
+  await setStatus(id, "draft");
+  await setStatus(id, "open");
+  assert.deepEqual((await stored(id)).kinds, ["handoff_email_sent", "handoff_telegram_sent"]);
+  assert.deepEqual([mails.length, chats.length], [2, 2]);
+});
+
+test("two requests that open a task at the same moment send its messages once", async () => {
+  const id = await newTask();
+  await whileHeld(id, [() => setStatus(id, "open"), () => setStatus(id, "open")]);
+  assert.deepEqual([mails.length, chats.length], [1, 1]);
+  assert.deepEqual((await stored(id)).kinds, ["handoff_email_sent", "handoff_telegram_sent"]);
+});
+
+test("a volunteer saying yes just as the owner opens the task sends one email", async () => {
+  const id = await newTask();
+  const token = randomBytes(32).toString("hex");
+  const [matching] = await db.insert(matchmakingRuns)
+    .values({ taskId: id, moduleId: "test", moduleVersion: "1", decision: "propose" }).returning();
+  await db.insert(matchmakingProposals).values({
+    taskId: id, runId: matching!.id, candidateUserId: ownerId, token, expiresAt: new Date(Date.now() + 86_400_000),
+  });
+  await whileHeld(id, [() => acceptMatchProposal({ token }), () => setStatus(id, "open")]);
+  assert.deepEqual(mails.map((m) => m.to), [address("owner")]);
+  assert.deepEqual((await stored(id)).kinds, ["match_accepted", "handoff_email_sent"]);
+});
+
 test("every answer describes a task in the same few fields", async () => {
   const id = await newTask();
   await setStatus(id, "open");
@@ -220,24 +300,31 @@ test("every answer describes a task in the same few fields", async () => {
 
 type Sent = { id: string; history: Record<string, unknown>[] };
 
-/** Starts `change` while another request is halfway through adding a note, then lets that one finish. */
-async function duringANote(id: string, change: () => Promise<unknown>) {
-  let changing: Promise<unknown>;
+/** Starts each change in turn while another request holds the task, then lets that one finish. */
+async function whileHeld(id: string, changes: (() => Promise<unknown>)[], held?: ReturnType<typeof note>) {
+  const changing: Promise<unknown>[] = [];
   await db.transaction(async (tx) => {
-    await tx.update(networkTasks).set(note(id, "other_note")).where(eq(networkTasks.id, id));
-    changing = change();
-    // Until it is waiting for this task, so that it has read whatever it reads first.
-    for (let tries = 0; ; tries++) {
-      const { rows } = await db.execute(sql`
-        SELECT 1 FROM pg_stat_activity
-        WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%network_tasks%'`);
-      if (rows.length) break;
-      assert.ok(tries < 200, "the change never waited for the task");
-      await wait(25);
+    await tx.select().from(networkTasks).where(eq(networkTasks.id, id)).for("update");
+    if (held) await tx.update(networkTasks).set(held).where(eq(networkTasks.id, id));
+    for (const change of changes) {
+      changing.push(change());
+      // Until it is waiting for this task, so that it has read whatever it reads first.
+      for (let tries = 0; ; tries++) {
+        const { rows } = await db.execute(sql`
+          SELECT 1 FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%network_tasks%'`);
+        if (rows.length >= changing.length) break;
+        assert.ok(tries < 200, "the change never waited for the task");
+        await wait(25);
+      }
     }
   });
-  await changing!;
+  await Promise.all(changing);
 }
+
+/** Starts `change` while another request is halfway through adding a note. */
+const duringANote = (id: string, change: () => Promise<unknown>) =>
+  whileHeld(id, [change], note(id, "other_note"));
 
 test("an agent's references are added to the ones the task has by then", async () => {
   const id = await newTask();

@@ -2,12 +2,13 @@ import type { NetworkTask } from "@shared/schema";
 import { emailEvents, users } from "@shared/schema";
 import { getOutboundFromEmail } from "./from-address";
 import { getEmailProvider } from "./email-provider";
-import { sendAppEmail } from "./send-app-email";
+import { sendAppEmail, type SendAppEmailResult } from "./send-app-email";
 import { escapeHtml, escapeLines } from "./html";
 import { withoutLinks } from "./stored-text";
 import { getCommTemplatesForOrg } from "../network-templates-service";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getDb } from "../db";
+import { logFailure } from "../errors";
 import { eq } from "drizzle-orm";
 import { encodeTaskEmailRouteToken, replyLocalPartFromToken } from "../task-email-route-token";
 import {
@@ -175,8 +176,10 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
     <p style="font-size:12px;color:#666">Task ID: ${escapeHtml(task.id)}</p>
   `;
 
+  const logged = { userId: task.ownerUserId, emailType: "task_handoff", recipient: to, subject };
+  let sendResult: SendAppEmailResult;
   try {
-    const sendResult = await sendAppEmail({
+    sendResult = await sendAppEmail({
       to,
       subject,
       html,
@@ -185,34 +188,18 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
         "Message-ID": messageId,
       },
     });
-    if (!sendResult.ok) {
-      await logEmailEvent({
-        userId: task.ownerUserId,
-        emailType: "task_handoff",
-        recipient: to,
-        subject,
-        status: "failed",
-        errorMessage: sendResult.reason,
-        payload: { taskId: task.id },
-      });
-      return { ok: false, reason: sendResult.reason };
-    }
-    const provider = sendResult.provider;
-    const outboundId = sendResult.messageId;
-    const traceId = `handoff-${task.id}-${Date.now()}`;
-    await appendCommunicationEvent({
-      organizationId: orgId,
-      traceId,
-      dedupeKey: `${provider}:handoff:${outboundId}`,
-      direction: "outbound",
-      channel: "email",
-      threadKey: `email:${messageId.replace(/^<|>$/g, "")}`,
-      taskId: task.id,
-      actorExternalHandle: to,
-      body: `Handoff: ${task.title}`,
-      payload: { outboundId, provider, messageId },
-    });
+  } catch (e) {
+    sendResult = { ok: false, provider: null, reason: (e as Error).message ?? "send_failed" };
+  }
+  if (!sendResult.ok) {
+    const { reason } = sendResult;
+    await logEmailEvent({ ...logged, status: "failed", errorMessage: reason, payload: { taskId: task.id } });
+    return { ok: false, reason };
+  }
 
+  // It went out, whatever fails from here on. The task's own note comes first: replies and reopening rely on it.
+  const { provider, messageId: outboundId } = sendResult;
+  try {
     await noteHandoff(
       task.id,
       {
@@ -225,27 +212,25 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       },
       { system: provider, id: `handoff:${outboundId}` },
     );
-
-    await logEmailEvent({
-      userId: task.ownerUserId,
-      emailType: "task_handoff",
-      recipient: to,
-      subject,
-      status: "sent",
-      payload: { taskId: task.id, outboundId, provider },
-    });
-    return { ok: true };
   } catch (e) {
-    const msg = (e as Error).message ?? "send_failed";
-    await logEmailEvent({
-      userId: task.ownerUserId,
-      emailType: "task_handoff",
-      recipient: to,
-      subject,
-      status: "failed",
-      errorMessage: msg,
-      payload: { taskId: task.id },
-    });
-    return { ok: false, reason: msg };
+    logFailure("task-handoff/email-note", e);
   }
+  try {
+    await appendCommunicationEvent({
+      organizationId: orgId,
+      traceId: `handoff-${task.id}-${Date.now()}`,
+      dedupeKey: `${provider}:handoff:${outboundId}`,
+      direction: "outbound",
+      channel: "email",
+      threadKey: `email:${messageId.replace(/^<|>$/g, "")}`,
+      taskId: task.id,
+      actorExternalHandle: to,
+      body: `Handoff: ${task.title}`,
+      payload: { outboundId, provider, messageId },
+    });
+  } catch (e) {
+    logFailure("task-handoff/email-log", e);
+  }
+  await logEmailEvent({ ...logged, status: "sent", payload: { taskId: task.id, outboundId, provider } });
+  return { ok: true };
 }
