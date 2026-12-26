@@ -23,8 +23,7 @@ type Help = {
  * People decide what to write from this, so it has to stay true. When one of these changes, change it here too:
  * - who reads: `userToPerson` (server/dashboard-service.ts), /api/admin/summary (server/routes.ts) and
  *   `listFellowshipPeople` (server/fellowship-pilot/invite.ts);
- * - matching: `loadCandidates` (server/matchmaking/runner.ts), and the bio that DashboardPage.tsx saves along with
- *   profile.md, which is its first 6,000 characters;
+ * - matching: `loadCandidates` (server/matchmaking/runner.ts) and server/matchmaking/profile-text.ts;
  * - what we add: client/src/features/onboarding/profile-additions.ts, and the two services that read links and CVs.
  */
 const HELP: Record<ManifestFieldId, Help> = {
@@ -46,7 +45,7 @@ const HELP: Record<ManifestFieldId, Help> = {
       </>
     ),
     matching:
-      "We compare the first 6,000 characters with the words in a task, to find someone who fits. No AI service is involved in that.",
+      "We compare all of it with the words in a task, to find someone who fits. No AI service is involved in that.",
     additions: (
       <>
         <p>
@@ -59,7 +58,10 @@ const HELP: Record<ManifestFieldId, Help> = {
           or phone number.
         </p>
         <p>We don't copy the rest of the interview into this text.</p>
-        <p>What we add may not count for matching until you press "Save Profile" under this text.</p>
+        <p>
+          What we add counts for matching right away. If you'd rather it didn't, take it out here and press "Save
+          Profile".
+        </p>
       </>
     ),
   },

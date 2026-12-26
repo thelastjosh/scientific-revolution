@@ -28,6 +28,7 @@ export type MatchmakingCandidate = {
   email: string;
   firstName: string;
   lastName: string;
+  /** What they say about themselves: profile.md, the bio, or both. See server/matchmaking/profile-text.ts. */
   bio: string | null;
   skillMarkdown: string | null;
   organizationIds: string[];

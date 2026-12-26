@@ -19,6 +19,7 @@ import {
 import { getDb } from "../db";
 import { logFailure } from "../errors";
 import { getActiveMatchmaker } from "./registry";
+import { aboutThemselves } from "./profile-text";
 import { reasonsForCandidate } from "./why-you";
 import {
   sendTaskMatchOfferEmail,
@@ -109,7 +110,7 @@ async function loadCandidates(): Promise<MatchmakingInput["candidates"]> {
     email: u.email,
     firstName: u.firstName,
     lastName: u.lastName,
-    bio: u.bio ?? null,
+    bio: aboutThemselves(u),
     skillMarkdown: u.skillMarkdown ?? null,
     organizationIds: orgsByUser.get(u.id) ?? [],
   }));

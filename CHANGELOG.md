@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A CV you share counts right away
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the profile help says, we found that a CV or a link shared in the interview went onto your profile, but often didn't count when we looked for someone for a task. If you already had a bio, it only counted after you pressed "Save Profile" on the dashboard, and nothing there told you to. In a very long profile it didn't count even then.
+
+**What we weighed.**
+
+- *Copy it into the bio, or read the profile itself.* We read the profile. Nothing is copied, nobody can read more than before, and what people added earlier counts too, without them doing anything.
+- *People with only a bio.* Nothing changes for them. If a bio says something that isn't in the profile text, both count.
+- *Our own headings.* Above each CV we write "CV Import" and the file's name, and above each link "Link-Derived Profile" and its address. In a trial with twelve made-up CVs, those words alone made all twelve fit a task about broken links on profile pages. Now they don't count, and neither do the heading and the name we put above a bio.
+- *A limit on length.* Not needed. With 60 people who all added a CV, looking takes a few hundredths of a second longer.
+
+**What it costs.** More words also means more chance matches. In a trial with 20 made-up people, about six of them with a CV and none of them right for the task, someone was asked for 72 of 360 tasks, up from 38. With 60 people it was 86, up from 72. In return, someone whose CV has the one line that fits was the one we asked for 309 of 360 tasks, instead of 2.
+
+**What changed.**
+
+- A CV or a link you share in the interview counts for the next task, also at the end of a long profile.
+- The help beside profile.md says so, and how to take something out again.
+
 ## December 26, 2026 · Who reads what you write on your profile
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the dashboard again, we checked the "?" beside each of the three profile texts against what Sourceful really does. It said that others see your profile when they browse People. They see only your name. It didn't say that Sourceful's admins can read all three texts, or that the fellowship's reviewers can read one of them.
