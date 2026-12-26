@@ -82,6 +82,21 @@ const madeByAgentDoor = and(
   like(onboardingInvites.description, `%${FELLOWSHIP_DESCRIPTION_START}%`),
 )!;
 
+const listed = or(eq(onboardingInvites.token, FELLOWSHIP_INVITE.token), madeByAgentDoor);
+
+/** Whether the reviewers see this person, whichever way they came in. */
+export async function isOnFellowshipList(userId: string): Promise<boolean> {
+  const db = getDb();
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db
+    .select({ id: inviteRedemptions.id })
+    .from(inviteRedemptions)
+    .innerJoin(onboardingInvites, eq(onboardingInvites.token, inviteRedemptions.inviteToken))
+    .where(and(eq(inviteRedemptions.redeemerUserId, userId), listed))
+    .limit(1);
+  return Boolean(rows[0]);
+}
+
 /** Everyone once, from the first day they came in either way. */
 export async function listFellowshipPeople(): Promise<FellowshipPerson[]> {
   const db = getDb();
@@ -101,7 +116,7 @@ export async function listFellowshipPeople(): Promise<FellowshipPerson[]> {
     .from(inviteRedemptions)
     .innerJoin(users, eq(users.id, inviteRedemptions.redeemerUserId))
     .innerJoin(onboardingInvites, eq(onboardingInvites.token, inviteRedemptions.inviteToken))
-    .where(or(eq(onboardingInvites.token, FELLOWSHIP_INVITE.token), madeByAgentDoor))
+    .where(listed)
     .groupBy(users.id)
     .orderBy(desc(joinedAt))
     .limit(2000);

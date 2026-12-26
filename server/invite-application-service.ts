@@ -9,7 +9,11 @@ import { createUserEdge } from "./graph-service";
 import { getDb } from "./db";
 import { evaluateInviteValidity } from "./invite-lifecycle-service";
 import type { OnboardingInvite } from "@shared/schema";
-import { FELLOWSHIP_REVIEWERS_READ } from "@shared/fellowship-pilot";
+import {
+  FELLOWSHIP_INVITE,
+  FELLOWSHIP_REVIEWERS_READ,
+  FELLOWSHIP_REVIEWERS_READ_INTRODUCED,
+} from "@shared/fellowship-pilot";
 import { isAgentFellowshipInvite } from "./fellowship-pilot/invite";
 
 /** Whether this person came in through this invite, whatever has happened to it since. */
@@ -33,6 +37,16 @@ export async function inviteFor(
   return userId && (await hasUsedInvite(invite.token, userId)) ? invite : null;
 }
 
+/** Joining through one of these puts someone on the fellowship reviewers' list, so they read this first. */
+function whoWillRead(invite: OnboardingInvite): string | null {
+  const readers = isAgentFellowshipInvite(invite)
+    ? FELLOWSHIP_REVIEWERS_READ_INTRODUCED
+    : invite.token === FELLOWSHIP_INVITE.token
+      ? FELLOWSHIP_REVIEWERS_READ
+      : null;
+  return readers && `If you create an account or log in here, ${readers}`;
+}
+
 /** What the page shows of an invite. Add a field here only when the page needs it. */
 export function inviteForPage(invite: OnboardingInvite | null) {
   return {
@@ -44,9 +58,7 @@ export function inviteForPage(invite: OnboardingInvite | null) {
       description: invite.description,
       researchSummary: invite.researchSummary,
       // Not stored with the invite, so links we emailed before have it too.
-      whoWillRead: isAgentFellowshipInvite(invite)
-        ? `If you create an account or log in here, ${FELLOWSHIP_REVIEWERS_READ}`
-        : null,
+      whoWillRead: whoWillRead(invite),
     },
   };
 }

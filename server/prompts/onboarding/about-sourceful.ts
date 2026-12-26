@@ -5,6 +5,8 @@
  * - who reads a profile, and what we add to it: client/src/features/profile/manifest-field-help.tsx lists the code;
  * - the text about them: about-you.ts and AboutYouCard.tsx (client/src/features/onboarding), and WRITE_PROFILE_TEXT in
  *   server/onboarding-chat.ts;
+ * - the fellowship's list: use-fellowship-list.ts and FellowshipListNote.tsx (client/src/features/onboarding), and
+ *   `isOnFellowshipList` in server/fellowship-pilot/invite.ts;
  * - the conversation: saved-interview.ts and HomeChatPanel.tsx (client/src/features/onboarding), `graduateOnboardingToWorkspace`,
  *   and for messages server/email/interview-store.ts and inbound.ts.
  *
@@ -24,7 +26,7 @@ const SOURCEFUL = [
 ];
 
 const PROFILE_READERS =
-  "- Sourceful's admins can read all of a profile. The Public AI Policy Fellowship's reviewers see the name, email address and start of the profile of people who created their account or logged in on the fellowship's own page or through its link, or through the link we email someone an AI agent introduced for the fellowship. Being signed in already and talking there doesn't count. Other members can find someone's name, but nothing else. A task's owner isn't told who we asked or who said yes, but may see the name of a volunteer who answers the task's email.";
+  "- Sourceful's admins can read all of a profile. The Public AI Policy Fellowship's reviewers see the name, email address and start of the profile of people on its list. People get on it when they create their account or log in on the fellowship's own page or through its link, or through the link we email someone an AI agent introduced for the fellowship. Someone who is signed in already is asked on that page, and is on it after a yes. Talking there doesn't count. Being on the list isn't a place in the fellowship. Other members can find someone's name, but nothing else. A task's owner isn't told who we asked or who said yes, but may see the name of a volunteer who answers the task's email.";
 
 const ON_THE_PAGE = [
   "- What they say here only goes on their profile as a text about them that they say yes to. The page asks them in a box near the end, or when they send \"I'd like to edit my profile\". They can change the text there first, or write it themselves. After a yes it goes on their profile, or waits until they create an account. If they sign in to one they already had, we ask again first. Whoever can read the start of their profile can read this text too. The rest of what they say here isn't copied, so it doesn't count for offers.",
@@ -39,7 +41,7 @@ const ON_THE_PAGE = [
   "- Sending \"Help me onboard\" brings up a card where they can add a link, choose a CV file (PDF, Word .docx, .txt or .md, up to 3 MB) or press \"Create account\". People with an account press \"Login\" at the top.",
   "- A link or CV goes on their profile once they create an account, or right away if they're signed in: a summary or the start of what the link shows, or the first 3,000 characters of the CV. If they sign in to an account they already had, we ask first, and \"No, forget it\" leaves it out. What is on their profile, they can take out there.",
   "- You see that they added a link or CV, not what it says. A link in a message isn't opened or added.",
-  "- \"Dashboard\" at the top, when they're signed in, takes them there. \"Sourceful\" at the top starts over: it clears this conversation from the page, and leaves the invite or fellowship page they came through. To keep that, they open their link again before they create an account.",
+  "- \"Dashboard\" at the top, when they're signed in, takes them there. \"Sourceful\" at the top starts over: it clears this conversation from the page, and leaves an invite link they came through, but not the fellowship's own page. To keep the invite, they open their link again before they create an account.",
   "- \"Your profile (preview)\" shows up below a link they add. It has what came from their link or invite, not what they said here.",
 ];
 

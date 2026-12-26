@@ -2,6 +2,26 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Everyone who applies on the fellowship page can get on the reviewers' list
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the interviewer says about the Public AI Policy Fellowship, we followed people through its page. Someone who was signed in already could tell their whole story there and never reach the reviewers. So could someone who pressed "Sourceful" to start over and then signed up. Nothing told them.
+
+**What we weighed.**
+
+- *Asking or adding.* We could have added everyone who's signed in and opens the page. But being on the list lets reviewers read about you, and some people only come to look. So we ask, and only a yes counts.
+- *Where to ask.* Above the chat, where the question stays until you answer. In the chat it would scroll away. While you're deciding what goes on your profile, that question goes first, and you can still ask for this one.
+- *After a no.* You can change your mind on that page. We don't keep the no, so we ask again when you come back.
+- *One browser, several people.* A yes belongs to the account that was on the page. If someone else has signed in since, it doesn't count for either of them.
+
+**What changed.**
+
+- If you're signed in and not on the list, the fellowship page asks if you want to join it, and says what the reviewers can read. If you're on it, also through an agent's introduction, it says so and doesn't ask.
+- If joining didn't work, the page tells you, and you can try again.
+- Anyone who creates an account or logs in there reads the same words first, at the top of the page and right above the button.
+- "Sourceful" and "Logout" on the fellowship page start over on that page.
+- Once you've joined, we tell you that you're on the list and can still add to your profile. Everyone else reads that we'll email them if a task fits their profile. Before, we promised everyone a task.
+- The box for the text about you, the help beside profile.md and the interviewer say how someone gets on the list, and who can read what.
+
 ## December 26, 2026 · Reviewers see the people an agent introduced
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While writing down what the interviewer should know, we saw that someone whose AI agent introduced them for the Public AI Policy Fellowship could do the interview and create an account, and the fellowship's reviewers would never see them. Their list only had people from the fellowship's own page.
