@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A short break after many sign-ins that don't work
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. After giving a sign-in that doesn't work plainer words, we looked at what should happen when it keeps not working.
+
+**What we weighed.**
+
+- *Whose break it is.* It holds for one email on one connection. Someone else's typing somewhere else never keeps you out, and a break for your email isn't one for the person next to you. There's a much higher number for a whole connection, with room for a school or an office.
+- *How many.* Ten for one email, so a few typing mistakes go unnoticed. A hundred for a connection. The break ends 15 minutes after the first one, and asking again doesn't make it longer.
+- *What we keep.* Only a number and a time, under a code that doesn't show an email or a connection. We take them away once they're over. They live in the table where we already count emails, so nothing about the database changes.
+
+**What changed.**
+
+- After ten sign-ins that don't work, you read: "A lot of sign-ins didn't work, so we're taking a short break from them. Please try again in 12 minutes." It's the same for every email, on every sign-in form.
+- Signing in clears your count.
+
 ## December 26, 2026 · Plain words when signing in doesn't work
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Trying the sign-in page with a wrong password, we read "Invalid credentials", once on the form and once more in a small pop-up. That's a machine's way of saying it, and a screen reader said it twice.

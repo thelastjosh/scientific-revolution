@@ -13,6 +13,7 @@ import { createUserEdge, listEdgesForUser } from "./graph-service";
 import { storage } from "./storage";
 import { applyInviteContextToUser, hasUsedInvite } from "./invite-application-service";
 import { normalizeInviteToken } from "./onboarding-invite-service";
+import { countSignInTry, pausedMessage } from "./sign-in-tries";
 
 const nameField = z
   .string()
@@ -111,6 +112,11 @@ export function registerAuthRoutes(app: Express): void {
         }
         const { email, password } = parsed.data;
         const emailNorm = email.trim().toLowerCase();
+        const tried = await countSignInTry(req, emailNorm);
+        if (tried.wait) {
+          res.setHeader("Retry-After", String(tried.wait));
+          return res.status(429).json({ message: pausedMessage(tried.wait) });
+        }
         const user = await storage.getUserByEmail(emailNorm);
         const account =
           user && !isDisabledAccount(user.email) && REAL_HASH.test(user.passwordHash) ? user : null;
@@ -118,6 +124,7 @@ export function registerAuthRoutes(app: Express): void {
         if (!account || !matches) {
           return res.status(401).json({ message: CANNOT_SIGN_IN });
         }
+        await tried.worked();
         const token = await signSessionToken(account.id);
         setSessionCookie(res, token);
         const inviteToken = normalizeInviteToken(parsed.data.inviteToken ?? null);
