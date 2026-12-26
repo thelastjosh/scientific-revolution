@@ -214,7 +214,7 @@ If you standardize on **OpenClaw** as the first BYO runtime, set `runtime_kind =
 User-managed connectors reuse `channel_credentials` (`provider` = connector id, `credential_ref` = adapter-validated JSON). The registry and adapters live in [`server/connectors/`](server/connectors/).
 
 - **Task handoff:** On `status` → `open`, [`sendConnectorHandoffsIfNeeded`](server/connectors/task-handoff-service.ts) sends via each send-capable adapter (today: **telegram** only) using the **task owner’s** active credential—not per-task addresses. Idempotency: `history.kind = handoff_telegram_sent`, `externalRefs.system = "telegram"`, prefix `handoff:` on external id.
-- **Timeline:** Successful sends append `communication_events` (`channel: telegram`, `threadKey: telegram:{chatId}:{messageId}`).
+- **Timeline:** For a task with an organization, successful sends append `communication_events` (`channel: telegram`, `threadKey: telegram:{chatId}:{messageId}`).
 - **Self-service:** `GET/PUT/PATCH/DELETE /api/connectors/mine/:provider`, `POST .../test`; dashboard **Connectors** pane.
 - **Admin:** `POST /api/admin/members/:id/notify-test` with `channel: telegram` delegates to connector-service.
 - **Env:** `TELEGRAM_BOT_TOKEN` (global bot); users store `chatId` only. Phone/Signal are catalog stubs (`coming_soon`) until adapters ship.

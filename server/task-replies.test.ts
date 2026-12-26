@@ -35,7 +35,7 @@ const { getDb } = await import("./db");
 const { visibleTaskHistory } = await import("./task-organization");
 const { encodeTaskEmailRouteToken } = await import("./task-email-route-token");
 const {
-  communicationEvents, emailEvents, networkTasks, organizationAgents, organizations, users,
+  communicationEvents, emailEvents, networkTasks, organizationAgents, organizationMembers, organizations, users,
 } = await import("@shared/schema");
 
 const db = getDb()!;
@@ -222,6 +222,22 @@ for (const service of ["agentmail", "resend"] as const) {
     for (const hidden of ["elsewhere", "Maya", "other address"]) assert.ok(!shown.includes(hidden));
   });
 }
+
+test("a reply to a task without an organization is kept with our emails, and the owner hears that it came", async () => {
+  const task = await newTask();
+  await db.insert(organizationMembers).values({ organizationId: task.orgId, userId: ids.owner! });
+  await db.update(networkTasks).set({ organizationId: null }).where(eq(networkTasks.id, task.id));
+  try {
+    await send.resend(task, { from: address("volunteer") });
+    const { history, log, agent, aside } = await kept(task);
+    assert.deepEqual([log, agent], [[], []]);
+    // The owner still hears that it came, and the words are kept.
+    assert.deepEqual(history.map((h) => [h.kind, h.name]), [["email_reply_received", `Maya ${run}`]]);
+    assert.deepEqual(aside.map((e) => [e.emailType, e.payload!.body]), [["task_reply", "On my way"]]);
+  } finally {
+    await db.delete(networkTasks).where(eq(networkTasks.id, task.id));
+  }
+});
 
 test("a reply with a long message ID keeps its words", async () => {
   const task = await newTask();

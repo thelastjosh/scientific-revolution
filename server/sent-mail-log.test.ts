@@ -22,7 +22,8 @@ const { sendTaskMatchOfferEmail } = await import("./email/task-match-offer-email
 const { sendTaskHandoffEmailIfNeeded } = await import("./email/task-handoff-email");
 const { decodeTaskEmailRouteToken, tokenFromReplyLocalPart } = await import("./task-email-route-token");
 const {
-  communicationEvents, emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, organizations, users,
+  communicationEvents, emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, organizationMembers,
+  organizations, users,
 } = await import("@shared/schema");
 
 const db = getDb()!;
@@ -111,4 +112,13 @@ test("an email carries its link or reply address, and our log only notes that it
   const all = JSON.stringify([log, mails, after]);
   const refused = tokenFromReplyLocalPart(sent[1]!.reply_to![0]!.split("@")[0]!)!;
   for (const key of [proposal!.token, ...routeToken.split("."), refused.split(".")[1]!]) assert.ok(!all.includes(key));
+
+  // The offer of a task without an organization is only in our list of emails.
+  delete process.env.MATCHMAKER_SKIP_EMAIL;
+  await db.insert(organizationMembers).values({ organizationId: orgId, userId: owner!.id });
+  assert.deepEqual(await sendTaskMatchOfferEmail({ ...offer, task: { ...task!, organizationId: null } }), { ok: true });
+  const logged = () => db.select().from(communicationEvents).where(eq(communicationEvents.organizationId, orgId));
+  assert.equal((await logged()).length, log.length);
+  const offers = await db.select().from(emailEvents).where(eq(emailEvents.recipient, volunteer));
+  assert.equal(offers.length, mails.length + 1);
 });

@@ -1160,9 +1160,13 @@ function TaskEditor({
           value={notifyEmail}
           onChange={(e) => setNotifyEmail(e.target.value)}
           placeholder="leave empty to clear"
+          aria-describedby="notify-email-help"
           className="w-full border border-border bg-transparent px-3 py-2 text-xs"
         />
       </label>
+      <p id="notify-email-help" className="text-[11px] leading-relaxed text-muted-foreground">
+        We only write to this address when the task has an organization.
+      </p>
       <button
         type="button"
         disabled={saving}

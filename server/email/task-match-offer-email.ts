@@ -7,7 +7,6 @@ import { getEmailProvider } from "./email-provider";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { logFailure } from "../errors";
 import { reasonsForCandidate } from "../matchmaking/why-you";
-import { resolveOrganizationIdForTask } from "../task-organization";
 
 function appBaseUrl(): string {
   const base = process.env.APP_BASE_URL?.trim();
@@ -145,7 +144,7 @@ export async function sendTaskMatchOfferEmail(
   // It went out, whatever fails from here on.
   const { provider, messageId: outboundId } = sendResult;
   try {
-    const orgId = await resolveOrganizationIdForTask(task);
+    const orgId = task.organizationId;
     if (orgId) {
       await appendCommunicationEvent({
         organizationId: orgId,

@@ -109,17 +109,29 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
             ))}
           </ul>
           {props.organizations.length > 0 ? (
-            <label className="block space-y-1">
-              <span className={SMALL_CAPS}>Organization for all of them (for comms timeline)</span>
-              <select value={organizationId} onChange={(e) => onOrganizationChange(e.target.value)} className={FIELD}>
-                <option value="">(none)</option>
-                {props.organizations.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="space-y-1">
+              <label className="block space-y-1">
+                <span className={SMALL_CAPS}>Organization for all of them (optional)</span>
+                <select
+                  value={organizationId}
+                  onChange={(e) => onOrganizationChange(e.target.value)}
+                  aria-describedby="organization-help"
+                  className={FIELD}
+                >
+                  <option value="">(none)</option>
+                  {props.organizations.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p id="organization-help" className="text-[11px] leading-relaxed text-muted-foreground">
+                If you choose one, its coordinators can see when we send or get messages about these tasks. If it has a
+                software agent, that may get the email replies. We only write to a notify email when there is an
+                organization.
+              </p>
+            </div>
           ) : null}
           <label className="block space-y-1">
             <span className={SMALL_CAPS}>Notify email for all of them (optional)</span>

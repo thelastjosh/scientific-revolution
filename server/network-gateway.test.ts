@@ -396,7 +396,7 @@ test("an agent's references are kept, apart from the kind only the server writes
 test("an agent's event names a task only when its organization has that task", async () => {
   const [ours, theirs] = [await newOrg(), await newOrg()];
   const [loose, elsewhere] = [`T-${unique()}`, `T-${unique()}`];
-  // A task without an organization counts for the first one its owner is in, which is the owner's oldest.
+  // One without an organization, and one of the other organization. The owner is in both.
   const [owner] = await db.insert(users).values({
     email: address("owner"), passwordHash: "none", firstName: "Ola", lastName: "Owner",
   }).returning();
@@ -410,7 +410,7 @@ test("an agent's event names a task only when its organization has that task", a
   ]);
   try {
     for (const [taskId, kept] of [
-      [ours.taskId, ours.taskId], [loose, loose], [theirs.taskId, null], [elsewhere, null], ["T-none", null], [null, null],
+      [ours.taskId, ours.taskId], [loose, null], [theirs.taskId, null], [elsewhere, null], ["T-none", null], [null, null],
     ]) {
       const r = await send("POST /internal/network/append-event", ours, { body: { ...event(ours), taskId } });
       assert.deepEqual([r.status, r.json.duplicate], [201, false], String(taskId));

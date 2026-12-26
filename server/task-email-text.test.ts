@@ -134,14 +134,19 @@ test("the owner's Telegram message has the same words", async () => {
   assert.ok(text.includes(`\n\n${FIRST}\n\n`) && text.includes(`\n\n${LAST}\n\n`), text);
 });
 
-test("a task without an organization names one its owner is in", async () => {
-  await send(await newTask({ organizationId: null, assigneeUserId: ids.ada! }));
-  assert.equal(paragraphs(mails[0]!.html)[0], FIRST);
+test("without an organization, the owner's Telegram message still comes, once, in words of its own", async () => {
+  const task = await newTask({ organizationId: null });
+  await sendConnectorHandoffsIfNeeded({ task, previousStatus: "draft" });
+  await sendConnectorHandoffsIfNeeded({ task: await stored(task.id), previousStatus: "draft" });
+  assert.equal(chats.length, 1);
+  const { text } = chats[0]!;
+  assert.ok(text.startsWith("[Task] Scan the maps\n\nYou set this task to open on Sourceful.\n\nForty maps.\nBring gloves.\n\nThis message is only for you."), text);
+  assert.ok(!text.includes(orgName));
+  assert.deepEqual((await stored(task.id)).history.map((h) => h.kind), ["handoff_telegram_sent"]);
+  assert.ok(!(await listCommunicationEventsForOrg(orgId)).some((e) => e.taskId === task.id));
 });
 
-test("without any organization, a volunteer who said yes reads words that are true for them", async (t) => {
-  await db.delete(organizationMembers).where(eq(organizationMembers.userId, ids.owner!));
-  t.after(() => db.insert(organizationMembers).values({ organizationId: orgId, userId: ids.owner! }));
+test("without an organization, a volunteer who said yes reads words that are true for them", async () => {
   const task = await newTask({
     organizationId: null, assigneeUserId: ids.ada!, history: [{ kind: "match_accepted", candidateUserId: ids.ada! }],
   });
@@ -175,6 +180,7 @@ test("without any organization, a volunteer who said yes reads words that are tr
   const { history } = taskForOwner(await stored(task.id));
   assert.match(confirmedReplyText(history)!, /ada Writer replied to this task by email/);
   assert.ok(!JSON.stringify(history).includes("Private words"));
+  assert.ok(!(await listCommunicationEventsForOrg(orgId)).some((e) => e.taskId === task.id));
 });
 
 test("what the email says about a reply is what happens to it", async () => {

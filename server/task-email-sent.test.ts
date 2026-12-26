@@ -212,24 +212,14 @@ const saysUnsent = async (id: string) => {
   assert.equal(UNSENT.test(line ?? ""), UNSENT.test(note ?? ""), "the list and the task agree");
   return UNSENT.test(note ?? "");
 };
-/** The owner belongs to no organization, until the test is over. */
-async function leaveOrganization(t: { after: (fn: () => Promise<unknown>) => void }) {
-  await db.delete(organizationMembers).where(eq(organizationMembers.userId, ids.owner!));
-  t.after(joinOrganization);
-}
-const joinOrganization = () =>
-  db.insert(organizationMembers).values({ organizationId: orgId, userId: ids.owner! }).onConflictDoNothing();
 
-test("without an organization the volunteer still gets the email, once", async (t) => {
-  await leaveOrganization(t);
+test("without an organization the volunteer still gets the email, once", async () => {
   const id = await newTask({ organizationId: null });
   const token = await offerTo(id, "ada");
   assert.equal(await yes(token), true);
   assert.equal((await accept(token)).status, 400, "a second yes");
   await reopen(id);
   // Nor does an organization that comes later bring a second one.
-  await joinOrganization();
-  await reopen(id);
   await save(id, { status: "draft", organizationId: orgId });
   await save(id, { status: "open" });
   assert.deepEqual(mails, [address("ada")]);
@@ -242,8 +232,7 @@ test("without an organization the volunteer still gets the email, once", async (
   assert.deepEqual(log, []);
 });
 
-test("without an organization, one record of the email is enough to never send it twice", async (t) => {
-  await leaveOrganization(t);
+test("without an organization, one record of the email is enough to never send it twice", async () => {
   const id = await newTask({ organizationId: null });
   const token = await offerTo(id, "ada");
   assert.equal(await yes(token), true);
@@ -256,8 +245,7 @@ test("without an organization, one record of the email is enough to never send i
   assert.equal(await opened(token), true);
 });
 
-test("a yes from before, whose email was held back for want of an organization, gets it when the task is reopened", async (t) => {
-  await leaveOrganization(t);
+test("a yes from before, whose email was held back for want of an organization, gets it when the task is reopened", async () => {
   const id = await newTask({
     organizationId: null, status: "open", assigneeUserId: ids.ada!,
     history: [{ kind: "match_accepted", at: "2026-12-01T10:00:00.000Z", candidateUserId: ids.ada!, proposalId: "old" }],
@@ -273,8 +261,7 @@ test("a yes from before, whose email was held back for want of an organization, 
   assert.deepEqual(mails, [address("ada")]);
 });
 
-test("without an organization we never write to a notify address, and the owner hears what to do", async (t) => {
-  await leaveOrganization(t);
+test("without an organization we never write to a notify address, and the owner hears what to do", async () => {
   const channel = { deliveryChannels: [{ kind: "email", address: address("contact") }] };
   const id = await newTask({ organizationId: null, ...channel });
   await save(id, { status: "open" });
@@ -285,19 +272,18 @@ test("without an organization we never write to a notify address, and the owner 
   assert.deepEqual(mails, []);
   const { line, note } = await ownerReads(id);
   assert.match(line!, /^Our email with this task didn't go out on .*\d/);
-  assert.match(note!, /We only write to a notify email when the task has an organization, or you belong to one/);
+  assert.match(note!, /We only write to a notify email when the task has an organization\. Once you've chosen one you belong to, set the status to draft/);
 
   // What it says works.
-  await joinOrganization();
+  await save(id, { organizationId: orgId });
   await reopen(id);
   assert.deepEqual(mails, [address("contact")]);
   assert.deepEqual([(await ownerReads(id)).line, (await ownerReads(id)).note], [null, null]);
 });
 
 for (const [when, settings, says, expected] of outcomes) {
-  test(`when ${when}, the owner ${expected === false ? "hears that the email didn't go out" : "reads no such thing"}`, async (t) => {
-    await leaveOrganization(t);
-    useMail(settings);
+  test(`when ${when}, the owner ${expected === false ? "hears that the email didn't go out" : "reads no such thing"}`, async () => {
+      useMail(settings);
     for (const holder of ["volunteer", "contact"]) {
       answers = [...says];
       const id = await newTask(holder === "contact"
