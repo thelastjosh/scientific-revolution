@@ -154,6 +154,65 @@
   }
 }
 
+/*
+ * iPhones zoom in by themselves when someone taps a field with text under 16px. On touch screens every
+ * field gets at least that, so nobody's own zoom has to be blocked. Outside a layer, so it wins over text-xs.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"]),
+  textarea,
+  select,
+  [role="combobox"] {
+    font-size: max(16px, 1rem);
+
+    &.text-xs {
+      font-size: max(16px, 0.75rem);
+    }
+  }
+
+  /* Some fields have a set height. With larger system text they grow instead of cutting the words off. */
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  select,
+  [role="combobox"] {
+    min-height: fit-content;
+  }
+}
+
+/*
+ * The dashboard fills the window and its two halves scroll. Zoomed in, or with large text, there may be no
+ * room left for them, so each half keeps a height it can be used at and the dashboard itself scrolls.
+ */
+.h-screen.overflow-hidden:has(> header) {
+  overflow: auto;
+
+  > div {
+    flex-shrink: 0;
+
+    > section {
+      min-height: 13rem;
+    }
+
+    > aside {
+      min-height: 15rem;
+    }
+  }
+}
+
+/* The tabs move below the name when the two no longer fit side by side. */
+@media (width < 40rem) {
+  .h-screen.overflow-hidden > header {
+    flex-wrap: wrap;
+
+    > :first-child {
+      flex: 1 1 min-content;
+    }
+
+    > :last-child {
+      flex: 1000 1 min-content;
+    }
+  }
+}
+
 @keyframes sr-fade-in {
   from {
     opacity: 0;

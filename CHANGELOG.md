@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · You can zoom in on your phone
+
+**Where it came from.** Much of our text is small, and the site told phones not to let you make it bigger. On many Android phones, pinching did nothing at all.
+
+**What we weighed.**
+
+- *Only taking the block away.* It was most likely there because iPhones zoom in by themselves when you tap a field with small text. So on touch screens, what you type is now at least 16 pixels, which is the size where iPhones leave the page alone.
+- *Making all text bigger.* Tempting, but that's a change to how the whole site looks, and it deserves its own conversation. With a mouse, everything looks as it did.
+- *Zooming in on a computer.* While we were there, we tried every page at 200% and 400%, and with large text on a phone. The dashboard ran out of room: what you'd opened in it was squeezed to nothing. The login box lost its button off the edge. Both now scroll.
+
+**What changed.**
+
+- You can pinch to zoom on every page.
+- On a touch screen, the words in fields and menus are easier to read, and tapping one shouldn't make an iPhone jump. We couldn't try a real iPhone, so if yours still does, please tell us.
+- Zoomed far in, or with large text, the dashboard, the interview and the login box scroll, so you can get to everything.
+
 ## December 26, 2026 · Adding a link keeps what you wrote
 
 **Where it came from.** Trying out the interview as someone who already has an account. We wrote a profile by hand, added a link, and our own words were gone: the text from the page had taken the place of the bio, the profile and the relationship notes. A CV had the opposite problem. We said it would go on your profile, and it never did.
