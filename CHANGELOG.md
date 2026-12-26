@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Every page has a name in your browser
+
+**Where it came from.** Looking through Sourceful with several tabs open. Only the profile page and the "page not found" page had a title. For every other page, the browser tab, your history and a saved bookmark showed just the address, and a screen reader had no name to read out.
+
+**What we weighed.**
+
+- *What a title may say.* Titles stay in your browser's history, where the next person at the same computer can read them. So a title says what kind of page it is, and never whose: no names, no tasks, and nothing from an invitation or an offer link.
+- *One list, or a title in each page.* We keep one list, by address. That way the title is already right while a page is still loading, and there is never more than one. A test checks that every page is on it.
+- *When your sign-in runs out.* The page is then hidden behind "Sign in again", so that's what the tab says too, until you're back.
+
+**What changed.**
+
+- Every page has a title, such as "Sign in · Sourceful", "Dashboard · Sourceful" or "Task offer · Sourceful". It follows you when you move to another page or go back.
+- While Sourceful itself is still loading, the tab says "Sourceful" instead of the address.
+
 ## December 26, 2026 · Your name, spelled your way
 
 **Where it came from.** Building and reviewing "Link to your CV and we'll read it", below. We tried made-up pages like the ones many universities still have, and Zoë Müller from Köln came out as "Zo� M�ller, Universit�t K�ln". That name is also what we fill in on the sign-up card, so it was a poor hello.
