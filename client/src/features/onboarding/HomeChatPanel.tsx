@@ -1357,7 +1357,7 @@ export function HomeChatPanel({
           </p>
         )}
         {showEntryPreview && (
-          <div className="space-y-6 text-left pr-8">
+          <div className="space-y-3 sm:space-y-6 text-left pr-8">
             <p
               className="font-normal tracking-tight whitespace-pre-line text-foreground"
               style={{
@@ -1373,7 +1373,7 @@ export function HomeChatPanel({
               />
             </p>
             <p
-              className="text-sm font-normal tracking-normal leading-relaxed whitespace-pre-line text-foreground"
+              className="text-sm font-normal tracking-normal leading-relaxed whitespace-pre-line text-foreground max-sm:-mr-8"
             >
               <TypewriterText
                 text={SOURCEFUL_ABOUT_TEXT}

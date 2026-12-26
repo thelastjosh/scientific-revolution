@@ -2,6 +2,23 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · The first page says how Sourceful works today
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Under "How can you help?", the first page said that Sourceful is a matchmaking service for skilled volunteers that works entirely through email, phone and DMs. But we don't call or text anyone, and you join on the page itself.
+
+**What we weighed.**
+
+- *Which words.* Our emails and link previews already call Sourceful a small, community-run place for people who want to help. The first page now does too. They go on with "with public-interest work", which didn't fit on a phone next to how it works.
+- *"Skilled".* We left it out. It could put off someone who has plenty to give and wouldn't call it a skill.
+- *What to say about tasks.* That we can email you if one fits. We can't promise that one comes.
+- *Phones.* The new text is a little longer. On a phone it now uses the full width, with less space around it, so the buttons are no further down than before.
+
+**What changed.**
+
+- The first page says: "Sourceful is a small, community-run place for people who want to help. Join through a short interview here, and we can email you if a task fits."
+- A test keeps those first words the same in our emails, link previews, `llms.txt` and on the first page.
+- Two unused older names for this text are gone from the code.
+
 ## December 26, 2026 · Everyone who applies on the fellowship page can get on the reviewers' list
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the interviewer says about the Public AI Policy Fellowship, we followed people through its page. Someone who was signed in already could tell their whole story there and never reach the reviewers. So could someone who pressed "Sourceful" to start over and then signed up. Nothing told them.
