@@ -310,7 +310,8 @@ test("the page and the interviewer get what they need of an invite", async () =>
     });
     assert.deepEqual([r.status, r.body], [200, { message: "Tell me more." }]);
     assert.ok(briefing);
-    return [shown.email, shown.description, shown.researchSummary].filter((words) => briefing.includes(words)).length;
+    assert.ok(!briefing.includes(shown.email), "the address is for the sign-up form only");
+    return [shown.firstName, shown.description, shown.researchSummary].filter((words) => briefing.includes(words)).length;
   };
 
   assert.deepEqual(await page(), whole);
