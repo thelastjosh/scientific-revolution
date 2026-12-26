@@ -11,7 +11,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What changed.**
 
 - Time off, holidays, and starting or finishing work or school on a date stay out of the tasks we find.
-- If there's a job in the same sentence ("take Friday off and send the slides on Monday"), you get the job, unticked.
+- If there's a job in the same sentence ("take Friday off and send the slides on Monday"), you get the job, unticked. If it's someone else's ("Ana will take Friday off and Femi to cover the desk"), it goes to them. We first got both of these wrong, and the review caught it.
 - "You must send me the form by Friday" is now found, the same way as "you need to". "You must be 18" isn't.
 
 ## December 25, 2026 · We say when an organization already has an agent

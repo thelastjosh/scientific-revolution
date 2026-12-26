@@ -1122,6 +1122,11 @@ test("leaves out what isn't a task", () => {
     "Ana said she will start work on the 3rd of May. Ana said she will start work on Monday morning. Ana said she will finish work early today.",
     "Ana said she will start school in September. Ana said she will start college in the autumn. Ana said she will start a new job on 3 May.",
     "Ana said she will take a break and get some rest. You must take some time off.",
+    "Ana will take Friday off, she needs a rest. Ana will take Friday off so she can rest.",
+    "Ana will take Friday off and be back on Monday. Ana will take Friday off and will be back on Monday. Ana will take Friday off and Monday.",
+    "Ana will take Friday off, sadly. Ana will take Friday off to spend time with her kids. Ana will take Friday off and go to Spain.",
+    "Ana said she will take a nice long break. Ana said she will take some well deserved time off.",
+    "You must get cold. You must get cold in that hall. You must get tired of it.",
     "You must be 18.",
     "You must be there at 9. You must have a ticket. You must know the rules. You must not send it. You mustn't send it.",
     "The form that you must send is on the desk. You must send it again? Must you send it?",
@@ -1183,6 +1188,11 @@ test("work that only sounds like personal news is still a task", () => {
     ["Ana said she will take the leave forms to Bo.", "Take the leave forms to Bo"],
     ["You must start work on the report by Friday.", "Start work on the report by Friday"],
     ["You must take the holiday rota to Lou.", "Take the holiday rota to Lou"],
+    ["You must get cold drinks for the crew.", "Get cold drinks for the crew"],
+    ["You must get hungry volunteers fed.", "Get hungry volunteers fed"],
+    ["Ana said she will take 20 minutes off for questions.", "Take 20 minutes off for questions"],
+    ["Ana said she will take the tea break from 3 to 4.", "Take the tea break from 3 to 4"],
+    ["Ana said she will take coats, holidays and leave.", "Take coats, holidays and leave"],
   ]) assert.equal(only(text!).title, title);
   // Could be either, or a job right after the news: kept, but unticked.
   for (const [text, title] of [
@@ -1190,9 +1200,60 @@ test("work that only sounds like personal news is still a task", () => {
     ["Ana will start work on Monday.", "Start work on Monday"],
     ["Ana said she will take Friday off and send the slides on Monday.", "Send the slides on Monday"],
     ["Ana said she will take Friday off to build the shelves.", "Build the shelves"],
+    ["Ana will take Friday off, send the slides on Thursday.", "Send the slides on Thursday"],
+    ["Ana will take Friday off, write the report on Monday and call Bo.", "Write the report on Monday and call Bo"],
+    ["Ana will take Friday off and can send the slides.", "Send the slides"],
+    ["Ana said she will start the new course in May.", "Start the new course in May"],
+    ["Ana said she will finish the new course in May.", "Finish the new course in May"],
   ]) {
     const task = only(text!);
     assert.deepEqual([task.title, task.assignee, task.confidence], [title, "Ana", "low"], text);
+  }
+  for (const text of [
+    "Ana will take Friday off but will send the slides on Thursday.",
+    "Ana will take Friday off, then will send the slides on Thursday.",
+    "Ana said she will take Friday off and will send the slides on Thursday.",
+  ]) {
+    const task = only(text);
+    assert.deepEqual([task.title, task.assignee, task.confidence], ["Send the slides on Thursday", "Ana", "medium"], text);
+  }
+  assert.equal(only("I'll take Friday off and will send the slides.").title, "Send the slides");
+});
+
+test("a job we can't read beside someone's time off keeps the whole line, unticked", () => {
+  for (const line of [
+    "Take Friday off and bake the cakes on Saturday",
+    "Take Friday off, sand the benches",
+    "Take Friday off and reprint the flyers",
+    "Take the time off and reprint the poster",
+    "Take Friday off to bake the cakes",
+    "Take Friday off while Bo covers the desk",
+    "Take Friday off after sending the slides",
+    "Take Friday off or send the slides",
+    "Take Friday off and on Tuesday send the slides",
+    "Take Friday off and care for the garden",
+    "Take Friday off and Zed will bake the cakes",
+    "Take Friday off and the volunteers will bake the cakes",
+  ]) {
+    for (const start of ["Ana will", "Ana said she will"]) {
+      const text = `Present: Ana, Bo\n\n${start} t${line.slice(1)}.`;
+      const task = only(text);
+      assert.deepEqual([task.title, task.assignee, task.confidence], [line, "Ana", "low"], text);
+    }
+  }
+});
+
+test("someone else's job beside time off is theirs, not for the person who is away", () => {
+  for (const away of ["Ana will take Friday off", "Ana said she will take Friday off", "I'll take Friday off"]) {
+    for (const [cover, who] of [
+      [" and Femi to cover the desk", "Femi"], [", Femi to cover the desk", "Femi"], [" - Bo to cover the desk", "Bo"],
+      [" so Bo will cover the desk", "Bo"], [" and the kitchen team to cover the desk", "the kitchen team"],
+      [" and someone needs to cover the desk", null], [", please cover the desk", null],
+    ] as const) {
+      const text = `Present: Ana, Bo, Femi\n\n${away}${cover}.`;
+      const task = only(text);
+      assert.deepEqual([task.title, task.assignee], ["Cover the desk", who], text);
+    }
   }
 });
 
@@ -1312,7 +1373,7 @@ test("50,000 awkward characters stay quick, whatever they are", (t) => {
     "A\n\n", `${"Aa ".repeat(20)}\n`, `${"a ".repeat(30)}\n`, "todo - a\nb\n",
     "next steps - ", "- Agenda\n  - a\n", "✅ Tasks\n", "please could a ", "agreed Aa would ",
     "you need to ", "you need to send me x, ", "Aa, you need to ", "have a look at ", "have a a look at a and ", "Aa said she will ", "Aa said she would send x and ", "Aa told us ",
-    "you must ", "you must send me x, ", "Aa said she will take a few days off and ", "Aa said she will take a ", "Aa said she will start work on ", "I'll take Monday and ", "I'll start work on Monday on ",
+    "you must ", "you must send me x, ", "Aa said she will take a few days off and ", "Aa said she will take a ", "Aa said she will start work on ", "I'll take Monday and ", "I'll take Monday off and ", "I'll take Monday off and Aa to ", "I'll take Monday off, bake a ", "I'll take a break to ", "I'll start work on Monday on ",
     "Aa to send x. Deadline is 1 May. ", "Deadline is ",
   ];
   const starts = ["", "- ", "Next steps:\n", "Next steps\n\n", "TODO: ", "Attendees: "];
