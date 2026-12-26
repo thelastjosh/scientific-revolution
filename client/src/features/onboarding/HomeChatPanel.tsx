@@ -848,7 +848,7 @@ export function HomeChatPanel({
         )}
       </header>
 
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-6 space-y-10 custom-scrollbar">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-6 space-y-10 custom-scrollbar">
         {!ready && (
           <p className="text-sm text-muted-foreground uppercase tracking-widest">
             Loading…

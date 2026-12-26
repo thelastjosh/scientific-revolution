@@ -1,39 +1,13 @@
 import { and, asc, eq } from "drizzle-orm";
-import { chatMessages, chatSessions, emailEvents, users } from "@shared/schema";
+import { chatMessages, chatSessions, users } from "@shared/schema";
 import { recordChange } from "./admin-events";
 import { getDb } from "./db";
+import { recordEmail } from "./email/email-record";
 import { sendAppEmail } from "./email/send-app-email";
 import { getEmailProvider, emailNotConfiguredReason } from "./email/email-provider";
 import { getOutboundFromEmail } from "./email/from-address";
 import { escapeLines } from "./email/html";
 import { ForThePerson } from "./errors";
-
-async function logEmailEvent(input: {
-  userId?: string | null;
-  emailType: string;
-  recipient: string;
-  subject: string;
-  status: "sent" | "failed" | "skipped";
-  errorMessage?: string | null;
-  payload?: Record<string, unknown>;
-}) {
-  const db = getDb();
-  if (!db) return;
-  try {
-    await db.insert(emailEvents).values({
-      userId: input.userId ?? null,
-      inviteToken: null,
-      emailType: input.emailType,
-      recipient: input.recipient,
-      subject: input.subject,
-      status: input.status,
-      errorMessage: input.errorMessage ?? null,
-      payload: input.payload ?? null,
-    });
-  } catch {
-    /* ignore */
-  }
-}
 
 export type AdminNotifyResult =
   | { ok: true; detail?: string }
@@ -57,7 +31,7 @@ export async function adminSendTestEmail(input: {
 
   if (!getEmailProvider()) {
     const reason = emailNotConfiguredReason();
-    await logEmailEvent({
+    await recordEmail({
       userId: input.targetUserId,
       emailType: "admin_test",
       recipient: user.email,
@@ -86,7 +60,7 @@ export async function adminSendTestEmail(input: {
       () => sendAppEmail({ to: user.email, subject, html }),
     );
     if (!sendResult.ok) {
-      await logEmailEvent({
+      await recordEmail({
         userId: input.targetUserId,
         emailType: "admin_test",
         recipient: user.email,
@@ -96,7 +70,7 @@ export async function adminSendTestEmail(input: {
       });
       return { ok: false, reason: sendResult.reason };
     }
-    await logEmailEvent({
+    await recordEmail({
       userId: input.targetUserId,
       emailType: "admin_test",
       recipient: user.email,
@@ -113,7 +87,7 @@ export async function adminSendTestEmail(input: {
     // It couldn't be recorded, so no mail was tried.
     if (e instanceof ForThePerson) throw e;
     const msg = (e as Error).message ?? "send_failed";
-    await logEmailEvent({
+    await recordEmail({
       userId: input.targetUserId,
       emailType: "admin_test",
       recipient: user.email,
