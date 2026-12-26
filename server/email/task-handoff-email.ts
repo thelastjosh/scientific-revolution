@@ -207,7 +207,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       taskId: task.id,
       actorExternalHandle: to,
       body: `Handoff: ${task.title}`,
-      payload: { outboundId, provider, messageId, replyTo },
+      payload: { outboundId, provider, messageId },
     });
 
     const db = getDb();

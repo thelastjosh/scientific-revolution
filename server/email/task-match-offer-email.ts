@@ -80,7 +80,7 @@ export async function sendTaskMatchOfferEmail(input: {
       subject,
       status: "skipped",
       errorMessage: "MATCHMAKER_SKIP_EMAIL or dev without email provider",
-      payload: { taskId: task.id, proposalId: proposal.id, ...urls },
+      payload: { taskId: task.id, proposalId: proposal.id },
     });
     return { ok: true, skipped: true };
   }
@@ -153,7 +153,7 @@ export async function sendTaskMatchOfferEmail(input: {
         taskId: task.id,
         actorExternalHandle: to,
         body: `Match offer: ${task.title}`,
-        payload: { outboundId, provider, proposalId: proposal.id, ...urls },
+        payload: { outboundId, provider, proposalId: proposal.id },
       });
     }
 

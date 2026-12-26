@@ -120,7 +120,12 @@ async function newTask(to: string | null = address("volunteer"), assignee: strin
 }
 
 type Task = Awaited<ReturnType<typeof newTask>>;
-type Mail = { from: string; text?: string; id?: string; type?: string; authentication?: object | null };
+type Mail = {
+  from: string; text?: string; html?: string; subject?: string; id?: string; type?: string;
+  authentication?: object | null;
+  /** Resend only: the message's own headers, when they say something else than `from`. */
+  headers?: object | null;
+};
 
 async function post(service: string, event: object) {
   const payload = JSON.stringify(event);
@@ -146,7 +151,8 @@ const send = {
     await post("agentmail", {
       type: "event", event_type: mail.type ?? "message.received", event_id: unique(),
       message: {
-        ...common, message_id: id, from: mail.from, to: [task.replyTo], subject: "Re: Task", text: mail.text ?? "On my way",
+        ...common, message_id: id, from: mail.from, to: [task.replyTo], subject: mail.subject ?? "Re: Task",
+        ...(mail.html ? { html: mail.html } : { text: mail.text ?? "On my way" }),
         ...(mail.authentication === null ? {} : {
           authentication_results: mail.authentication ?? { spf: "pass", spf_domain: "example.org" },
         }),
@@ -157,8 +163,9 @@ const send = {
   async resend(task: Task, mail: Mail) {
     const id = mail.id ?? unique();
     received.set(id, {
-      object: "email", id, to: [task.replyTo], from: mail.from, created_at: new Date().toISOString(), subject: "Re: Task",
-      html: null, text: mail.text ?? "On my way", headers: {}, message_id: `<${id}@mail.example.org>`, attachments: [],
+      object: "email", id, to: [task.replyTo], from: mail.from, created_at: new Date().toISOString(),
+      subject: mail.subject ?? "Re: Task", html: mail.html ?? null, text: mail.html ? null : mail.text ?? "On my way",
+      headers: mail.headers === undefined ? { from: mail.from } : mail.headers, message_id: `<${id}@mail.example.org>`, attachments: [],
       authentication: mail.authentication === undefined ? { spf: "pass", dkim: "pass", dmarc: "pass" } : mail.authentication,
     });
     await post("resend", { type: "email.received", data: { email_id: id } });
@@ -282,6 +289,85 @@ test("a task that was never handed over by email sets every reply aside", async 
   await send.agentmail(task, { from: address("volunteer") });
   await assertSetAside(task, address("volunteer"), "On my way");
 });
+
+test("resend: the From line in the message names the same one address", async () => {
+  const [from, other] = [address("volunteer"), address("elsewhere")];
+  const cases: [object | null, boolean][] = [
+    [{ from: `Maya <${from}>` }, true],
+    [{ From: `"${from}" <${from.toUpperCase()}>` }, true],
+    [{ from: `Maya <${other}>` }, false],
+    [{ from: `Maya <${from}>, Ola <${other}>` }, false],
+    [{ from: `Maya <${from}>`, From: `Ola <${other}>` }, false],
+    [{ from: [`Maya <${from}>`, `Ola <${other}>`] }, false],
+    [{ from: "Maya" }, false],
+    [{}, false],
+    [null, false],
+  ];
+  for (const [headers, same] of cases) {
+    const task = await newTask();
+    await send.resend(task, { from, headers });
+    if (!same) await assertSetAside(task, from, "On my way");
+    else assert.deepEqual((await kept(task)).history.map((h) => h.kind), ["email_reply_received"]);
+  }
+});
+
+for (const service of ["agentmail", "resend"] as const) {
+  test(`${service}: a reply is saved in characters the database can hold`, async () => {
+    const mail = { text: "On\0 my way \ud83d", subject: "Re:\0 Task \ud83d" };
+    const theirs = await newTask();
+    await send[service](theirs, { ...mail, from: address("volunteer") });
+    const { history, log, agent } = await kept(theirs);
+    assert.deepEqual(history.map((h) => [h.kind, h.subject]), [["email_reply_received", "Re: Task \ufffd"]]);
+    assert.deepEqual(log.map((e) => [e.body, e.payload.subject]), [["On my way \ufffd", "Re: Task \ufffd"]]);
+    assert.deepEqual(agent.map((d) => d.payload.bodySnippet), ["On my way \ufffd"]);
+
+    const other = await newTask();
+    await send[service](other, { ...mail, from: `May\0a <${address("elsewhere")}>` });
+    await assertSetAside(other, `Maya <${address("elsewhere")}>`, "On my way \ufffd");
+    assert.equal((await kept(other)).aside[0]!.subject, "Re: Task \ufffd");
+
+    // An address with one in it isn't the address we wrote to.
+    const near = await newTask();
+    await send[service](near, { from: address("volunteer").replace("@", "\0@") });
+    await assertSetAside(near, address("volunteer"), "On my way");
+  });
+
+  test(`${service}: a quoted reply address or offer link is left out of what we keep`, async () => {
+    const offer = randomBytes(32).toString("hex");
+    const other = (await newTask()).replyTo;
+    for (const from of [address("volunteer"), address("elsewhere")]) {
+      const quotes = (to: string): Partial<Mail>[] => {
+        const wrap = (by: string) => to.replace(/.{30}/g, `$&${by}`);
+        return [
+          ...[to, wrap("\n"), wrap("\r\n> > "), wrap("\u200b"), wrap("\u00ad"), wrap("\0"), wrap("=\r\n")]
+            .map((t) => ({ text: `Yes!\nOn Friday <${t}> wrote:\n> Hello` })),
+          { text: "x".repeat(100_000 - 150) + to },
+          { html: `<p>Yes!</p>On Friday &lt;<a href="mailto:${to}">${wrap("<wbr>")}</a>&gt; wrote:<br>Hello` },
+          { subject: `Re: ${to}` },
+        ];
+      };
+      const mails = [
+        ...quotes(other),
+        { text: `Yes! https://example.org/match/offer/${offer}?action=accept Hello` },
+        { text: `Yes! https://example.org/match/offer/${offer.slice(0, 40)}\n> ${offer.slice(40)} Hello` },
+      ];
+      const task = await newTask();
+      for (const mail of [...mails, ...quotes(task.replyTo)]) await send[service](task, { ...mail, from });
+      const { history, log, agent, aside } = await kept(task);
+      assert.equal(history.length, mails.length + 10);
+      const saved = [...log.map((e) => e.body), ...aside.map((e) => String(e.payload!.body))];
+      assert.equal(saved.length, history.length);
+      for (const text of saved.filter((t) => t.startsWith("Yes!"))) assert.match(text, /^Yes![^]*Hello$/);
+      const all = JSON.stringify([history, log, agent, aside]).replace(/\\u....|\\[rn]|[^\w-]/g, "");
+      for (const reply of [task.replyTo, other]) {
+        // The last part is the signature, and an address doesn't work without all of it.
+        const signature = reply.split("@")[0]!.split(".")[1]!;
+        assert.ok(!all.includes(signature.slice(0, 20)) && !all.includes(signature.slice(-20)));
+      }
+      assert.ok(!all.includes(offer.slice(0, 20)) && !all.includes(offer.slice(-20)));
+    }
+  });
+}
 
 test("nobody's address or words reach the server log", () => {
   const all = logged.join("\n");
