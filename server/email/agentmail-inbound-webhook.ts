@@ -3,19 +3,13 @@ import { Webhook } from "svix";
 import { serialization } from "agentmail";
 import { getAgentMailClient } from "./agentmail-client";
 import { routeInbound } from "./inbound";
+import { agentMailConfirms } from "./sender";
 
 function rawBodyUtf8(req: Request): string {
   const raw = (req as Request & { rawBody?: Buffer }).rawBody;
   if (raw && Buffer.isBuffer(raw)) return raw.toString("utf8");
   return JSON.stringify(req.body ?? {});
 }
-
-const RECEIVED_EVENT_TYPES = new Set([
-  "message.received",
-  "message.received.spam",
-  "message.received.blocked",
-  "message.received.unauthenticated",
-]);
 
 /**
  * AgentMail inbound webhook: `message.received` → route by Reply-To token, append timeline + task history.
@@ -50,13 +44,17 @@ export function registerAgentMailInboundWebhook(app: Express): void {
     }
 
     const eventType = String(event.event_type ?? "");
-    if (!RECEIVED_EVENT_TYPES.has(eventType)) {
+    // Mail that AgentMail flags (spam, blocked, unauthenticated) has event types of its own, and stops here.
+    if (eventType !== "message.received") {
       return res.status(200).json({ ok: true, ignored: eventType });
     }
 
     let parsed;
     try {
-      parsed = await serialization.events.MessageReceivedEvent.parse(event);
+      parsed = await serialization.events.MessageReceivedEvent.parse(event, {
+        // AgentMail adds fields its package doesn't know yet, such as `authentication_results`.
+        unrecognizedObjectKeys: "passthrough",
+      });
     } catch (e) {
       console.warn("[agentmail-inbound] parse failed");
       return res.status(400).json({ message: "Invalid message.received payload" });
@@ -92,14 +90,17 @@ export function registerAgentMailInboundWebhook(app: Express): void {
         provider: "agentmail",
         externalEmailId: emailId,
         from: message.from,
+        senderConfirmed: agentMailConfirms(
+          (event.message as { authentication_results?: Record<string, unknown> }).authentication_results,
+          message.from,
+        ),
         subject: message.subject,
         bodyText,
         bodyHtml,
         messageIdForThread: emailId,
         recipientAddresses: message.to ?? [],
         inboxId,
-        // Flagged events retain task routing but can never start an interview.
-        headers: eventType === "message.received" && details.headers
+        headers: details.headers
           ? { ...(details.references?.length ? { references: details.references.join(" ") } : {}), ...details.headers }
           : undefined,
         attachments: details.attachments?.map(file => ({

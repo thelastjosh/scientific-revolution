@@ -14,6 +14,34 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Your profile boxes are named after their headings, and get a clear outline when you're in them.
 - In the chat, messages are from "You" and "Sourceful". They used to say "user" and "assistant", which are our words, not yours.
 
+## December 25, 2026 · Whose reply is it?
+
+**Where it came from.** Following a volunteer's email reply through Sourceful, from their inbox to the task they took on. We wanted to be sure that a reply filed under someone's name is really from them, and that nobody's words go missing.
+
+**What we weighed.**
+
+- *Whose name to show.* An email carries whatever name its writer's mail program puts there. We use the name we already have for the person who took the task on. If we don't have one, we don't show one.
+- *Replies from another address.* Plenty of people have two inboxes. Turning those replies away would lose what they wrote, and guessing who wrote them could put words in someone's mouth. So we keep the reply aside, and the task's history notes that a reply came that we couldn't confirm. We thought about writing back to ask, and left that for later, because it would be a new email to people.
+
+**What changed.**
+
+- A reply joins the task when it comes from the address we wrote to, and the mail service confirms where it was sent from.
+- Any other reply is kept aside for the Sourceful team. Mail that the service marks as spam or unverified isn't taken in.
+- An organization's own agent gets the reply with the person's name, and without their address.
+- We now read the newer messages from AgentMail, one of our mail services, which carry a few extra details.
+
+## December 25, 2026 · The message log says what happened
+
+**Where it came from.** Reviewing "A task's owner gets what the page needs", which gave match offers a short entry in an organization's message log. We asked what the other entries need to say, and gave them the same treatment.
+
+**What we weighed.** Our first version kept the words people write and tidied them up. But no page shows them, and a message is for the person it was sent to. So the log now has one short summary for every entry, in our own words. If a page needs more one day, we can add it on purpose.
+
+**What changed.**
+
+- An organization's message log says what happened ("Match offer", "Handoff", "Message received" or "Message sent"), when, through which channel and for which task.
+- What was written, and how to reach someone, stays with the people it was for.
+- This goes for earlier messages too. Nothing on any page looks different.
+
 ## December 25, 2026 · The offer page says "why you" plainly too
 
 **Where it came from.** Rewording "Why you" in the offer email, two entries below. The page that email links to still showed the matcher's own notes, so the score we'd taken out of the email was waiting one click later.

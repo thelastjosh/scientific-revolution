@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { networkTasks } from "@shared/schema";
+import { emailEvents, networkTasks, users, type NetworkTask } from "@shared/schema";
 import { getDb } from "../db";
 import { logFailure } from "../errors";
 import { appendCommunicationEvent } from "../network-communication-service";
@@ -8,6 +9,7 @@ import { resolveOrganizationIdForTask } from "../task-organization";
 import { dispatchToOrgAgent } from "../network-dispatch-service";
 import { getAgentByOrganizationId } from "../organization-agent-service";
 import type { EmailProviderId } from "./email-provider";
+import { senderAddress } from "./sender";
 
 export function parseMailbox(addr: string): string {
   const t = addr.trim();
@@ -40,10 +42,55 @@ export function inboundBodyText(text: string | null | undefined, html: string | 
   return "";
 }
 
+/** One mail service's message, as an ID of a length we choose: theirs can be longer than a column holds. */
+const deliveryHash = (input: { provider: EmailProviderId; externalEmailId: string }) =>
+  createHash("sha256").update(`${input.provider}:${input.externalEmailId}`).digest("hex");
+
+/** The address our handoff email went to. */
+function handoffAddress(task: NetworkTask): string | undefined {
+  const sent = task.history.filter((h) => h?.kind === "handoff_email_sent").at(-1);
+  return typeof sent?.to === "string" ? senderAddress(sent.to) : undefined;
+}
+
+/** The name we hold for whoever took the task on, when the handoff went to their own address. */
+async function handoffName(task: NetworkTask, address: string): Promise<string | null> {
+  if (!task.assigneeUserId) return null;
+  const [user] = await getDb()!.select().from(users).where(eq(users.id, task.assigneeUserId)).limit(1);
+  if (user?.email.trim().toLowerCase() !== address) return null;
+  return `${user.firstName} ${user.lastName}`.trim() || null;
+}
+
+/**
+ * A reply we can't tie to the person we wrote to. Its words and sender stay with us, in `email_events`,
+ * and the task's history says that a reply came, not from whom or what it said.
+ */
+async function setAside(
+  task: NetworkTask,
+  input: { provider: EmailProviderId; externalEmailId: string; from: string; subject: string | null | undefined },
+  body: string,
+) {
+  const id = "task-reply:" + deliveryHash(input);
+  const entry = { kind: "email_reply_unconfirmed", at: new Date().toISOString(), provider: input.provider };
+  await getDb()!.transaction(async (tx) => {
+    const [claimed] = await tx.insert(emailEvents).values({
+      id, emailType: "task_reply_unconfirmed", recipient: input.from, subject: input.subject ?? "", status: "received",
+      payload: { taskId: task.id, provider: input.provider, emailId: input.externalEmailId, body },
+    }).onConflictDoNothing().returning({ id: emailEvents.id });
+    if (!claimed) return;
+    await tx.update(networkTasks).set({
+      history: sql`${networkTasks.history} || ${JSON.stringify([entry])}::jsonb`,
+      updatedAt: new Date(),
+    }).where(eq(networkTasks.id, task.id));
+  });
+  console.warn(`[${input.provider}-inbound] set aside a reply to task ${task.id}`);
+}
+
 export async function applyInboundTaskEmailReply(input: {
   provider: EmailProviderId;
   externalEmailId: string;
   from: string;
+  /** The mail service checked that the message really comes from the domain in `from`. */
+  senderConfirmed?: boolean;
   subject: string | null | undefined;
   bodyText: string | null | undefined;
   bodyHtml: string | null | undefined;
@@ -66,14 +113,21 @@ export async function applyInboundTaskEmailReply(input: {
     return { routed: false };
   }
 
-  const orgId = await resolveOrganizationIdForTask(task);
   const body = inboundBodyText(input.bodyText, input.bodyHtml);
-  const traceId = `inbound-${input.externalEmailId}`;
+  const address = handoffAddress(task);
+  if (!address || !input.senderConfirmed || senderAddress(input.from) !== address) {
+    await setAside(task, input, body);
+    return { routed: false };
+  }
+
+  const name = await handoffName(task, address);
+  const orgId = await resolveOrganizationIdForTask(task);
+  const traceId = `inbound-${deliveryHash(input).slice(0, 32)}`;
   const dedupeKey = `${input.provider}:inbound:${input.externalEmailId}`;
 
   // Claim the provider message once, even when two deliveries race.
   const entry = {
-    kind: "email_reply_received", at: new Date().toISOString(), from: input.from,
+    kind: "email_reply_received", at: new Date().toISOString(), ...(name && { name }),
     subject: input.subject, emailId: input.externalEmailId, provider: input.provider,
   };
   const ref = JSON.stringify([{ system: input.provider, id: `inbound:${input.externalEmailId}` }]);
@@ -97,7 +151,7 @@ export async function applyInboundTaskEmailReply(input: {
         channel: "email",
         threadKey: `email:${input.messageIdForThread}`,
         taskId: task.id,
-        actorExternalHandle: input.from,
+        actorExternalHandle: name,
         body: body || "(no body)",
         payload: { emailId: input.externalEmailId, subject: input.subject },
       });
@@ -120,7 +174,8 @@ export async function applyInboundTaskEmailReply(input: {
             taskId: task.id,
             source: `${input.provider}_inbound`,
             emailId: input.externalEmailId,
-            from: input.from,
+            // Their name, never their address. The text below can still hold one they wrote themselves.
+            from: name,
             subject: input.subject,
             bodySnippet: snippet,
           },

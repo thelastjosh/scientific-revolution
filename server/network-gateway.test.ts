@@ -375,8 +375,10 @@ test("a dispatch goes to that organization's own agent, signed", async () => {
   await newOrg(`${theirAgent.url}/theirs`, ["email"]);
 
   assert.equal((await ping(ours)).ok, true);
+  await db.update(networkTasks).set({ history: [{ kind: "handoff_email_sent", to: address("someone") }] })
+    .where(eq(networkTasks.id, ours.taskId));
   await applyInboundTaskEmailReply({
-    provider: "resend", externalEmailId: unique(), from: address("someone"), subject: "Re: Task",
+    provider: "resend", externalEmailId: unique(), from: address("someone"), senderConfirmed: true, subject: "Re: Task",
     bodyText: "Done", bodyHtml: null, messageIdForThread: `<${unique()}@example.org>`,
     recipientAddresses: [`reply-${encodeTaskEmailRouteToken({
       taskId: ours.taskId, ownerUserId: userIds.coordinator!, exp: Date.now() + minute,
@@ -404,6 +406,85 @@ test("a dispatch goes to that organization's own agent, signed", async () => {
     assert.equal((await getAgent(ours)).status, status);
   }
   assert.equal(ourAgent.got.length, 2);
+});
+
+test("an organization's message log says what happened, and leaves the words to the people they were for", async () => {
+  const org = await newOrg();
+  const [volunteer, chatId] = [address("volunteer"), `${Date.now()}`];
+  const token = encodeTaskEmailRouteToken({
+    taskId: org.taskId, ownerUserId: userIds.coordinator!, exp: Date.now() + minute,
+  });
+  const replyTo = `reply-${token}@example.org`;
+  // The rows as a sent email, a sent chat message and an organization's own agent save them.
+  const row = { organizationId: org.id, taskId: org.taskId, direction: "outbound", occurredAt: new Date() };
+  await db.insert(communicationEvents).values([
+    {
+      ...row, traceId: `handoff-${unique()}`, dedupeKey: `resend:handoff:${unique()}`, channel: "email",
+      threadKey: `email:task-${org.taskId}@example.org`, actorExternalHandle: volunteer, body: "Handoff: Task",
+      payload: { provider: "resend", replyTo },
+    },
+    {
+      ...row, traceId: `handoff-${unique()}`, dedupeKey: `telegram:handoff:${unique()}`, channel: "telegram",
+      threadKey: `telegram:${chatId}:7`, actorExternalHandle: `+${chatId}`, body: "Handoff: Task",
+      payload: { provider: "telegram", externalId: "7" },
+    },
+    {
+      ...row, taskId: null, traceId: volunteer, dedupeKey: `email:${volunteer}:${unique()}`, channel: "email",
+      threadKey: `email:${volunteer}`, actorExternalHandle: volunteer, body: `For ${volunteer}`,
+      payload: { to: volunteer },
+    },
+  ]);
+
+  const wrap = (by: string) => token.replace(/.{30}/g, `$&${by}`);
+  const written = {
+    bodyHtml: [
+      "maya&#64;example.org", "maya&#x40;example.org", "maya&commat;example.org", "maya<wbr>@example.org",
+      "<b>maya</b>@example.org", "maya@<span>example.org</span>", `reply&#45;${token}@example.org`,
+      `<b>reply</b>-${token}@example.org`,
+    ],
+    bodyText: [
+      "maya@example.org", "maya\n@example.org", "maya\u200b@example.org", "maya%2540example.org",
+      "maya\uff20example.org", '"maya x"@example.org', "maya.josé@example.org", "maya@exämple.org",
+      `reply%2D${token}%40example.org`, token, `reply-${wrap("\n| ")}@example.org`, `reply-${wrap("\u200b")}@example.org`,
+    ],
+  };
+  const replies = [
+    ...written.bodyHtml.map((bodyHtml) => ({ bodyHtml, bodyText: null })),
+    ...written.bodyText.map((bodyText) => ({ bodyHtml: null, bodyText })),
+  ];
+  await db.update(networkTasks).set({ history: [{ kind: "handoff_email_sent", to: volunteer }] })
+    .where(eq(networkTasks.id, org.taskId));
+  for (const reply of replies) {
+    assert.equal((await applyInboundTaskEmailReply({
+      ...reply, provider: "resend", externalEmailId: unique(), from: `Maya <${volunteer}>`, senderConfirmed: true,
+      subject: `Re: ${replyTo}`, messageIdForThread: `<${unique()}@example.org>`, recipientAddresses: [replyTo],
+    })).routed, true);
+  }
+
+  const r = await call("GET", `/api/org/${org.id}/network-events`, coordinator);
+  assert.equal(r.status, 200);
+  const { events } = JSON.parse(r.body);
+  assert.equal(events.length, replies.length + 3);
+  const task = { taskId: org.taskId, threadKey: `task:${org.taskId}`, actorExternalHandle: null, payload: {} };
+  const expected = new Map<string, object>([
+    ["Handoff email", { ...task, direction: "outbound" }],
+    ["Handoff telegram", { ...task, direction: "outbound" }],
+    ["Message received email", { ...task, direction: "inbound" }],
+    ["Message sent email", { ...task, direction: "outbound", taskId: null }],
+  ]);
+  const seen = new Set<string>();
+  for (const { id, occurredAt, body, channel, ...rest } of events) {
+    const kind = `${body} ${channel}`;
+    seen.add(kind);
+    assert.ok(Date.parse(occurredAt));
+    // Nothing else is in there, so a new field has to be added here on purpose.
+    const threadKey = rest.taskId ? task.threadKey : id;
+    assert.deepEqual(rest, { ...expected.get(kind), threadKey, traceId: id, dedupeKey: id });
+  }
+  assert.deepEqual([...seen].sort(), [...expected.keys()].sort());
+  for (const hidden of [volunteer, chatId, "maya", "example", ...token.split(".")]) {
+    assert.ok(!r.body.toLowerCase().includes(hidden.toLowerCase()));
+  }
 });
 
 test("the reference agent takes our dispatch, and refuses a wrong secret", async () => {

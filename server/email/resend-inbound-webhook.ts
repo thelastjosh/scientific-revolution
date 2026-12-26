@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { Resend } from "resend";
 import { getResendClient } from "./resend-client";
 import { routeInbound } from "./inbound";
+import { resendConfirms } from "./sender";
 
 function rawBodyUtf8(req: Request): string {
   const raw = (req as Request & { rawBody?: Buffer }).rawBody;
@@ -71,6 +72,8 @@ export function registerResendInboundWebhook(app: Express): void {
         provider: "resend",
         externalEmailId: emailId,
         from: msg.from,
+        // The package's types don't have this field yet.
+        senderConfirmed: resendConfirms((msg as { authentication?: Record<string, unknown> | null }).authentication),
         subject: msg.subject,
         bodyText: msg.text,
         bodyHtml: msg.html,
