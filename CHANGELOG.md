@@ -16,7 +16,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - You can pinch to zoom on every page.
 - On a touch screen, the words in fields and menus are easier to read, and tapping one shouldn't make an iPhone jump. We couldn't try a real iPhone, so if yours still does, please tell us.
-- Zoomed far in, or with large text, the dashboard, the interview and the login box scroll, so you can get to everything.
+- Zoomed far in, or with large text, the dashboard, the interview, the login box and "Sign in again" scroll, so you can get to everything.
 
 ## December 26, 2026 · A fresh page when you sign in or out
 

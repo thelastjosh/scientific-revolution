@@ -247,7 +247,12 @@ body[data-signed-out] > :not([data-sign-in-again]) {
   display: none !important;
 }
 
+/* It scrolls by itself, because an open dialog or menu underneath keeps the page from scrolling. */
 body > [data-sign-in-again] {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   pointer-events: auto;
 }
 
