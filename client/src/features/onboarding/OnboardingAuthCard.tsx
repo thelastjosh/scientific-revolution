@@ -100,9 +100,9 @@ export function OnboardingAuthCard({
         Account access
       </p>
       <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "register")}>
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="login">Login</TabsTrigger>
-          <TabsTrigger value="register">Create account</TabsTrigger>
+        <TabsList className="grid h-auto min-h-9 w-full grid-cols-[repeat(auto-fit,minmax(min(8.75rem,100%),1fr))]">
+          <TabsTrigger value="login" className="whitespace-normal px-2">Login</TabsTrigger>
+          <TabsTrigger value="register" className="whitespace-normal px-2">Create account</TabsTrigger>
         </TabsList>
         <TabsContent value="login" className="pt-3">
           <form className="space-y-3" onSubmit={submitLogin}>
@@ -130,7 +130,7 @@ export function OnboardingAuthCard({
                 required
               />
             </div>
-            <Button type="submit" disabled={pending} className="w-full">
+            <Button type="submit" disabled={pending} className="h-auto min-h-9 w-full whitespace-normal px-2">
               {pending ? "Signing in..." : "Sign in"}
             </Button>
           </form>
@@ -198,7 +198,7 @@ export function OnboardingAuthCard({
                 required
               />
             </div>
-            <Button type="submit" disabled={pending} className="w-full">
+            <Button type="submit" disabled={pending} className="h-auto min-h-9 w-full whitespace-normal px-2">
               {pending ? "Creating..." : "Create account"}
             </Button>
           </form>

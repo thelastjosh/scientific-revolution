@@ -20,6 +20,37 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - If a volunteer says no and the email to the next one is refused, their no is still saved, and they don't see an error.
 - Pressing the button twice at the same moment sends one offer, not two.
 
+## December 26, 2026 · Keep typing when you get a new role
+
+**Where it came from.** Reviewing "A fresh page when you sign in or out", below. When an admin gave you a role, your open page loaded again by itself, and anything half-written was gone.
+
+**What we weighed.**
+
+- *Asking first, or keeping the text.* Carrying text over to a new page means knowing about every box you can type in. Leaving the page as it is keeps all of them, so you choose when to move on.
+- *When a role is taken away.* The page still starts fresh at once, and what you were typing goes with it. We thought about keeping that text too, but it can sit next to things you may no longer see, and those have to go first.
+
+**What changed.**
+
+- If your new role opens more, the page stays as it is. A note at the top says what you can open now, and takes you there when you're ready.
+- Tasks you've found in a document keep the organization shown beside them.
+- If it opens less, or someone else signs in, the page starts fresh right away, as before.
+
+## December 26, 2026 · You can zoom in on your phone
+
+**Where it came from.** Much of our text is small, and the site told phones not to let you make it bigger. On many Android phones, pinching did nothing at all.
+
+**What we weighed.**
+
+- *Only taking the block away.* It was most likely there because iPhones zoom in by themselves when you tap a field with small text. So on touch screens, what you type is now at least 16 pixels, which is the size where iPhones leave the page alone.
+- *Making all text bigger.* Tempting, but that's a change to how the whole site looks, and it deserves its own conversation. With a mouse, everything looks as it did.
+- *Zooming in on a computer.* While we were there, we tried every page at 200% and 400%, and with large text on a phone. The dashboard ran out of room: what you'd opened in it was squeezed to nothing. The login box lost its button off the edge. Both now scroll.
+
+**What changed.**
+
+- You can pinch to zoom on every page.
+- On a touch screen, the words in fields and menus are easier to read, and tapping one shouldn't make an iPhone jump. We couldn't try a real iPhone, so if yours still does, please tell us.
+- Zoomed far in, or with large text, the dashboard, the interview, the login box and "Sign in again" scroll, so you can get to everything.
+
 ## December 26, 2026 · If our own record of an email can't be saved, the server log says so
 
 **Where it came from.** The review of the change that made tasks remember the emails that went out. We keep a list of which emails were sent, skipped or failed. When a line in it couldn't be saved, nothing said so, and the list could have gaps that nobody would notice.

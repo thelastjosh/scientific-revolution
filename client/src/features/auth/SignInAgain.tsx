@@ -24,9 +24,9 @@ export function SignInAgain({
 
   useLayoutEffect(() => {
     const focused = document.activeElement;
-    // An open dialog would take a click or focus here as a reason to close.
+    // An open dialog would take a click or focus here as a reason to close, and keep this from scrolling.
     const keepToOurselves = (e: Event) => e.stopPropagation();
-    const events = ["pointerdown", "focusin"];
+    const events = ["pointerdown", "focusin", "wheel", "touchstart", "touchmove"];
     events.forEach((name) => host.addEventListener(name, keepToOurselves));
     host.setAttribute("data-sign-in-again", "");
     document.body.append(host);
