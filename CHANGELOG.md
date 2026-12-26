@@ -2,6 +2,26 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Hear it when the page changes
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While giving each page its own name, we noticed that nobody who listens to Sourceful hears that name when they follow a link. Inside Sourceful, one page takes the place of another without a reload, and a browser says nothing about that. The link you pressed is gone too, and the keyboard's place with it.
+
+**What we weighed.**
+
+- *One way to say it.* The keyboard moves to the page's name, just above the page, and a screen reader reads out where the keyboard is. Saying it separately as well would mean hearing it twice. We only do that when something else has the keyboard already, such as a message you're in the middle of answering.
+- *When to say it.* Once the page is there, not while it's on its way. If a page sends you on to another, you only hear the one you end up on.
+- *When to keep quiet.* A browser says the name itself when you first open Sourceful, so we don't.
+- *The interview.* It speaks and moves the keyboard by itself. It still does, after the page's name.
+
+**What changed.**
+
+- After a link, a redirect, or the back or forward button, a screen reader says the new page's name once, such as "Create account". Tab then goes to the first thing on that page.
+- A new page opens at its top. Going back takes you to where you were, as before.
+- When you've been signed out and we ask you to sign in again, a screen reader can say what the form is for.
+- Nothing looks different.
+
+We checked this in Chromium, with the keyboard and with what the browser hands to a screen reader. We haven't tried a real screen reader yet.
+
 ## December 26, 2026 · A short break after many sign-ins that don't work
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. After giving a sign-in that doesn't work plainer words, we looked at what should happen when it keeps not working.

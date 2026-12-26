@@ -15,7 +15,8 @@ import { UiExperimentsProvider } from "@/features/experiments/ui-experiments-con
 import { AuthProvider, useAuth } from "@/features/auth/auth-context";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { SignedOutOnly } from "@/features/auth/SignedOutOnly";
-import { lazyPage, PageLoader } from "@/lib/lazy-page";
+import { lazyPage } from "@/lib/lazy-page";
+import { PageChange } from "@/lib/page-change";
 import { usePageTitle } from "@/lib/page-titles";
 
 // The first conversation and signing in come with the first download. Everything else is fetched
@@ -98,9 +99,9 @@ function App() {
           <TooltipProvider delayDuration={100}>
             <Toaster />
             <PageTitle />
-            <PageLoader>
+            <PageChange>
               <Router />
-            </PageLoader>
+            </PageChange>
             <Analytics />
           </TooltipProvider>
         </AuthProvider>
