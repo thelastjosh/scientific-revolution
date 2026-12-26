@@ -16,14 +16,26 @@ export type Inbound = Parameters<typeof applyInboundTaskEmailReply>[0] & {
   inboxId?: string;
 };
 
-export function interviewConfig() {
-  const inbox = process.env.ONBOARDING_EMAIL_INBOX?.trim().toLowerCase();
-  const secret = process.env.ONBOARDING_EMAIL_SECRET?.trim();
-  const base = process.env.APP_BASE_URL?.trim().replace(/\/+$/, "");
+export function interviewConfig({ warnIfDisabled = false } = {}) {
+  const inbox = process.env.ONBOARDING_EMAIL_INBOX?.trim().toLowerCase() ?? "";
+  const secret = process.env.ONBOARDING_EMAIL_SECRET?.trim() ?? "";
+  const base = process.env.APP_BASE_URL?.trim().replace(/\/+$/, "") ?? "";
   const cap = Number(process.env.ONBOARDING_EMAIL_MAX_TURNS);
+  const problems: string[] = [];
   // Leave room for +, the thread id and its signature in a 64-byte local part.
-  if (!inbox || !/^[a-z0-9._-]{1,11}@/.test(inbox) || !z.string().email().safeParse(inbox).success ||
-      !secret || secret.length < 32 || !base || !/^https:\/\/[\w.-]+(:\d+)?$/.test(base)) return null;
+  if (!inbox) problems.push("ONBOARDING_EMAIL_INBOX is missing");
+  else if (inbox.split("@")[0].length > 11) problems.push("ONBOARDING_EMAIL_INBOX has more than 11 characters before @");
+  else if (!/^[a-z0-9._-]+@/.test(inbox) || !z.string().email().safeParse(inbox).success) {
+    problems.push("ONBOARDING_EMAIL_INBOX needs a valid email address without a plus tag");
+  }
+  if (secret.length < 32) problems.push("ONBOARDING_EMAIL_SECRET needs at least 32 characters");
+  if (!/^https:\/\/[\w.-]+(:\d+)?$/.test(base)) problems.push("APP_BASE_URL needs an HTTPS origin without a path");
+  if (problems.length) {
+    if (warnIfDisabled && Object.keys(process.env).some(key => key.startsWith("ONBOARDING_EMAIL_"))) {
+      console.warn(`[interview] Email interviews are disabled. ${problems.join(". ")}.`);
+    }
+    return null;
+  }
   return { inbox, secret, base, cap: Number.isInteger(cap) && cap > 0 && cap <= 30 ? cap : 10 };
 }
 

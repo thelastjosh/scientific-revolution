@@ -1,7 +1,10 @@
 import cookieParser from "cookie-parser";
 import express, { type Express } from "express";
 import { sessionMiddleware } from "./auth-middleware";
+import { interviewConfig } from "./email/interview-message";
 import { answerError, catchFailures } from "./errors";
+import { warnAboutModelBackups } from "./model-reply";
+import { getAnthropicModel } from "./onboarding-chat";
 import { registerRoutes } from "./routes";
 
 declare module "http" {
@@ -26,6 +29,8 @@ export function log(message: string, source = "express") {
  * used by the standalone server and by Vercel serverless.
  */
 export async function createApp(): Promise<Express> {
+  interviewConfig({ warnIfDisabled: true });
+  warnAboutModelBackups(getAnthropicModel());
   const app = express();
   catchFailures(app);
 

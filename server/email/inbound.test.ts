@@ -152,3 +152,44 @@ test("duplicate deliveries skip attachment downloads and different providers hav
   assert.equal(downloads, 2);
   assert.equal(sent.length, 2);
 });
+
+test("startup names every missing setting once without printing the invite or the secret", t => {
+  const warn = t.mock.method(console, "warn", () => {});
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith("ONBOARDING_EMAIL_")) delete process.env[name];
+  }
+  assert.equal(interviewConfig({ warnIfDisabled: true }), null);
+  assert.equal(warn.mock.callCount(), 0);
+  process.env.ONBOARDING_EMAIL_DEFAULT_INVITE_TOKEN = "private-invite";
+  assert.equal(interviewConfig({ warnIfDisabled: true }), null);
+  assert.equal(interviewConfig(), null);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.deepEqual(warn.mock.calls[0].arguments, [
+    "[interview] Email interviews are disabled. ONBOARDING_EMAIL_INBOX is missing. ONBOARDING_EMAIL_SECRET needs at least 32 characters.",
+  ]);
+  delete process.env.ONBOARDING_EMAIL_DEFAULT_INVITE_TOKEN;
+});
+
+test("startup explains an invalid inbox, a short secret or a non-HTTPS site without exposing values", t => {
+  const warn = t.mock.method(console, "warn", () => {});
+  process.env.ONBOARDING_EMAIL_INBOX = "a".repeat(11) + "@example.org";
+  process.env.ONBOARDING_EMAIL_SECRET = "s".repeat(32);
+  assert.ok(interviewConfig({ warnIfDisabled: true }));
+  assert.equal(warn.mock.callCount(), 0);
+  for (const [name, value, reason] of [
+    ["ONBOARDING_EMAIL_INBOX", "a".repeat(12) + "@example.org", "more than 11 characters before @"],
+    ["ONBOARDING_EMAIL_INBOX", "bad+tag@example.org", "valid email address"],
+    ["ONBOARDING_EMAIL_SECRET", "s".repeat(31), "at least 32 characters"],
+    ["APP_BASE_URL", "http://private.example.org", "HTTPS origin"],
+  ]) {
+    const saved = process.env[name]!;
+    process.env[name] = value;
+    warn.mock.resetCalls();
+    assert.equal(interviewConfig({ warnIfDisabled: true }), null);
+    assert.equal(warn.mock.callCount(), 1);
+    const output = warn.mock.calls[0].arguments.join(" ");
+    assert.ok(output.includes(name) && output.includes(reason));
+    assert.ok(!output.includes(value));
+    process.env[name] = saved;
+  }
+});
