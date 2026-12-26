@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { Redirect, Route, Switch } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
@@ -11,10 +12,11 @@ import Fellowship from "@/pages/fellowship";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
 import { UiExperimentsProvider } from "@/features/experiments/ui-experiments-context";
-import { AuthProvider } from "@/features/auth/auth-context";
+import { AuthProvider, useAuth } from "@/features/auth/auth-context";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { SignedOutOnly } from "@/features/auth/SignedOutOnly";
 import { lazyPage, PageLoader } from "@/lib/lazy-page";
+import { usePageTitle } from "@/lib/page-titles";
 
 // The first conversation and signing in come with the first download. Everything else is fetched
 // when someone opens it.
@@ -51,6 +53,22 @@ function FellowshipReviewRoute() {
   );
 }
 
+/**
+ * Names the browser tab after the page. It sits outside the pages, so the name is right while one is
+ * still on its way, and there is only ever one: pages don't add a <title> of their own.
+ */
+function PageTitle() {
+  const page = usePageTitle();
+  const { askToSignIn } = useAuth();
+  const title = askToSignIn ? "Sign in again" : page;
+
+  useLayoutEffect(() => {
+    document.title = `${title} · Sourceful`;
+  }, [title]);
+
+  return null;
+}
+
 function Router() {
   return (
     <Switch>
@@ -79,6 +97,7 @@ function App() {
         <AuthProvider>
           <TooltipProvider delayDuration={100}>
             <Toaster />
+            <PageTitle />
             <PageLoader>
               <Router />
             </PageLoader>

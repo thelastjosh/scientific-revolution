@@ -33,6 +33,8 @@ type AuthContextValue = {
    * answer without that. `user` is still them.
    */
   away: boolean;
+  /** The page is hidden, and asks them to sign in again. */
+  askToSignIn: boolean;
   refresh: () => Promise<void>;
   login: (email: string, password: string, inviteToken?: string | null) => Promise<void>;
   register: (payload: {
@@ -255,12 +257,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       known,
       away,
+      askToSignIn,
       refresh,
       login,
       register,
       logout,
     }),
-    [user, loading, known, away, refresh, login, register, logout],
+    [user, loading, known, away, askToSignIn, refresh, login, register, logout],
   );
 
   return (
