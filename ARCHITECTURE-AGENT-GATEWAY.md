@@ -71,6 +71,11 @@ Implementations must use the **exact raw bytes** the signer used (Express preser
 | POST | `/internal/network/approval-requests` | Queue sensitive action for human review. |
 | POST | `/api/network/task-answer` (also `/internal/network/task-answer`) | Answer a task offer: see [Hiring an agent for one task](#hiring-an-agent-for-one-task). |
 
+Two things to know when you write these requests:
+
+- `append-event` keeps `taskId` only for a task of your organization. With any other ID the event is saved without a task.
+- `task-sync` leaves out references whose `system` is one of Sail's own channels (`resend`, `agentmail` or a connector such as `telegram`) and whose `id` starts with `handoff:` or `inbound:`. Sail writes those itself. Your other references in the same request are kept.
+
 Zod contracts: [server/network-agent/contract.ts](server/network-agent/contract.ts). HMAC helpers: [server/network-agent/hmac.ts](server/network-agent/hmac.ts).
 
 ## Hub API (authenticated)
@@ -188,7 +193,7 @@ Sail-owned templates favor **recognizability**, **thread continuity**, **cold-in
 
 - **Agent down:** dispatch returns `no_active_agent` / `upstream_*`; registry row may be marked `degraded`. Sail must **never** route one org’s traffic to another org’s `base_url`.
 - **Signature failure:** `401` on all internal routes.
-- **Dedupe collision:** `append-event` returns `200` with `duplicate: true` when `dedupe_key` repeats.
+- **Dedupe collision:** `append-event` returns `200` with `duplicate: true` when an organization's agent repeats a `dedupeKey`. Keys belong to one organization, so another one's agent can use the same.
 
 ## Reference agent stub
 
