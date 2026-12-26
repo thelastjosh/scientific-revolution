@@ -68,13 +68,20 @@ test("an interview from before signing in stays with the person who signs in", (
   assert.deepEqual(loadInterview(null, "ada", storage), interview);
 });
 
-for (const [who, userId] of [["another account", "grace"], ["someone signed out", null]] as const) {
-  test(`an account's interview is dropped, not shown, for ${who}`, () => {
-    saveInterview(null, { ...interview, userId: "ada" }, storage);
-    assert.equal(loadInterview(null, userId, storage), null);
-    assert.equal(storage.length, 0);
-  });
-}
+test("an account's interview waits while they are signed out, whatever is typed in between", () => {
+  const theirs = { ...interview, userId: "ada" };
+  saveInterview(null, theirs, storage);
+  assert.equal(loadInterview(null, null, storage), null);
+  saveInterview(null, { ...interview, messages: [], draft: "" }, storage);
+  assert.deepEqual(loadInterview(null, "ada", storage), theirs);
+});
+
+test("an account's interview is forgotten, not shown, when someone else signs in", () => {
+  saveInterview(null, { ...interview, userId: "ada" }, storage);
+  assert.equal(loadInterview(null, "grace", storage), null);
+  claimSavedInterviews("grace", storage);
+  assert.equal(storage.length, 0);
+});
 
 test("signing in makes saved interviews the account's own", () => {
   saveInterview(null, interview, storage);
@@ -85,6 +92,7 @@ test("signing in makes saved interviews the account's own", () => {
   assert.deepEqual(loadInterview(null, "ada", storage), { ...interview, userId: "ada" });
   assert.equal(loadInterview(null, "grace", storage), null);
   assert.equal(loadInterview("invite-a", null, storage), null);
+  claimSavedInterviews("grace", storage);
   assert.equal(storage.length, 0);
 });
 

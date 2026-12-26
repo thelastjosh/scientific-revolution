@@ -178,6 +178,15 @@
   }
 }
 
+/* While someone is signed out in the middle of something: see SignInAgain. */
+body[data-signed-out] > :not([data-sign-in-again]) {
+  display: none !important;
+}
+
+body > [data-sign-in-again] {
+  pointer-events: auto;
+}
+
 @layer utilities {
   .animate-sr-fade-in {
     animation: sr-fade-in 0.45s ease-out forwards;

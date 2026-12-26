@@ -155,6 +155,8 @@ export function HomeChatPanel({
   const scrollRaf = useRef<number>(0);
   /** Messages that were already here when the page loaded: shown at once, not typed out. */
   const restoredIdsRef = useRef<Set<string>>(new Set());
+  /** Who the saved copy was looked up for. */
+  const restoredForRef = useRef<string | null | undefined>(undefined);
   /** Goes up when a conversation ends, so a late answer can't land in the next one. */
   const conversationRef = useRef(0);
 
@@ -240,6 +242,7 @@ export function HomeChatPanel({
   // Pick up where this person left off, once we know who they are.
   useEffect(() => {
     if (authLoading || ready || bootstrapped?.inviteKey !== inviteKey) return;
+    restoredForRef.current = authKnown ? userId : undefined;
     const emailed = bootstrapped.interview;
     let saved = loadInterview(inviteToken, authKnown ? userId : undefined);
     if (saved && !continuesInterview(saved, emailed)) saved = null;
@@ -268,6 +271,12 @@ export function HomeChatPanel({
   useEffect(() => {
     // Until we know who is here, leave the saved copy exactly as it is.
     if (!ready || !authKnown) return;
+    if (restoredForRef.current !== userId && messages.length === 0 && !draft.trim()) {
+      // Someone signed in and there's nothing here yet: look again, they may have a copy waiting.
+      setReadyFor(null);
+      return;
+    }
+    restoredForRef.current = userId;
     saveInterview(inviteToken, {
       userId,
       openingLine: entryOpeningLine,

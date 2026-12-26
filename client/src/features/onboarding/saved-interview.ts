@@ -3,7 +3,8 @@
  *
  * It lives in sessionStorage, so nothing extra reaches the server and closing
  * the tab forgets it. A copy belongs to one invite and, once someone has
- * signed in, to one account.
+ * signed in, to one account: it waits for them if they are signed out, and is
+ * forgotten when someone else signs in.
  */
 import { z } from "zod";
 import { linkDerivedProfileSchema } from "@shared/link-profile";
@@ -54,14 +55,20 @@ function tabStorage(): Storage | null {
   }
 }
 
+function keyFor(inviteToken: string | null, userId: string | null | undefined): string {
+  return PREFIX + (inviteToken ?? "") + (userId ? `@${userId}` : "");
+}
+
 export function saveInterview(
   inviteToken: string | null,
   interview: SavedInterview,
   storage = tabStorage(),
   now = Date.now(),
 ): void {
-  const key = PREFIX + (inviteToken ?? "");
+  const key = keyFor(inviteToken, interview.userId);
   try {
+    // From here on it's theirs, so the copy from before they signed in is done with.
+    if (interview.userId) storage?.removeItem(keyFor(inviteToken, null));
     if (interview.messages.length === 0 && !interview.draft.trim()) {
       storage?.removeItem(key);
       return;
@@ -79,7 +86,19 @@ export function loadInterview(
   storage = tabStorage(),
   now = Date.now(),
 ): SavedInterview | null {
-  const key = PREFIX + (inviteToken ?? "");
+  // Started before signing in: still theirs. Started in an account: only that account's.
+  return (
+    read(keyFor(inviteToken, null), userId, storage, now) ??
+    (userId ? read(keyFor(inviteToken, userId), userId, storage, now) : null)
+  );
+}
+
+function read(
+  key: string,
+  userId: string | null | undefined,
+  storage: Storage | null,
+  now: number,
+): SavedInterview | null {
   try {
     const raw = storage?.getItem(key);
     if (!raw) return null;
@@ -88,11 +107,7 @@ export function loadInterview(
       storage?.removeItem(key);
       return null;
     }
-    // Started before signing in: still theirs. Started in an account: only that account's.
-    if (parsed.data.userId !== null && parsed.data.userId !== userId) {
-      if (userId !== undefined) storage?.removeItem(key);
-      return null;
-    }
+    if (parsed.data.userId !== null && parsed.data.userId !== userId) return null;
     const { savedAt: _savedAt, ...interview } = parsed.data;
     return putUnansweredBack(interview);
   } catch {
@@ -100,18 +115,17 @@ export function loadInterview(
   }
 }
 
-/** Interviews from before signing in belong to the account from here on. */
+/** Interviews from before signing in belong to the account from here on. Other accounts' are forgotten. */
 export function claimSavedInterviews(userId: string, storage = tabStorage()): void {
   for (const key of savedKeys(storage)) {
     try {
       const parsed = recordSchema.safeParse(JSON.parse(storage?.getItem(key) ?? ""));
-      if (parsed.success && parsed.data.userId !== null) continue;
-      if (parsed.success) {
-        storage?.setItem(key, JSON.stringify({ ...parsed.data, userId }));
-        continue;
+      if (parsed.success && parsed.data.userId === userId) continue;
+      if (parsed.success && parsed.data.userId === null) {
+        storage?.setItem(`${key}@${userId}`, JSON.stringify({ ...parsed.data, userId }));
       }
     } catch {
-      /* unreadable, or no room to write: forget it below */
+      /* unreadable, or no room to write */
     }
     try {
       storage?.removeItem(key);
