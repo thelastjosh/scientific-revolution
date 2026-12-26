@@ -64,6 +64,7 @@ import {
   fetchOnboardingBootstrap,
   graduateOnboardingToWorkspace,
   type InviteValidity,
+  type OnboardingBootstrap,
   type LinkDerivedProfile,
   postOnboardingChat,
   postProfileFromLink,
@@ -130,21 +131,7 @@ export function HomeChatPanel({
   const [chatError, setChatError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [givenFirstName, setInviteFirstName] = useState<string | null>(null);
-  const [givenProfile, setInviteProfile] = useState<{
-    token: string;
-    creatorUserId?: string | null;
-    organizationId?: string | null;
-    inviterRelationshipLabel?: string | null;
-    inviterContextSummary?: string | null;
-    maxUses?: number | null;
-    useCount?: number;
-    expiresAt?: string | null;
-    revokedAt?: string | null;
-    firstName: string | null;
-    email: string | null;
-    description: string | null;
-    researchSummary: string | null;
-  } | null>(null);
+  const [givenProfile, setInviteProfile] = useState<OnboardingBootstrap["inviteProfile"]>(null);
   const [inviteValidity, setInviteValidity] = useState<InviteValidity | "unchecked">("unchecked");
   /** Whether the person signed in came in through this invite before. */
   const [inviteUse, setInviteUse] = useState<{ of: string; used: boolean | "unchecked" } | null>(null);
@@ -309,6 +296,23 @@ export function HomeChatPanel({
     return authKnown ? false : "unchecked";
   };
   const stands = inviteStands({ validity: inviteValidity, used: usedByThem() });
+  // They signed in after the page opened, so what came with their invite isn't here yet.
+  const askInviteAgain = stands === "yes" && !givenProfile ? askInviteUse : null;
+  useEffect(() => {
+    if (!askInviteAgain || !inviteToken) return;
+    let cancelled = false;
+    fetchOnboardingBootstrap(inviteToken)
+      .then((bootstrap) => {
+        if (cancelled) return;
+        setInviteFirstName(bootstrap.inviteFirstName);
+        setInviteProfile(bootstrap.inviteProfile);
+      })
+      // They can carry on without it.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [askInviteAgain, inviteToken]);
   const inviteProfile = stands === "no" ? null : givenProfile;
   const inviteFirstName = stands === "no" ? null : givenFirstName;
   const notice =
