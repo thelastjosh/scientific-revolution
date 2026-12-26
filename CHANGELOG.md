@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Set limits for reading CV files
+
+**Where it came from.** Building and reviewing "Link to your CV and we'll read it", below. A CV can now come from an upload, a link or an email, and all three go through one reader. So we gave that reader clear limits.
+
+**What we weighed.**
+
+- *Where to read.* Reading a CV kept the whole server busy until it was done. Now each PDF or DOCX is read in a small process of its own, which can stop at any moment while everyone else carries on.
+- *How much is enough.* We made CVs the way people do: in Word, LibreOffice, LaTeX and a browser, with big photos, as scans, and up to hundreds of pages. The longest took about one second and 180 MB. The limits are 8 seconds and 400 MB.
+- *How many files from one person.* 40 files and links in ten minutes, which is meant to be enough for a room full of people who share one connection. It's four at a time, so in that room a fifth person may have to try again a minute later.
+
+**What changed.**
+
+- A file that takes too much to read gets the message you'd get for any file we can't open, with a suggestion to try another format.
+- Two files are read at a time and the others wait their turn. If it takes too long, we ask you to try again in a minute.
+- The words we get from a CV are the same as before.
+
 ## December 26, 2026 · A yes gets you the task by email, and the owner knows when it didn't
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the dashboard's assistant says, we found that some volunteers never get the email with their task: if whoever posted it isn't in an organization, we skipped it. The volunteer could read that no email went out. The person who posted the task couldn't, and would think all was well.
