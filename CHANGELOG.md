@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Say hello to Sourceful in Slack
+
+**Where it came from.** During the Public AI Policy Fellowship call, organizers wanted people to start an interview where they were already writing. We tried email first. For people who work together in Slack, a direct message was a natural next step.
+
+**What we weighed.** Sending people straight to the site would mean asking them to tell their story twice. We carry the conversation over and leave the decision to join until they get there. For task updates, a mistyped Slack ID could send someone else your work, so we ask you to confirm a code first.
+
+**What changed.** If your workspace turns this on, you can chat privately with Sourceful in Slack and attach a PDF or Word CV. A private link gives you seven days to finish signing up on the site. In review, we caught Slack’s formatting showing up in the conversation. Links, email addresses and symbols like “&” now read naturally on both sides. Already a member? You can connect Slack in your dashboard and get a direct message when you open a task.
+
 ## December 26, 2026 · The dashboard, by ear and in high contrast
 
 **Where it came from.** The review of "Every field on the dashboard has a name" found three small things left over for people who use a screen reader or high contrast mode.

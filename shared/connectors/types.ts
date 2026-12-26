@@ -1,5 +1,5 @@
 /** Connector providers stored in `channel_credentials.provider`. */
-export const CONNECTOR_IDS = ["telegram", "phone", "signal"] as const;
+export const CONNECTOR_IDS = ["telegram", "slack", "phone", "signal"] as const;
 export type ConnectorId = (typeof CONNECTOR_IDS)[number];
 
 export function isConnectorId(s: string): s is ConnectorId {
@@ -28,7 +28,7 @@ export type TelegramCredentialPayload = {
   chatId: string;
 };
 
-export type ConnectorCredentialPayload = TelegramCredentialPayload;
+export type ConnectorCredentialPayload = TelegramCredentialPayload | { channelId: string } | { userId: string };
 
 export type UserConnectorDto = {
   id: string;

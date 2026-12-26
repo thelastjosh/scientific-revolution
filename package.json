@@ -13,6 +13,7 @@
     "check": "tsc",
     "test:email": "tsx --test server/email/inbound.test.ts client/src/features/onboarding/saved-interview.test.ts client/src/lib/new-version.test.ts server/onboarding-cv.test.ts",
     "test:access": "tsx --test server/*.test.ts",
+    "test:slack": "tsx --test server/slack/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:migrate": "drizzle-kit migrate",
