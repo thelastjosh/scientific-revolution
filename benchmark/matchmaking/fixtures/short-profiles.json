@@ -42,7 +42,6 @@
       "doesNotFit": "I had a hospital visit",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -65,7 +64,6 @@
       "doesNotFit": "I went to a summer school",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -94,7 +92,6 @@
       "doesNotFit": "I donated clothes",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -271,7 +268,6 @@
       "doesNotFit": "Annual pass holder",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -360,7 +356,6 @@
       "doesNotFit": "Beach holidays",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -372,7 +367,6 @@
       "doesNotFit": "Dinner guest",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -384,7 +378,6 @@
       "doesNotFit": "Museum visitor",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -429,7 +422,6 @@
       "doesNotFit": "Hospice shop customer",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -496,7 +488,6 @@
       "doesNotFit": "Wedding guest",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -508,7 +499,6 @@
       "doesNotFit": "I like paintings",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -520,7 +510,6 @@
       "doesNotFit": "Hall caretaker",
       "knownMisses": {
         "rules-v0.1": [
-          "fits",
           "doesNotFit"
         ]
       }
@@ -733,6 +722,120 @@
           "doesNotFit"
         ]
       }
+    },
+    {
+      "title": "Play the organ at the carol service",
+      "description": "",
+      "fits": "Organist",
+      "doesNotFit": "I organize street parties"
+    },
+    {
+      "title": "Post two hundred invitations",
+      "description": "",
+      "fits": "Posting letters and parcels",
+      "doesNotFit": "Film poster collector"
+    },
+    {
+      "title": "Generate a seating chart for the banquet",
+      "description": "",
+      "fits": "Seating charts and event planning",
+      "doesNotFit": "Retired general"
+    },
+    {
+      "title": "Tidy the garden behind the clinic",
+      "description": "",
+      "fits": "Gardener",
+      "doesNotFit": "Car mechanic"
+    },
+    {
+      "title": "Mend the nets at the harbour",
+      "description": "",
+      "fits": "Net mending",
+      "doesNotFit": "Net salary",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Teach adults to swim",
+      "description": "",
+      "fits": "Swimming teacher",
+      "doesNotFit": "Swimsuit seller"
+    },
+    {
+      "title": "Upholster six dining chairs",
+      "description": "",
+      "fits": "Upholstery, chairs and sofas",
+      "doesNotFit": "Chair of a residents group",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Weave a willow arch",
+      "description": "",
+      "fits": "Willow weaver",
+      "doesNotFit": "Archery"
+    },
+    {
+      "title": "Interview elders about the strike",
+      "description": "",
+      "fits": "Interviewer, oral history",
+      "doesNotFit": "Job interview nerves",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Pack food boxes on Fridays",
+      "description": "",
+      "fits": "Packer, boxes and parcels",
+      "doesNotFit": "Boxing"
+    },
+    {
+      "title": "Train new telephone volunteers",
+      "description": "",
+      "fits": "Telephone trainer",
+      "doesNotFit": "Model trains",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Survey visitors at the gallery",
+      "description": "",
+      "fits": "Surveyor of visitors",
+      "doesNotFit": "Visiting Rome soon",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Service the lawn mowers",
+      "description": "",
+      "fits": "Mower servicing",
+      "doesNotFit": "Public services",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Moderate the debate",
+      "description": "",
+      "fits": "Debate moderator",
+      "doesNotFit": "Moderately fit"
     }
   ]
 }

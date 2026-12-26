@@ -1,7 +1,8 @@
 import type { MatchmakingInput, MatchmakingOutput } from "@shared/matchmaking";
+import { foldLetters, splitWords, wordForm } from "../word-forms";
 
 export const RULES_V01_ID = "rules-v0.1";
-export const RULES_V01_VERSION = "0.1.4";
+export const RULES_V01_VERSION = "0.1.5";
 
 const MIN_SCORE = 0.12;
 const MIN_MARGIN = 0.03;
@@ -17,6 +18,8 @@ const PROFILE_PART_WORDS = 16;
  * beat someone who says more. A few words can be all there is, though: see `shortPartLimit`.
  */
 const PROFILE_PART_COUNTS_AS = 6;
+/** A line of a profile adds at least this much to its length. */
+const LINE_COUNTS_AS = 2;
 /** The most a shorter part can score at its real length, in a profile that is just as short. */
 const SHORT_PART_LIMIT = 0.2;
 /** Up to this size a task is about one thing and is read whole. A longer one is also read in parts. */
@@ -37,6 +40,9 @@ const LONG_PROFILE_LOSS_ONE_WORD = 0.35;
  * (front end), "lived" (lived experience). A word that only describes a skill can go in:
  * "local history" still matches on "history". Words of one or two letters never count,
  * so they aren't listed.
+ *
+ * A word is looked up here as it was written, before its form is taken. So "meet" is filler and "meeting" isn't, and
+ * each form that should go has to be listed. The last lines are small words in other alphabets.
  */
 const FILLER_WORDS = new Set(
   `
@@ -96,30 +102,115 @@ const FILLER_WORDS = new Set(
   provides provided providing share shared learn learned become feel felt say said tell ask asked
   spend spent goes gone went happen happens wish believe
   friend friends idea ideas chance opportunity opportunities whatever whoever anyway
+
+  tries tried loved loving looked shares sharing joins joining hoped hopes thinks thinking enjoyed enjoying keeps
+  keeping knows asks asked asking feels feeling says adds wishes believes seeks
+
+  для что как это или при над под без чтобы если когда где кто все всех наш наша наше наши нас нам вас вам ваш
+  мой моя мои мне меня его она они оно был была были есть быть нет так уже еще очень только также тоже могу может
+  можно нужно нужен нужна нужны надо хочу люблю помощь помочь помогу помогать
+  або щоб якщо коли він вона вони наші ваші мені мене дуже тільки також можу може можна потрібно потрібен потрібна
+  допомога допомогти допомогою
+
+  και για από στο στη στην στον στις στους στα του της των τον την τους τις που πως πώς ότι είναι έχω έχει έχουμε
+  είμαι ένα ένας μια μία μας σας μου σου αυτό αυτή αυτά όλα όλοι πολύ μόνο επίσης όταν αλλά ούτε μπορώ μπορεί
+  θέλω χρειάζεται χρειαζόμαστε βοήθεια βοηθήσω
+
+  من في إلى على عن مع هذا هذه ذلك التي الذي الذين هو هي هم نحن أنا أنت كان كانت يكون ليس لكن كل بعض بين قبل بعد
+  عند حتى إذا كما أيضا جدا فقط أو ثم قد لقد لدي لدينا أحب أريد يمكن يمكنني نحتاج مساعدة المساعدة
+
+  我们 你们 他们 需要 帮助 可以 一个 喜欢 希望 以及 です ます こと ため から まで 手伝い
+
+  और लिए के में है हैं हूँ हूं नहीं साथ यह वह मैं हम हमें मुझे आप आपके हमारे हमारी मेरे मेरा मेरी अपने अपनी कोई कुछ बहुत
+  लेकिन पसंद मदद चाहिए ज़रूरत जरूरत करना करने करता करती किया करें सकते सकता सकती होना लोग
+
+  ที่ และ ใน ของ เป็น มี ให้ ได้ จะ ไม่ กับ จาก เรา ฉัน ผม คุณ เขา การ ความ นี้ นั้น หรือ แต่ ว่า ต้อง ต้องการ ช่วย ชอบ อยู่ ไป มา
+  ทำ คน แล้ว เพื่อ สำหรับ โดย ด้วย ครับ ค่ะ อยาก สามารถ
   `
     .trim()
-    .split(/\s+/),
+    .split(/\s+/)
+    .map(foldLetters),
 );
 
-function tokenize(text: string): Set<string> {
-  const tokens = text
-    .toLowerCase()
-    // "don't" would otherwise leave "don" behind, and "isn't" "isn".
-    .replace(/n['’]t\b/g, " ")
-    .replace(/[^a-z0-9\s]/g, " ")
+/**
+ * Small words that are only small with their accent. "Für" is "for" in German, and "fur" is fur. Without the accent
+ * they would all be taken for another word, so they are left out before accents are dropped.
+ */
+const SMALL_WITH_ACCENT = new RegExp(
+  `(?<![\\p{L}\\p{M}\\p{N}])(?:${`
+  für über können möchte möchten würde würden wäre hätte müssen während später natürlich
+  não até são está estão também você vocês nós já só há às três então mês será além após porém
+  más también sí qué cómo cuándo dónde quién aquí así tú él mí día días están estás estoy además después año años
+  été être très près même mêmes déjà après où là dès ça voilà à côté était étaient grâce
+  già può più perché così però sarà
+  för när där här från är på så också når får gå også være
+  się są też już być żeby więc może który która które
+  için çok şey değil çünkü
+  `
+    .trim()
     .split(/\s+/)
-    .filter((t) => t.length > 2 && !FILLER_WORDS.has(t));
-  return new Set(tokens);
+    .join("|")})(?![\\p{L}\\p{M}\\p{N}])`,
+  "giu",
+);
+
+/** A word as someone wrote it, and the form it shares with its other forms. */
+type Word = { written: string; form: string };
+
+function wordsThatCount(text: string, isProfile = false): Word[] {
+  const words = splitWords(text.normalize("NFC").replace(SMALL_WITH_ACCENT, " ").replace(/\bdriver['’]s(?= licen[cs]e)/gi, "driving"));
+  // Nearly every CV mentions a driving licence. That isn't the same as offering to drive. In a task it stays two
+  // words, because "Help someone get a driving licence" is for a driving instructor.
+  const isLicence = (i: number) => isProfile && /^(driving|drivers)$/.test(words[i] ?? "") && /^licen[cs]e$/.test(words[i + 1] ?? "");
+  return words.flatMap((written, i) => {
+    if (FILLER_WORDS.has(written)) return [];
+    return [{ written, form: isLicence(i) || isLicence(i - 1) ? "driving licence" : wordForm(written) }];
+  });
 }
+
+/** The words that count, each once. */
+function tokenize(text: string): Set<string> {
+  return new Set(wordsThatCount(text).map(({ form }) => form));
+}
+
+const NOT_NEEDED = new RegExp(
+  "\\bno (?:(?!(?:and|but|so|help|one|yet) )[\\p{L}\\p{N}'’-]+ ){1,3}(?:needed|required|necessary)\\b", "giu",
+);
+
+/** "No developer needed" doesn't ask for a developer. */
+function withoutWhatIsNotNeeded(text: string): string {
+  return text.replace(NOT_NEEDED, " ");
+}
+
+const SENTENCE_END = /\n+|(?<=[.!?;؟؛।])\s+|(?<=[。！？])/;
 
 /** The words of each sentence or line, in order. Long ones are cut into pieces. */
 function toPieces(text: string): string[][] {
+  return text.split(SENTENCE_END).flatMap((sentence) => cutUp(wordsThatCount(sentence)));
+}
+
+function cutUp(sentence: Word[]): string[][] {
+  const words = Array.from(new Set(sentence.map(({ form }) => form)));
   const pieces: string[][] = [];
-  for (const sentence of text.split(/\n+|(?<=[.!?;])\s+/)) {
-    const words = Array.from(tokenize(sentence));
-    for (let i = 0; i < words.length; i += PIECE_WORDS) pieces.push(words.slice(i, i + PIECE_WORDS));
-  }
+  for (let i = 0; i < words.length; i += PIECE_WORDS) pieces.push(words.slice(i, i + PIECE_WORDS));
   return pieces;
+}
+
+/**
+ * A profile in pieces, and how long it is. Every form of a word adds to the length, because this is about how much
+ * someone wrote. A line of one word counts as two, or a long list of skills would fit nearly every task.
+ */
+function readProfile(profile: string): { pieces: string[][]; length: number } {
+  const seen = new Set<string>();
+  const pieces: string[][] = [];
+  let length = 0;
+  for (const sentence of profile.split(SENTENCE_END)) {
+    const words = wordsThatCount(sentence, true);
+    const before = seen.size;
+    for (const { written } of words) seen.add(written);
+    if (seen.size > before) length += Math.max(seen.size - before, LINE_COUNTS_AS);
+    pieces.push(...cutUp(words));
+  }
+  return { pieces, length };
 }
 
 /**
@@ -159,15 +250,16 @@ type TaskParts = {
  * long task its title with each part of the rest. A task can sit in the middle of a long page of notes.
  */
 function toTaskParts(task: MatchmakingInput["task"]): TaskParts {
-  const source = task.rawSourceDocExcerpt ?? "";
-  const all = tokenize([task.title, task.description, source].join(" "));
+  const source = withoutWhatIsNotNeeded(task.rawSourceDocExcerpt ?? "");
+  const description = withoutWhatIsNotNeeded(task.description);
+  const all = tokenize([task.title, description, source].join(" "));
   const title = tokenize(task.title);
-  const main = [all, tokenize(`${task.title} ${task.description}`)].map((words) => ({ words, size: words.size }));
+  const main = [all, tokenize(`${task.title} ${description}`)].map((words) => ({ words, size: words.size }));
   const sizes: number[] = [];
   const partsWith = new Map<string, number[]>();
   if (all.size > TASK_PART_WORDS) {
     main.push({ words: title, size: Math.max(title.size, TASK_PART_COUNTS_AS) });
-    for (const part of toParts(toPieces(`${task.description}\n${source}`), TASK_PART_WORDS)) {
+    for (const part of toParts(toPieces(`${description}\n${source}`), TASK_PART_WORDS)) {
       const rest = Array.from(part).filter((word) => !title.has(word));
       for (const word of rest) {
         const found = partsWith.get(word);
@@ -187,7 +279,8 @@ function toTaskParts(task: MatchmakingInput["task"]): TaskParts {
  * A part of a few words is also judged at its real length, up to a limit, so that it doesn't beat people who
  * say more.
  */
-function closestFit(task: TaskParts, profilePieces: string[][]): Fit {
+function closestFit(task: TaskParts, profile: string): Fit {
+  const { pieces: profilePieces, length: profileWords } = readProfile(profile);
   // Parts that touch the task with the same words differ only in size, and the smallest fits best.
   const smallest = new Map<string, { shared: string[]; size: number }>();
   const useful = profilePieces.map((piece) => piece.some((word) => task.all.has(word)));
@@ -197,7 +290,6 @@ function closestFit(task: TaskParts, profilePieces: string[][]): Fit {
     if (part.size < (smallest.get(key)?.size ?? Infinity)) smallest.set(key, { shared, size: part.size });
   }
 
-  const profileWords = new Set(profilePieces.flat()).size;
   const limit = shortPartLimit(profileWords);
   const smallestTask = Math.min(...task.main.map(({ size }) => size));
   const inPart = new Uint16Array(task.sizes.length);
@@ -267,8 +359,7 @@ export function runRulesV01(input: MatchmakingInput): MatchmakingOutput {
   const scoreDetails: Record<string, string[]> = {};
 
   for (const candidate of eligible) {
-    const pieces = toPieces([candidate.bio ?? "", candidate.skillMarkdown ?? ""].join("\n"));
-    const fit = closestFit(taskParts, pieces);
+    const fit = closestFit(taskParts, [candidate.bio ?? "", candidate.skillMarkdown ?? ""].join("\n"));
     let score = fit.score;
     const reasons: string[] = [];
 

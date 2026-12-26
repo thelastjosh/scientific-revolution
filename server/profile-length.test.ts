@@ -34,9 +34,10 @@ function run(task: Partial<MatchmakingTaskSnapshot>, profiles: Record<string, st
 }
 const score = (task: Partial<MatchmakingTaskSnapshot>, bio: string) => run(task, { ana: bio }).scores!.ana!;
 
-test("a CV takes at most a fifth off, or two fifths from a few words, and never turns a yes into a no", () => {
+test("a CV takes at most a fifth off, or two fifths from a few words, and never turns a good yes into a no", () => {
   let asked = 0;
   for (const task of tasks) {
+    const rightAnswer = read(`expected/${task.id}.json`).proposedUserId;
     for (const person of people) {
       const own = profile(person.userId);
       const before = run(task, { ana: own });
@@ -47,7 +48,8 @@ test("a CV takes at most a fifth off, or two fifths from a few words, and never 
         // Only a score of up to 0.20 can come from a few words judged at their real length.
         const kept = before.scores!.ana! > 0.2 ? 0.8 : 0.6;
         assert.ok(after.scores!.ana! >= before.scores!.ana! * kept - 1e-9, name);
-        assert.equal(after.decision, "propose", name);
+        // Sharing a word in passing can stop being enough.
+        if (before.scores!.ana! > 0.2 || person.userId === rightAnswer) assert.equal(after.decision, "propose", name);
         asked++;
       }
     }

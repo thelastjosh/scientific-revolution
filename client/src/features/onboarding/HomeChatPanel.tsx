@@ -28,6 +28,7 @@ import {
   withoutAddition,
   type ProfileAddition,
 } from "./profile-additions";
+import { newestLink, withoutCards, withSavedCards } from "./link-cards";
 import { WhatIsSrOriginsBlock } from "./WhatIsSrOriginsBlock";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -83,7 +84,9 @@ export type ChatMessage = {
   /** Rich card: in-chat profile summary at end of interview onboarding */
   inlineProfilePreview?: boolean;
   /** Rich card: profile built from a pasted public URL (server fetch + optional search) */
-  linkProfileResult?: boolean;
+  link?: LinkDerivedProfile;
+  /** That link is on their profile */
+  linkSaved?: boolean;
   /** When auth card is register, optional name prefill (e.g. from profile preview) */
   authRegisterNamePrefill?: { firstName: string; lastName: string };
 };
@@ -143,8 +146,7 @@ export function HomeChatPanel({
   >("idle");
   const [cvUploadError, setCvUploadError] = useState<string | null>(null);
   const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
-  const [linkDerivedProfile, setLinkDerivedProfile] =
-    useState<LinkDerivedProfile | null>(null);
+  const linkDerivedProfile = useMemo(() => newestLink(messages), [messages]);
   const [linkProfileLoading, setLinkProfileLoading] = useState(false);
   const [graduating, setGraduating] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
@@ -208,7 +210,6 @@ export function HomeChatPanel({
     setDraft("");
     setChatError(null);
     setChatLoading(false);
-    setLinkDerivedProfile(null);
     setLinkProfileLoading(false);
     setCvSummary(null);
     setCvManifestPreview(null);
@@ -354,7 +355,6 @@ export function HomeChatPanel({
     if (saved && isHomeOpeningMessageVariant(saved.openingLine)) {
       setEntryOpeningLine(saved.openingLine);
     }
-    setLinkDerivedProfile(saved?.linkProfile ?? null);
     setCvSummary(saved?.cv?.summary ?? null);
     setCvManifestPreview(saved?.cv?.preview ?? null);
     setCvFileName(saved?.cv?.fileName ?? null);
@@ -463,6 +463,8 @@ export function HomeChatPanel({
           forgetWaiting(next);
           if (conversation !== conversationRef.current) return;
           changeWaiting(withoutAddition(waitingRef.current, next));
+          const done = next;
+          setMessages((prev) => withSavedCards(prev, done));
           const name = nameOf(next);
           say(
             outcome === "added"
@@ -519,10 +521,7 @@ export function HomeChatPanel({
       setCvFileName(null);
       setCvUploadState("idle");
     }
-    if (addition.kind === "link" && linkDerivedProfile?.sourceUrl === addition.source) {
-      setLinkDerivedProfile(null);
-      setMessages((prev) => prev.filter((m) => !m.linkProfileResult));
-    }
+    setMessages((prev) => withoutCards(prev, addition));
   };
 
   // Back after signing in again: try once more what we couldn't save.
@@ -700,7 +699,6 @@ export function HomeChatPanel({
     try {
       const profile = await postProfileFromLink(url);
       if (conversation !== conversationRef.current) return;
-      setLinkDerivedProfile(profile);
       setMessages((prev) => [
         ...prev,
         { id: id(), role: "user", text: `I'm adding a link: ${url}` },
@@ -708,7 +706,7 @@ export function HomeChatPanel({
           id: id(),
           role: "assistant",
           text: `Here's a quick profile from that page and public search snippets.${whenSaved()}`,
-          linkProfileResult: true,
+          link: profile,
         },
       ]);
       addWaiting(linkAddition(profile, addedBy(startedBy)));
@@ -781,40 +779,35 @@ export function HomeChatPanel({
     }
   };
 
-  const profileSummary = useMemo(
-    () => {
-      const userName = user
-        ? `${user.firstName} ${user.lastName}`.trim()
-        : "Not signed in";
-      const name = linkDerivedProfile?.displayName?.trim() || userName;
-      const inviteResearch = inviteProfile?.researchSummary?.trim() ?? null;
-      const linkSummary = linkDerivedProfile?.summary?.trim() ?? null;
-      const researchParts: string[] = [];
-      if (linkSummary) researchParts.push(linkSummary);
-      if (linkDerivedProfile?.fromSearch) {
-        researchParts.push("Additional context from web search was included.");
-      }
-      if (inviteResearch) {
-        researchParts.push(`From your invitation:\n${inviteResearch}`);
-      }
-      return {
-        name,
-        email: user?.email ?? inviteProfile?.email ?? "Unknown",
-        inviteToken: inviteToken ?? null,
-        inviteDescription: inviteProfile?.description ?? null,
-        inviteResearchSummary:
-          researchParts.length > 0 ? researchParts.join("\n\n") : null,
-        headline: linkDerivedProfile?.title?.trim() ?? null,
-        sourcePageUrl: linkDerivedProfile?.sourceUrl ?? null,
-      };
-    },
-    [user, inviteProfile, inviteToken, linkDerivedProfile],
-  );
+  /** Their profile so far, with what one link adds to it. */
+  const profileWith = (link: LinkDerivedProfile | null) => {
+    const userName = user
+      ? `${user.firstName} ${user.lastName}`.trim()
+      : "Not signed in";
+    const inviteResearch = inviteProfile?.researchSummary?.trim() ?? null;
+    const linkSummary = link?.summary?.trim() ?? null;
+    const researchParts: string[] = [];
+    if (linkSummary) researchParts.push(linkSummary);
+    if (link?.fromSearch) {
+      researchParts.push("Additional context from web search was included.");
+    }
+    if (inviteResearch) {
+      researchParts.push(`From your invitation:\n${inviteResearch}`);
+    }
+    return {
+      name: link?.displayName?.trim() || userName,
+      email: user?.email ?? inviteProfile?.email ?? "Unknown",
+      inviteToken: inviteToken ?? null,
+      inviteDescription: inviteProfile?.description ?? null,
+      inviteResearchSummary:
+        researchParts.length > 0 ? researchParts.join("\n\n") : null,
+      headline: link?.title?.trim() ?? null,
+      sourcePageUrl: link?.sourceUrl ?? null,
+    };
+  };
 
-  const openCreateAccountFromProfilePreview = () => {
-    const { firstName, lastName } = splitDisplayNameForRegister(
-      profileSummary.name,
-    );
+  const openCreateAccountFromProfilePreview = (name: string) => {
+    const { firstName, lastName } = splitDisplayNameForRegister(name);
     addAuthCard("register", { firstName, lastName });
   };
 
@@ -1035,6 +1028,7 @@ export function HomeChatPanel({
               );
             }
             if (m.inlineProfilePreview) {
+              const profileSummary = profileWith(linkDerivedProfile);
               return (
                 <div key={m.id} className="text-left pr-8 max-w-md space-y-4">
                   <InlineProfilePreview
@@ -1048,7 +1042,7 @@ export function HomeChatPanel({
                   />
                   <ProfilePreviewFollowUp
                     signedIn={Boolean(user)}
-                    onCreateAccount={openCreateAccountFromProfilePreview}
+                    onCreateAccount={() => openCreateAccountFromProfilePreview(profileSummary.name)}
                     onEditProfile={() => {
                       void submitUserText(USER_EDIT_PROFILE_MESSAGE);
                     }}
@@ -1056,7 +1050,8 @@ export function HomeChatPanel({
                 </div>
               );
             }
-            if (m.linkProfileResult) {
+            if (m.link) {
+              const profileSummary = profileWith(m.link);
               return (
                 <div key={m.id} className="text-left pr-8 max-w-md space-y-4">
                   <p className="text-sm font-normal tracking-normal leading-relaxed break-words whitespace-pre-line text-foreground">
@@ -1079,7 +1074,7 @@ export function HomeChatPanel({
                   />
                   <ProfilePreviewFollowUp
                     signedIn={Boolean(user)}
-                    onCreateAccount={openCreateAccountFromProfilePreview}
+                    onCreateAccount={() => openCreateAccountFromProfilePreview(profileSummary.name)}
                     onEditProfile={() => {
                       void submitUserText(USER_EDIT_PROFILE_MESSAGE);
                     }}
@@ -1250,7 +1245,7 @@ export function HomeChatPanel({
       <ProfileSummaryDrawer
         open={profileDrawerOpen}
         onOpenChange={setProfileDrawerOpen}
-        profile={profileSummary}
+        profile={profileWith(linkDerivedProfile)}
       />
       <Dialog open={loginModalOpen} onOpenChange={setLoginModalOpen}>
         <DialogContent className="max-w-md border border-border font-mono">
