@@ -28,12 +28,14 @@ const registerSchema = z.object({
   firstName: nameField,
   lastName: nameField,
   inviteToken: z.string().max(128).nullable().optional(),
+  toldWhoReads: z.boolean().optional(),
 });
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
   inviteToken: z.string().max(128).nullable().optional(),
+  toldWhoReads: z.boolean().optional(),
 });
 
 /** One answer for every sign-in that doesn't work, whether or not we know the address. */
@@ -94,6 +96,7 @@ export function registerAuthRoutes(app: Express): void {
             userId: user.id,
             userEmail: user.email,
             onboardingStep: "authenticated_register",
+            toldWhoReads: parsed.data.toldWhoReads,
           }));
         }
         res.status(201).json({ user: publicUser(user), inviteNotice });
@@ -136,6 +139,7 @@ export function registerAuthRoutes(app: Express): void {
             userId: account.id,
             userEmail: account.email,
             onboardingStep: "authenticated_login",
+            toldWhoReads: parsed.data.toldWhoReads,
           }));
         }
         res.json({ user: publicUser(account), inviteNotice });

@@ -949,9 +949,10 @@ export function HomeChatPanel({
   const completeLoginToDashboard = async (
     email: string,
     password: string,
-    inviteTokenArg?: string | null,
+    inviteTokenArg: string | null,
+    toldWhoReads: boolean,
   ) => {
-    await login(email, password, inviteTokenArg ?? inviteProfile?.token ?? null);
+    await login(email, password, inviteTokenArg ?? inviteProfile?.token ?? null, toldWhoReads);
     const { listed, said } = await afterSigningIn("You're signed in", joinsList);
     setLoginModalOpen(false);
     followingRef.current = true;
@@ -1457,9 +1458,7 @@ export function HomeChatPanel({
                     inviteProfile={inviteProfile}
                     inviteEmailFixed={stands === "yes"}
                     registerNamePrefill={m.authRegisterNamePrefill ?? null}
-                    onLogin={async (email, password) => {
-                      await completeLoginToDashboard(email, password);
-                    }}
+                    onLogin={completeLoginToDashboard}
                     onRegister={createAccount}
                   />
                 </ChatTurn>

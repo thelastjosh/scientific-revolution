@@ -153,7 +153,7 @@ export const FELLOWSHIP_MEMBERSHIP =
 /** For someone an agent introduced. */
 export const FELLOWSHIP_REVIEWERS_READ_INTRODUCED = `${REVIEWERS_READ}, and see that an AI agent introduced you.`;
 
-/** One person with an account who joined through the fellowship's invite, or an agent's introduction for it. */
+/** One person with an account who joined through the fellowship's invite, or an agent's introduction for it once we told them who reads their profile. */
 export type FellowshipPerson = {
   userId: string;
   name: string;

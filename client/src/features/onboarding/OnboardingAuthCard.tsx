@@ -13,13 +13,15 @@ type OnboardingAuthCardProps = {
   inviteEmailFixed: boolean;
   /** A name we read from a link. When it goes, so does what we filled in, but not what they typed. */
   registerNamePrefill?: { firstName: string; lastName: string } | null;
-  onLogin: (email: string, password: string, inviteToken?: string | null) => Promise<void>;
+  /** `toldWhoReads`: this form showed the invite's `whoWillRead`. */
+  onLogin: (email: string, password: string, inviteToken: string | null, toldWhoReads: boolean) => Promise<void>;
   onRegister: (payload: {
     firstName: string;
     lastName: string;
     email: string;
     password: string;
     inviteToken?: string | null;
+    toldWhoReads: boolean;
   }) => Promise<void>;
 };
 
@@ -31,6 +33,7 @@ export function OnboardingAuthCard({
   onLogin,
   onRegister,
 }: OnboardingAuthCardProps) {
+  const whoWillRead = inviteProfile?.whoWillRead;
   // The chat can hold several of these cards at once, so ids must differ per card.
   const formId = useId();
   const [tab, setTab] = useState<"login" | "register">(mode);
@@ -64,7 +67,7 @@ export function OnboardingAuthCard({
     setSubmitError(null);
     setPending(true);
     try {
-      await onLogin(loginEmail, loginPassword, inviteProfile?.token ?? null);
+      await onLogin(loginEmail, loginPassword, inviteProfile?.token ?? null, Boolean(whoWillRead));
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -83,6 +86,7 @@ export function OnboardingAuthCard({
         email: registerEmail,
         password: registerPassword,
         inviteToken: inviteProfile?.token ?? null,
+        toldWhoReads: Boolean(whoWillRead),
       });
     } catch (err) {
       setSubmitError(
@@ -95,7 +99,6 @@ export function OnboardingAuthCard({
 
   const inviteDescription = inviteProfile?.description?.trim();
   const inviteNotes = inviteProfile?.researchSummary?.trim();
-  const whoWillRead = inviteProfile?.whoWillRead;
 
   return (
     <div className="border border-border bg-card/40 p-4 space-y-4">

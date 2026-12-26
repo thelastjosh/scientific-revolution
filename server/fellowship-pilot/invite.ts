@@ -1,6 +1,7 @@
 /**
  * The shared onboarding invite behind the fellowship link, and the list of
- * people who came in through it, or through an agent's introduction for it.
+ * people who came in through it, or through an agent's introduction for it
+ * once the page told them who reads their profile.
  *
  * Preview deployments share the production database, so only production (or
  * local dev) creates the invite. Previews read whatever production created.
@@ -82,7 +83,15 @@ const madeByAgentDoor = and(
   like(onboardingInvites.description, `%${FELLOWSHIP_DESCRIPTION_START}%`),
 )!;
 
-const listed = or(eq(onboardingInvites.token, FELLOWSHIP_INVITE.token), madeByAgentDoor);
+/**
+ * What a redemption of an agent's fellowship invite keeps in `session_id`, which nothing else uses: the page they
+ * joined from showed who reads a profile. Without it, they stay off the list until they say yes on the fellowship's page.
+ */
+export const TOLD_WHO_READS = "told-who-reads";
+
+const introducedAndTold = and(madeByAgentDoor, eq(inviteRedemptions.sessionId, TOLD_WHO_READS))!;
+
+const listed = or(eq(onboardingInvites.token, FELLOWSHIP_INVITE.token), introducedAndTold);
 
 /** Whether the reviewers see this person, whichever way they came in. */
 export async function isOnFellowshipList(userId: string): Promise<boolean> {
@@ -111,7 +120,7 @@ export async function listFellowshipPeople(): Promise<FellowshipPerson[]> {
       bio: users.bio,
       profileMarkdown: users.profileMarkdown,
       joinedAt,
-      introducedByAgent: sql<boolean>`bool_or(${madeByAgentDoor})`,
+      introducedByAgent: sql<boolean>`coalesce(bool_or(${introducedAndTold}), false)`,
     })
     .from(inviteRedemptions)
     .innerJoin(users, eq(users.id, inviteRedemptions.redeemerUserId))
