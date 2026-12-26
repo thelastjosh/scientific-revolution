@@ -22,6 +22,45 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - After "Help me onboard", "Tell me more about Sourceful", "Continue interview" or "Create account", the keyboard goes on from what came up.
 - With a mouse, adding a link or a CV works and looks the same.
 
+## December 26, 2026 · A CV you share counts right away
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the profile help says, we found that a CV or a link shared in the interview went onto your profile, but often didn't count when we looked for someone for a task. If you already had a bio, it only counted after you pressed "Save Profile" on the dashboard, and nothing there told you to. In a very long profile it didn't count even then.
+
+**What we weighed.**
+
+- *Copy it into the bio, or read the profile itself.* We read the profile. Nothing is copied, nobody can read more than before, and what people added earlier counts too, without them doing anything.
+- *People with only a bio.* Nothing changes for them. If a bio says something that isn't in the profile text, both count.
+- *Your own words first.* With everything counted alike, we would have asked about twice as many people by chance, and people whose own words fit were found less often. So each person gets the better of two scores: their own words alone, or everything with their links and CVs, less a little. We tried taking off 0, 0.02, 0.03 and 0.04, and chose 0.02. More than that lost more good matches through CVs than it avoided chance ones.
+- *Our own headings.* Above each CV we write "CV Import" and the file's name, and above each link "Link-Derived Profile" and its address. In a trial with twelve made-up CVs, those words alone made all twelve fit a task about broken links on profile pages. Now they don't count, also when someone changed them a little, and neither do the older "CV Summary" or the heading with your name.
+- *A limit on length.* Not needed. With 60 people who all added a CV, looking takes a few hundredths of a second longer.
+
+**What it costs.** More words still means more chance matches. We tried it with two sets of made-up people, 20 at a time, about six of them with a CV. When nobody was right for the task, someone was asked for 11 of 192 tasks in one set, up from 10, and for 68 of 360 in the other, up from 33. In return, someone whose CV has the one line that fits was the one we asked for 144 of 192 and 306 of 360 tasks, up from 0 and 1.
+
+**What changed.**
+
+- A CV or a link you share in the interview counts for the next task, also at the end of a long profile.
+- The help beside profile.md says so, and how to take something out again.
+- While a task waits for a match, its owner gets the kind of reason, without a score. The page reads the same as before.
+- Repeated text in a long profile counts once, and runs stay quick.
+
+## December 26, 2026 · An offer email says who it's from, and until when it counts
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the email that offers someone a task, we saw that it began with "We think you may be a good fit" and never said who "we" are. If you told us your story weeks ago, you could easily take it for spam. It also gave the last day as "2026-12-27", which for some people was the wrong day.
+
+**What we weighed.**
+
+- *Which time to give.* An offer runs out at a set minute, and we don't know where you are. So the email gives the day and time in UTC and says so, and the page it links to has it in your own time. We leave off the seconds rather than round up, so an answer by the time in the email always counts.
+- *What the links say.* "Accept this task" sounded as if pressing it was your yes. Now the links say that they take you to the page where you answer.
+- *Answering by reply.* A reply doesn't count as a yes or a no, so the email says that too, before anyone waits for an answer that never comes.
+
+**What changed.**
+
+- The subject starts with "Task offer from Sourceful", and the first lines say what Sourceful is and why you get the email: there is a profile with your address.
+- It says that nothing is sent until you confirm, and that it's fine to say no or not to answer.
+- There is a plain text version with the same words and links, for mail programs that prefer it.
+
+Who gets an offer, and for how long, stays as it was.
+
 ## December 26, 2026 · One answer for every accepted introduction
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Going through the form for AI agents once more, we saw that introducing someone a second time on the same day came back as an error, though nothing was wrong.

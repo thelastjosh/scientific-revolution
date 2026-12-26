@@ -167,3 +167,29 @@ test("the longest profile and task we accept don't slow it down", () => {
   const took = performance.now() - started;
   assert.ok(took < 5000, `${Math.round(took)} ms`);
 });
+
+test("repeated text in a long profile counts once, and runs stay quick", () => {
+  const task = { title: "Kelp maps", description: "Draw maps of the kelp beds" };
+  const once = score(task, "I draw kelp\nand maps");
+  assert.ok(once > 0);
+  assert.equal(score(task, "I draw kelp\nand maps\n".repeat(20)), once);
+  const started = Date.now();
+  assert.equal(score(task, "I draw kelp\nand maps\n".repeat(2_400)), once);
+  assert.ok(Date.now() - started < 5_000, "a fraction of a second on a laptop");
+});
+
+test("a link or a CV can make a match, but someone's own words come first", () => {
+  const task = { title: "Translate a health leaflet", description: "We need it in Portuguese." };
+  const person = (userId: string, bio: string, additions: string | null) => ({
+    userId, bio, additions, email: `${userId}@example.org`, firstName: userId, lastName: "Example", skillMarkdown: null, organizationIds: [],
+  });
+  const scores = (...candidates: MatchmakingCandidate[]) => runRulesV01({
+    moduleId: "rules-v0.1", task: { id: "T-1", organizationId: null, ownerUserId: "owner", ...task }, candidates, excludedUserIds: [],
+    context: { submittedAt: "2026-12-26T00:00:00.000Z" },
+  });
+  const fits = "I translate health leaflets into Portuguese";
+  const [own, added] = [scores(person("ana", fits, null)), scores(person("ana", "", fits))];
+  assert.equal(added.decision, "propose");
+  assert.ok(added.scores!.ana! < own.scores!.ana!);
+  for (const more of [cv, everything, fits]) assert.equal(scores(person("ana", fits, more)).scores!.ana, own.scores!.ana);
+});
