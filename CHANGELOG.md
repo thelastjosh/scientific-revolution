@@ -2,6 +2,17 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · See what's being built before you start
+
+**Where it came from.** Several people and their AI agents now work on `next` at the same time. The to-do list still showed Slack and Telegram as open, although Mohsin Yousufi has pull requests up for both. Someone picking a task from it could easily have built the same thing twice.
+
+**What we weighed.** GitHub already lists every open pull request, but the to-do list is where people look for something to pick up. So we put a short list there too. It's kept by hand and can fall behind, so it says to trust GitHub when the two disagree.
+
+**What changed.**
+
+- `TODOS.md` starts with what's in flight: each open pull request, and who opened it. The Slack and Telegram items point to theirs.
+- `AGENTS.md` asks everyone, people and agents, to look there before starting and to add their own work when they open a pull request.
+
 ## December 26, 2026 · PDF CVs can be read on the live site
 
 **Where it came from.** After putting the latest version live, we tried a made-up CV on sourceful.org. The Word file was read. The PDF wasn't, although the same PDF worked on our own machines.

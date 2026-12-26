@@ -4,7 +4,22 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 
 ---
 
+## In flight (open pull requests)
+
+Look here, and at the [open pull requests](https://github.com/thelastjosh/scientific-revolution/pulls), before you start something. Add a line when you open a pull request, and take it out when it lands or closes. If the two disagree, the open pull requests are right.
+
+- [#59](https://github.com/thelastjosh/scientific-revolution/pull/59) Keep interviews going when a model is unavailable, and flag missing email settings (Mohsin)
+- [#60](https://github.com/thelastjosh/scientific-revolution/pull/60) Connect Telegram with a tap, and start an interview in a private chat (Mohsin, §1b)
+- [#61](https://github.com/thelastjosh/scientific-revolution/pull/61) Start an interview and receive task handoffs in Slack DMs (Mohsin, §1)
+- [#114](https://github.com/thelastjosh/scientific-revolution/pull/114) Make the fellowship reviewers' list easy to read (Josh)
+- [#116](https://github.com/thelastjosh/scientific-revolution/pull/116) Let a task count for the organization its owner chose (Josh)
+- [#117](https://github.com/thelastjosh/scientific-revolution/pull/117) Say on the first page how Sourceful works today (Josh)
+
+---
+
 ## 1. External delivery adapters
+
+**In flight:** Slack DM delivery is in [#61](https://github.com/thelastjosh/scientific-revolution/pull/61).
 
 **Goal:** Move from metadata-only channel support to live delivery adapters.
 
@@ -18,6 +33,8 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 ---
 
 ## 1b. Telegram connect flow (replace manual chat ID)
+
+**In flight:** the connect flow is in [#60](https://github.com/thelastjosh/scientific-revolution/pull/60).
 
 **Goal:** One-click Telegram linking — no pasting numeric chat IDs in the Connectors pane.
 
