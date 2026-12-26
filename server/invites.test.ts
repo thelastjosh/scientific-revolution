@@ -495,6 +495,20 @@ test("an invite for one person sees them through to their workspace", async () =
   assert.equal(await useCount(token), 1);
 });
 
+test("a one-person invite waits for the account with its address", async () => {
+  const token = await invite("waits", { maxUses: 1, email: address("awaited") });
+  const other = await register("somebody", token);
+  assert.match(other.body.inviteNotice, /another email address/);
+  assert.deepEqual(await traces(other.body.user.id), noTraces);
+  assert.equal(await useCount(token), 0);
+
+  const { body: { user }, cookie } = await register("awaited", token);
+  assert.equal((await call("POST", "/api/onboarding/graduate", cookie, { inviteToken: token })).status, 200);
+  assert.equal((await traces(user.id)).context?.onboardingStep, "workspace_ready");
+  assert.equal(await useCount(token), 1);
+  assert.deepEqual((await applyInvite(other.cookie, token)).body, { applied: false, validity: "exhausted_uses" });
+});
+
 test("an invite you already used stays yours until it's withdrawn", async () => {
   const ways: Array<[string, Partial<InsertOnboardingInvite>]> = [
     ["exhausted_uses", { maxUses: 1 }],
@@ -512,7 +526,7 @@ test("an invite you already used stays yours until it's withdrawn", async () => 
     const { context, ...kept } = await traces(user.id);
     assert.deepEqual(kept, given, validity);
     if (validity === "revoked") {
-      assert.deepEqual(mine.body, { applied: false, validity, invite: null });
+      assert.deepEqual(mine.body, { applied: false, validity });
       assert.deepEqual(context, before);
     } else {
       assert.equal(mine.body.applied, true, validity);
@@ -520,7 +534,7 @@ test("an invite you already used stays yours until it's withdrawn", async () => 
     }
 
     const theirs = await applyInvite(stranger, token);
-    assert.deepEqual(theirs.body, { applied: false, validity, invite: null });
+    assert.deepEqual(theirs.body, { applied: false, validity });
     assert.deepEqual(await traces(other.id), noTraces, validity);
     assert.equal(await useCount(token), 1, validity);
   }
