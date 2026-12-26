@@ -22,6 +22,11 @@ import { claimSavedInterviews, clearSavedInterviews } from "@/features/onboardin
 import { MoreAccess } from "./MoreAccess";
 import { asksToSignIn, createPageOwner, opensByLink } from "./page-owner";
 import { SignInAgain } from "./SignInAgain";
+import { toast } from "@/hooks/use-toast";
+
+function sayWhyNoInvite(notice?: string) {
+  if (notice) toast({ title: "Your invite wasn't added", description: notice, duration: 20_000 });
+}
 
 type AuthContextValue = {
   user: PublicUser | null;
@@ -217,7 +222,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string, inviteToken?: string | null) => {
       await findOutFirst();
-      signedIn((await apiLogin(email, password, inviteToken)).user);
+      const { user: u, inviteNotice } = await apiLogin(email, password, inviteToken);
+      signedIn(u);
+      sayWhyNoInvite(inviteNotice);
       if (startingFreshRef.current) await never();
     },
     [findOutFirst, signedIn],
@@ -238,7 +245,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password: string;
     }) => {
       await findOutFirst();
-      signedIn((await apiRegister(payload)).user);
+      const { user: u, inviteNotice } = await apiRegister(payload);
+      signedIn(u);
+      sayWhyNoInvite(inviteNotice);
       if (startingFreshRef.current) await never();
     },
     [findOutFirst, signedIn],

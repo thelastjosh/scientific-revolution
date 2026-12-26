@@ -4,17 +4,20 @@ import type { User } from "@shared/schema";
 
 export type PublicUser = Omit<User, "passwordHash">;
 
+/** `inviteNotice` says why the invite someone came with wasn't added to their account. */
+type SignedIn = { user: PublicUser; inviteNotice?: string };
+
 /** Signing in answers 401 for a wrong password, so here its own words are the ones to show. */
 async function failure(res: Response, otherwise: string): Promise<Error> {
   return new Error(whatWentWrong(res.status, await res.json().catch(() => null), otherwise));
 }
 
-async function userFrom(res: Response, otherwise: string): Promise<{ user: PublicUser }> {
+async function userFrom(res: Response, otherwise: string): Promise<SignedIn> {
   if (!res.ok) throw await failure(res, otherwise);
   const data: unknown = await res.json().catch(() => null);
   // Something else can answer too, such as a Wi-Fi sign-in page.
   if (!isObject(data) || !isObject(data.user) || typeof data.user.id !== "string") throw new Error(otherwise);
-  return data as { user: PublicUser };
+  return data as SignedIn;
 }
 
 export async function fetchMe(): Promise<PublicUser | null> {
@@ -39,7 +42,7 @@ export async function login(
   email: string,
   password: string,
   inviteToken?: string | null,
-): Promise<{ user: PublicUser }> {
+): Promise<SignedIn> {
   const res = await reached(
     fetch("/api/auth/login", {
       method: "POST",
@@ -57,7 +60,7 @@ export async function register(payload: {
   lastName: string;
   password: string;
   inviteToken?: string | null;
-}): Promise<{ user: PublicUser }> {
+}): Promise<SignedIn> {
   const res = await reached(
     humanCheckedFetch("/api/auth/register", {
       method: "POST",

@@ -2,6 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Invites and agents that do what they say
+
+**Where it came from.** Josh Tan asked for a closer look at invites and at the agents that organizations connect, after the latest round of automatic tests.
+
+**What we weighed.** When we send someone a personal invite, it's meant for them, so it goes with the account that has that address. We thought about letting it pass quietly when it doesn't match. We'd rather say so, because you should know whether your invite counted. Links without an address still work for everyone who has them.
+
+For agents, one person decides whether an agent is on: an admin. How well we can reach it is a separate thing, so we now keep the two apart.
+
+**What changed.**
+
+- A personal invite is added to the account with the address it was sent to. If you sign in with another one, you still get in, and we tell you what to do about the invite.
+- An agent stays on, off or waiting until an admin changes that. Messages and signs of life only say whether we can reach an agent that's on.
+- New tests check this on a practice database.
+
 ## December 26, 2026 · Everyone who applies on the fellowship page can get on the reviewers' list
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the interviewer says about the Public AI Policy Fellowship, we followed people through its page. Someone who was signed in already could tell their whole story there and never reach the reviewers. So could someone who pressed "Sourceful" to start over and then signed up. Nothing told them.
