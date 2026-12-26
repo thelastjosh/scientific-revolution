@@ -107,13 +107,6 @@ export const hasWorkToLose = (choices: TaskChoices) =>
       ((problem !== null && problem !== start.problem) || title !== found.title || description !== found.description || kept !== start.kept),
   );
 
-/**
- * The organization to start with: one the person belongs to, or none. The server refuses tasks for
- * the others. For members `canInvite` means they belong; for admins it is true everywhere, so they pick.
- */
-export const startingOrganization = (organizations: DashboardOrganization[], isAdmin: boolean): string =>
-  (isAdmin ? undefined : organizations.find((organization) => organization.canInvite)?.id) ?? "";
-
 export function taskChoices(state: TaskChoices, action: TaskChoicesAction): TaskChoices {
   const change = (id: string, patch: Partial<TaskChoice>) =>
     state.items.map((item) => (item.id === id ? { ...item, ...patch } : item));

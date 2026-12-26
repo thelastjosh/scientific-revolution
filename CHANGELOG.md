@@ -16,6 +16,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - A task counts for an organization when you've chosen that organization for it.
 - If you've connected Telegram, you get a message when you set a task to open, also without an organization.
+- New tasks have no organization until you choose one. They used to start with one you belong to.
 - Where you choose, the page says what choosing an organization does, and that a notify email needs one.
 - The assistant on your dashboard explains it the same way.
 - Tasks that have an organization work as before.

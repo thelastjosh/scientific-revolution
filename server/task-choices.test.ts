@@ -13,7 +13,6 @@ import {
   keptOnes,
   looksLikeEmail,
   sourceText,
-  startingOrganization,
   taskChoices,
   type TaskChoices,
   type TaskChoicesAction,
@@ -402,13 +401,6 @@ test("the reason one was refused goes away once it's changed", async () => {
   run.do({ type: "edit", id: run.item("Write").id, description: "Ask about the gate." });
   assert.equal(run.item("Write").problem, null);
   assert.equal(run.item("Book").problem, "You aren't in that organization.", "the others keep theirs");
-});
-
-test("people start with an organization they belong to, or none", () => {
-  const organization = (id: string, canInvite: boolean) => ({ id, name: id, description: null, canInvite });
-  assert.equal(startingOrganization([organization("alder", false), organization("birch", true)], false), "birch");
-  assert.equal(startingOrganization([organization("alder", false)], false), "");
-  assert.equal(startingOrganization([organization("alder", true)], true), "", "admins can invite anywhere, which doesn't make them members");
 });
 
 test("a document that is too long gets a plain sentence", async (t) => {

@@ -59,13 +59,6 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
     if (document.activeElement === document.body) newsRef.current?.focus();
   }, [choices.news]);
 
-  // The organization we start with depends on the person's role. Once it's shown beside their tasks it
-  // stays, so a new role can't change it under them.
-  const hasTasks = choices.items.length > 0;
-  useEffect(() => {
-    if (hasTasks) onOrganizationChange(organizationId);
-  }, [hasTasks, organizationId, onOrganizationChange]);
-
   const create = async () => {
     if (emailIsWrong) {
       dispatch({ type: "say", news: EMAIL_NEWS });
@@ -127,9 +120,9 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
                 </select>
               </label>
               <p id="organization-help" className="text-[11px] leading-relaxed text-muted-foreground">
-                If you choose one, its coordinators can see when we send or get messages about these tasks. If it has a
-                software agent, that may get the email replies. We only write to a notify email when there is an
-                organization.
+                Choose one if these tasks are for it. Its coordinators can then see when we send or get messages about
+                them. If it has a software agent, that may get the email replies. We only write to a notify email when
+                there is an organization.
               </p>
             </div>
           ) : null}

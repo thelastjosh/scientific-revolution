@@ -26,7 +26,7 @@ import {
 import { AgentOfferPanel } from "./AgentOfferPanel";
 import { ConnectorsPane } from "./ConnectorsPane";
 import { TaskChoicesList } from "./TaskChoicesList";
-import { NO_CHOICES, hasWorkToLose, startingOrganization, taskChoices } from "./task-choices";
+import { NO_CHOICES, hasWorkToLose, taskChoices } from "./task-choices";
 import { confirmedReplyText, replyLine, unconfirmedReplyText } from "./unconfirmed-reply";
 import { waitingText } from "./waiting-text";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
@@ -60,7 +60,7 @@ export default function DashboardPage() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [rawDoc, setRawDoc] = useState("");
   const [newTaskNotifyEmail, setNewTaskNotifyEmail] = useState("");
-  const [newTaskOrgId, setNewTaskOrgId] = useState<string | null>(null);
+  const [newTaskOrgId, setNewTaskOrgId] = useState("");
   const [choices, dispatchChoices] = useReducer(taskChoices, NO_CHOICES);
   const [askingToReplace, setAskingToReplace] = useState(false);
   const canReplaceQuietly = choices.creating || !hasWorkToLose(choices);
@@ -538,7 +538,7 @@ export default function DashboardPage() {
                   dispatch={dispatchChoices}
                   busy={extractMutation.isPending}
                   organizations={organizations}
-                  organizationId={newTaskOrgId ?? startingOrganization(organizations, isAdmin)}
+                  organizationId={newTaskOrgId}
                   onOrganizationChange={setNewTaskOrgId}
                   notifyEmail={newTaskNotifyEmail}
                   onNotifyEmailChange={setNewTaskNotifyEmail}
@@ -1133,23 +1133,30 @@ function TaskEditor({
         </select>
       </label>
       {organizations.length > 0 ? (
-        <label className="block space-y-1">
-          <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-            Organization
-          </span>
-          <select
-            value={organizationId}
-            onChange={(e) => setOrganizationId(e.target.value)}
-            className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-          >
-            <option value="">(none)</option>
-            {organizations.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="space-y-1">
+          <label className="block space-y-1">
+            <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              Organization
+            </span>
+            <select
+              value={organizationId}
+              aria-describedby="task-organization-help"
+              onChange={(e) => setOrganizationId(e.target.value)}
+              className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+            >
+              <option value="">(none)</option>
+              {organizations.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p id="task-organization-help" className="text-[11px] leading-relaxed text-muted-foreground">
+            Choose one if this task is for it. Its coordinators can then see when we send or get messages about the
+            task. If it has a software agent, that may get the email replies.
+          </p>
+        </div>
       ) : null}
       <label className="block space-y-1">
         <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
