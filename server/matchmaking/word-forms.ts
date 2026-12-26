@@ -14,7 +14,7 @@ const IRREGULAR = new Map(
   knives knife, wives wife, lives life, shelves shelf, halves half, loaves loaf, wolves wolf, calves calf
   scarves scarf, hooves hoof, thieves thief, leaves leaf, menus menu, buses bus, gases gas, lenses lens
   taught teach, built build, wrote write, written write, drove drive, driven drive, spoke speak, spoken speak
-  sang sing, sung sing, drew draw, drawn draw, grew grow, grown grow, bought buy, sold sell, held hold, swam swim
+  sang sing, sung sing, rang ring, drew draw, drawn draw, grew grow, grown grow, bought buy, sold sell, held hold, swam swim
   sewn sew, knew know, flew fly, flown fly, rode ride, ridden ride, wove weave, woven weave, fed feed, dug dig
   bred breed, caught catch, fought fight, slept sleep, swept sweep, dealt deal, spun spin, hung hang, sent send
   tester test, harvester harvest, forester forest, coordinator coordinate, payment pay, surveyor survey
@@ -47,7 +47,7 @@ const KEEP = new Set(
   verger wafer wager waiter wander warder water waver whisker wicker wonder zipper
   apartment department statement supplement compliment factor sector tractor section important importance publicist
   fabrication compassion procession profession reaction reactor suite template heroine mousse candidate equator
-  physician physical
+  physician physical foundation founder
   boxing marketing banking housing parking earring herring pudding wedding
   canvas atlas christmas news
   `
@@ -99,7 +99,11 @@ export function splitWords(text: string): string[] {
   });
 }
 
+/** No English word is longer. The time the rules take grows with the square of the length. */
+const LONGEST_WORD = 40;
+
 export function wordForm(word: string): string {
+  if (word.length > LONGEST_WORD) return word;
   if (!/^[a-z]+$/.test(word)) return word.replace(ARABIC_THE, "");
   let base = singular(IRREGULAR.get(word) ?? word);
   base = IRREGULAR.get(base) ?? base;

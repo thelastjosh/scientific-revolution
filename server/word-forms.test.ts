@@ -86,6 +86,7 @@ const LOOK_ALIKES = lines(`
   office officer
   ski sky
   physician physics
+  foundation found
 `);
 
 test("words that only look alike stay apart", () => {
@@ -131,6 +132,27 @@ test("someone is found in their own alphabet, and sharing only small words isn't
   assert.equal(decide("Перевод книги для библиотеки", "", { cook: "Готовлю для семьи" }).decision, "wait");
 });
 
+test("sharing only a small word isn't enough in other languages either", () => {
+  const chance: [string, string][] = [
+    ["Übersetzung für die Schule", "Ich koche für Freunde"],
+    ["Não temos cozinheiro", "Eu não canto"],
+    ["Más ayuda en el huerto", "Quiero aprender más"],
+    ["Traduire même le titre", "Je chante quand même"],
+    ["स्कूल के लिए अनुवाद", "परिवार के लिए खाना"],
+    ["แปลหนังสือสำหรับโรงเรียน", "ทำอาหารสำหรับครอบครัว"],
+  ];
+  for (const [title, bio] of chance) assert.equal(decide(title, "", { ana: bio }).decision, "wait", `${title} | ${bio}`);
+  assert.equal(decide("Repair a fur coat", "", { ana: "Fur and leather" }).decision, "propose", "fur isn't für");
+  assert.equal(decide("स्कूल के लिए अनुवाद", "", { ana: "अनुवाद और लेखन" }).decision, "propose");
+});
+
+test("a very long word doesn't slow it down", () => {
+  const started = performance.now();
+  for (const word of ["a".repeat(50_000), "ing".repeat(17_000)]) decide("Paint the hall", word, { ana: word });
+  const took = performance.now() - started;
+  assert.ok(took < 500, `${Math.round(took)} ms`);
+});
+
 test("a task that says what it doesn't need isn't matched on that", () => {
   const profiles = { developer: "Web developer" };
   assert.equal(decide("Fold the programmes", "A web developer is needed.", profiles).decision, "propose");
@@ -142,6 +164,8 @@ test("a driving licence isn't an offer to drive", () => {
   assert.equal(decide("Drive the minibus", "", { ana: "I have a driver's license" }).decision, "wait");
   assert.equal(decide("Drive the minibus", "", { ana: "Driver with a licence" }).decision, "propose");
   assert.equal(decide("Drive the minibus", "", { ana: "Bus driver" }).decision, "propose");
+  const lessons = "Help a refugee get a driving licence";
+  assert.equal(decide(lessons, "", { ana: "Driving instructor" }).decision, "propose");
 });
 
 test("a long list of skills, one on each line, isn't asked for every task that names one", () => {

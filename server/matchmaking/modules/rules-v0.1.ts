@@ -120,19 +120,47 @@ const FILLER_WORDS = new Set(
   عند حتى إذا كما أيضا جدا فقط أو ثم قد لقد لدي لدينا أحب أريد يمكن يمكنني نحتاج مساعدة المساعدة
 
   我们 你们 他们 需要 帮助 可以 一个 喜欢 希望 以及 です ます こと ため から まで 手伝い
+
+  और लिए के में है हैं हूँ हूं नहीं साथ यह वह मैं हम हमें मुझे आप आपके हमारे हमारी मेरे मेरा मेरी अपने अपनी कोई कुछ बहुत
+  लेकिन पसंद मदद चाहिए ज़रूरत जरूरत करना करने करता करती किया करें सकते सकता सकती होना लोग
+
+  ที่ และ ใน ของ เป็น มี ให้ ได้ จะ ไม่ กับ จาก เรา ฉัน ผม คุณ เขา การ ความ นี้ นั้น หรือ แต่ ว่า ต้อง ต้องการ ช่วย ชอบ อยู่ ไป มา
+  ทำ คน แล้ว เพื่อ สำหรับ โดย ด้วย ครับ ค่ะ อยาก สามารถ
   `
     .trim()
     .split(/\s+/)
     .map(foldLetters),
 );
 
+/**
+ * Small words that are only small with their accent. "Für" is "for" in German, and "fur" is fur. Without the accent
+ * they would all be taken for another word, so they are left out before accents are dropped.
+ */
+const SMALL_WITH_ACCENT = new RegExp(
+  `(?<![\\p{L}\\p{M}\\p{N}])(?:${`
+  für über können möchte möchten würde würden wäre hätte müssen während später natürlich
+  não até são está estão também você vocês nós já só há às três então mês será além após porém
+  más también sí qué cómo cuándo dónde quién aquí así tú él mí día días están estás estoy además después año años
+  été être très près même mêmes déjà après où là dès ça voilà à côté était étaient grâce
+  già può più perché così però sarà
+  för när där här från är på så också når får gå også være
+  się są też już być żeby więc może który która które
+  için çok şey değil çünkü
+  `
+    .trim()
+    .split(/\s+/)
+    .join("|")})(?![\\p{L}\\p{M}\\p{N}])`,
+  "giu",
+);
+
 /** A word as someone wrote it, and the form it shares with its other forms. */
 type Word = { written: string; form: string };
 
-function wordsThatCount(text: string): Word[] {
-  const words = splitWords(text.replace(/\bdriver['’]s(?= licen[cs]e)/gi, "driving"));
-  // Nearly every CV mentions a driving licence. That isn't the same as offering to drive.
-  const isLicence = (i: number) => /^(driving|drivers)$/.test(words[i] ?? "") && /^licen[cs]e$/.test(words[i + 1] ?? "");
+function wordsThatCount(text: string, isProfile = false): Word[] {
+  const words = splitWords(text.normalize("NFC").replace(SMALL_WITH_ACCENT, " ").replace(/\bdriver['’]s(?= licen[cs]e)/gi, "driving"));
+  // Nearly every CV mentions a driving licence. That isn't the same as offering to drive. In a task it stays two
+  // words, because "Help someone get a driving licence" is for a driving instructor.
+  const isLicence = (i: number) => isProfile && /^(driving|drivers)$/.test(words[i] ?? "") && /^licen[cs]e$/.test(words[i + 1] ?? "");
   return words.flatMap((written, i) => {
     if (FILLER_WORDS.has(written)) return [];
     return [{ written, form: isLicence(i) || isLicence(i - 1) ? "driving licence" : wordForm(written) }];
@@ -145,7 +173,7 @@ function tokenize(text: string): Set<string> {
 }
 
 const NOT_NEEDED = new RegExp(
-  "\\bno (?:(?!(?:and|but|so|help) )[\\p{L}\\p{N}'’-]+ ){1,3}(?:needed|required|necessary)\\b", "giu",
+  "\\bno (?:(?!(?:and|but|so|help|one|yet) )[\\p{L}\\p{N}'’-]+ ){1,3}(?:needed|required|necessary)\\b", "giu",
 );
 
 /** "No developer needed" doesn't ask for a developer. */
@@ -176,7 +204,7 @@ function readProfile(profile: string): { pieces: string[][]; length: number } {
   const pieces: string[][] = [];
   let length = 0;
   for (const sentence of profile.split(SENTENCE_END)) {
-    const words = wordsThatCount(sentence);
+    const words = wordsThatCount(sentence, true);
     const before = seen.size;
     for (const { written } of words) seen.add(written);
     if (seen.size > before) length += Math.max(seen.size - before, LINE_COUNTS_AS);
