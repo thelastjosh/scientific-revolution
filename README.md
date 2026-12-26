@@ -33,15 +33,28 @@ Run `npm run test:email` for local checks without provider credentials.
 
 ## Connectors (Telegram)
 
-Pluggable outbound connectors live under [`server/connectors/`](server/connectors/). **Telegram** is the first send-capable integration.
+In **Dashboard → Connectors**, choose **Connect Telegram**, then tap **Start** in the bot. Keep that link private. It works once for ten minutes and a fresh link replaces it. When you see **Connected**, try **Send test**. Opening a task sends a handoff to your active Telegram chat. You can reconnect, disable or disconnect at any time. Admins can still test an active connection.
 
-| Variable | Purpose |
-|----------|---------|
-| `TELEGRAM_BOT_TOKEN` | Bot API token from [@BotFather](https://t.me/BotFather) for handoff + test sends. |
+### Set up the bot
 
-**Dashboard:** **Connectors** pane — save label + Telegram `chat_id`, **Send test**, disable/remove. **Tasks:** opening a task (`status` → `open`) sends handoff email (notify address) and Telegram (if you have an active Telegram connector).
+1. Apply `0015_dm_interviews.sql` with `npm run db:migrate`. Existing connections keep working with `TELEGRAM_BOT_TOKEN` alone.
+2. Get the bot token and username from [@BotFather](https://t.me/BotFather). Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and a separate random `TELEGRAM_WEBHOOK_SECRET` of 32–256 letters, digits, underscores or hyphens (for example, `openssl rand -hex 32`).
+3. Set `APP_BASE_URL` to the site's public HTTPS origin without a trailing slash. Register the [Telegram webhook](https://core.telegram.org/bots/api#setwebhook) once for that bot. For local development, use a separate test bot and an HTTPS tunnel such as ngrok to the local server. Previews ignore updates.
 
-**Admin:** **Test Telegram** on an account (requires that user’s active `telegram` row in `channel_credentials`).
+```sh
+curl --fail-with-body "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+  --data-urlencode "url=${APP_BASE_URL}/api/webhooks/telegram/inbound" \
+  --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}" \
+  --data-urlencode 'allowed_updates=["message"]'
+```
+
+### Optional private interviews
+
+Interviews are off by default. Set `TELEGRAM_ONBOARDING_ENABLED=true` and `ANTHROPIC_API_KEY` to let people start a private interview with **Start** or a message. They can attach a PDF or DOCX CV up to 4 MiB. To use a shared invitation, set `TELEGRAM_ONBOARDING_DEFAULT_INVITE_TOKEN`. Invitations tied to an email address can't be used here.
+
+When the interview wraps up, reaches `DM_ONBOARDING_MAX_TURNS` (1–30, default 10) or the interviewer is unavailable, the bot sends a private link to continue on the web within seven days. Sign-up and invite redemption happen on the site. The bot allows three new interviews per person per day and 60 per hour overall. It doesn't forward task replies.
+
+Run `npm run test:telegram` against a migrated, throwaway local Postgres database. The tests use local HTTP stand-ins for Telegram and the model.
 
 Contributor checklist: [`server/connectors/README.md`](server/connectors/README.md).
 

@@ -17,20 +17,13 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 
 ---
 
-## 1b. Telegram connect flow (replace manual chat ID)
+## 1b. Telegram connect flow
 
-**Goal:** One-click Telegram linking — no pasting numeric chat IDs in the Connectors pane.
+**Done.** In **Connectors**, choose **Connect Telegram** and tap **Start** in the bot. The dashboard shows **Waiting for Telegram…** until the bot confirms the private chat, then **Connected**. You can send a test, reconnect or disconnect. Each signed link works once within ten minutes. A fresh link replaces the old one.
 
-**Why:** Telegram bots cannot cold-DM a user by @username; they need a stable `chat_id` after the user has started the bot. Scope B used manual chat ID because inbound was out of scope.
+[Bot and webhook setup](README.md#connectors-telegram) also covers local testing and optional private interviews with a CV and a seven-day link to finish on the web. Interviews are off by default.
 
-**Scope**
-- Dashboard **Connect Telegram** → deep link `https://t.me/<SailBot>?start=connect_<signed_token>` tied to the logged-in user.
-- Inbound handler (webhook preferred; polling acceptable for dev): on `/start connect_<token>`, validate token, persist `chat_id` to `channel_credentials`, mark connector active.
-- Connectors pane: show **Waiting for Telegram…** / **Connected**; remove chat ID input (keep optional re-link / disconnect).
-- Short-lived, single-use connect tokens; expire unclaimed tokens.
-- Docs: BotFather webhook URL, `TELEGRAM_BOT_TOKEN`, local ngrok/tunnel note for dev.
-
-**Out of scope (same as connector v1):** inbound task replies over Telegram, retry queue.
+**Still out of scope.** Replying to tasks through Telegram and retrying failed sends.
 
 ---
 
@@ -65,7 +58,3 @@ Current backlog after the Pathway A agentic dashboard rebuild.
 
 **What's left**
 - retire the address lists in `server/admin-access.ts` and `FELLOWSHIP_REVIEWER_EMAILS` once those accounts carry their role. The Roles tab shows who is still on a list. Another admin has to give them the role, because nobody can change their own.
-
----
-
-*Last updated: Telegram connector framework (Scope B); connect-via-bot flow tracked in §1b.*
