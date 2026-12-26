@@ -13,8 +13,11 @@ import { eq } from "drizzle-orm";
 import { encodeTaskEmailRouteToken, replyLocalPartFromToken } from "../task-email-route-token";
 import {
   noteHandoff,
+  parseFirstEmailChannel,
   resolveOrganizationIdForTask,
   taskHandoffAlreadySent,
+  warnUnrecordedHandoff,
+  withMissedHandoffs,
 } from "../task-organization";
 
 const HANDOFF_TTL_MS = 90 * 24 * 60 * 60 * 1000;
@@ -29,13 +32,6 @@ export function taskEmailDomain(): string {
   const at = addr.lastIndexOf("@");
   if (at === -1) return "sourceful.org";
   return addr.slice(at + 1);
-}
-
-/** The task's notify address. */
-export function parseFirstEmailChannel(task: NetworkTask): string | null {
-  const ch = task.deliveryChannels ?? [];
-  const email = ch.find((c) => c.kind === "email" && typeof c.address === "string" && c.address.includes("@"));
-  return email?.address.trim() ?? null;
 }
 
 async function resolveHandoffRecipient(task: NetworkTask): Promise<string | null> {
@@ -81,6 +77,9 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
   const to = await resolveHandoffRecipient(task);
   if (!to) {
     return { ok: true, skipped: "no_email_channel" };
+  }
+  if (taskHandoffAlreadySent(await withMissedHandoffs(task), "email")) {
+    return { ok: true, skipped: "already_sent" };
   }
 
   const orgId = await resolveOrganizationIdForTask(task);
@@ -172,13 +171,15 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
 
   // It went out, whatever fails from here on. The task's own note comes first: replies and reopening rely on it.
   const { provider, messageId: outboundId } = sendResult;
+  // The task may have changed hands while this was on its way, so each record says whom it was for.
+  const { assigneeUserId } = task;
+  let noted = false;
   try {
-    await noteHandoff(
+    const saved = await noteHandoff(
       task.id,
       {
         kind: "handoff_email_sent",
-        // The task may have changed hands while this was on its way.
-        assigneeUserId: task.assigneeUserId,
+        assigneeUserId,
         at: new Date().toISOString(),
         to,
         outboundId,
@@ -187,6 +188,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       },
       { system: provider, id: `handoff:${outboundId}` },
     );
+    noted = !!saved;
   } catch (e) {
     logFailure("task-handoff/email-note", e);
   }
@@ -201,11 +203,16 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       taskId: task.id,
       actorExternalHandle: to,
       body: `Handoff: ${task.title}`,
-      payload: { outboundId, provider, messageId },
+      payload: { outboundId, provider, messageId, assigneeUserId },
+      ownHandoff: true,
     });
+    noted = true;
   } catch (e) {
     logFailure("task-handoff/email-log", e);
   }
-  await recordEmail({ ...logged, status: "sent", payload: { taskId: task.id, outboundId, provider } });
+  const recorded = await recordEmail({
+    ...logged, status: "sent", payload: { taskId: task.id, outboundId, provider, assigneeUserId },
+  });
+  if (!noted && !recorded) warnUnrecordedHandoff(task.id, "email");
   return { ok: true };
 }
