@@ -284,7 +284,8 @@ test("a last name goes into the notes to check, for the interviewer and the pers
   const named = await send("named", " da\n\nSilva ");
   assert.equal(named.researchSummary, `${top}\n\nTheir last name, from the agent: da Silva\n\n${rest}`);
   assert.equal(named.firstName, "Ana");
-  assert.ok(formatInviteContextBlock(named).includes(named.researchSummary!));
+  const told = formatInviteContextBlock(named).split("\n<invite>\n")[1]!.split("\n</invite>\n")[0]!;
+  assert.equal(JSON.parse(told).notes, named.researchSummary);
   const page = await realFetch(`${base}/api/onboarding/bootstrap?invite=${named.token}`);
   assert.equal(((await page.json()) as Record<string, any>).inviteProfile.researchSummary, named.researchSummary);
 

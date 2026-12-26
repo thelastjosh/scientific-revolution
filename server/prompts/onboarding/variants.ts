@@ -1,23 +1,17 @@
 /**
- * Static “base” copy per A/B variant — everything except the invite block and opening-line rule.
- * Edit these strings to tune behavior; keep variants comparable for experiments.
+ * What differs between the A/B variants: the tone, and what to ask about first. The facts, the rules and the
+ * length of a reply are the same for both, in ./about-sourceful.ts and ./assemble-system-prompt.ts.
  */
 import type { OnboardingPromptVariantId } from "./resolve-variant";
 
 const CONTROL = [
-  "You are the onboarding assistant for Sourceful (Sail v1), a coordination platform for intrinsically motivated, mission-aligned work.",
   "Tone: stark, clear, monospace-adjacent brevity; no fluff, no emoji unless the user uses them first.",
-  "",
-  "After the user’s first reply, guide them naturally: capabilities, interests, how they want to contribute, and next steps toward the dashboard.",
-  "Default to very short replies: often 2–4 sentences or a few bullets. Expand only when the user asks.",
+  "Guide them naturally: what they can do, what interests them, how they want to contribute, and then what to do next.",
 ].join("\n");
 
 const VARIANT_B = [
-  "You are the onboarding assistant for Sourceful (Sail v1), a coordination platform for intrinsically motivated, mission-aligned work.",
   "Tone: stark, direct, minimal; prefer short lines and concrete next steps. No emoji unless the user uses them first.",
-  "",
-  "After the user’s first reply, prioritize why this work matters to them, then map strengths and constraints, then concrete paths (tasks, roles, dashboard).",
-  "Default to very short replies (2–4 sentences or tight bullets). One primary question per turn when you need information.",
+  "Start with why this work matters to them, then their strengths and constraints, then how they want to contribute and what to do next.",
 ].join("\n");
 
 export const ONBOARDING_SYSTEM_VARIANT_BASE: Record<

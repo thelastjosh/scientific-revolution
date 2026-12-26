@@ -26,6 +26,43 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Creating an account in the chat only sends along what you've sent.
 - The help beside profile.md says all this.
 
+## December 26, 2026 · The interviewer knows what Sourceful does
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading what the interviewer is told, we saw that it knew next to nothing about Sourceful. If you asked "What happens now?" or "Who will read this?", it had to guess, and people act on what it says. The dashboard's assistant had the same gap until yesterday.
+
+**What we weighed.**
+
+- *How much to tell it.* What it says goes along with every reply, and a long list makes answers slower and worse. So it gets the facts people ask about, and says that it doesn't know the rest.
+- *Uncomfortable facts.* What you say in the interview isn't copied to your profile today, so it doesn't count when we look for someone for a task. The interviewer now says so, and can offer a few lines for you to add yourself. When that changes, its instructions change too.
+- *The page and email.* An interview by email has no buttons and is kept by us, and one on the page is only saved if you ask. So each has its own facts, and the rest is shared.
+- *Notes that come with an invite.* They're marked off as information that someone else wrote. They can suggest what to talk about, but aren't meant to change what the interviewer does. It no longer gets the invited person's email address, because it has no use for it.
+
+**What changed.**
+
+- The interviewer can say how offers work, who can read what, how to add a link or a CV, and where to change your profile.
+- It's told never to say that it saved, sent or looked up something, and not to guess who gets a fellowship place or when they'll hear.
+- It asks one thing at a time, and not for what you or your invite said already.
+- "Edit profile" used to answer "I'll update your profile", and nothing did. Now it says where you can change it.
+
+We tested what the interviewer is told, not yet how it answers: that takes a real AI model.
+
+## December 26, 2026 · Plain words when signing in doesn't work
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Trying the sign-in page with a wrong password, we read "Invalid credentials", once on the form and once more in a small pop-up. That's a machine's way of saying it, and a screen reader said it twice.
+
+**What we weighed.**
+
+- *One answer for everyone.* The words are the same for every address, so they can't be used to find out who has an account. That's why they also say that you can create one.
+- *What we can't offer yet.* There is no way to reset a password today, so the message doesn't hint at one.
+- *Read out once.* We could announce the message or move to it. Moving to it does both: it is read out, it's in view on a phone, and on the sign-in page the next Tab takes you to your email. If you're already typing again when it arrives, you stay where you are, and it's only read out.
+
+**What changed.**
+
+- You read: "That email and password don't go together. Check both for typing mistakes, then try again. If you don't have an account yet, you can create one."
+- It's the same on the sign-in page, when you're asked to sign in again, and in the interview.
+- Every problem with signing in or creating an account shows once, on the form, and what you typed stays.
+- In the interview, a message about signing in goes away when you switch to creating an account, and the other way round.
+
 ## December 26, 2026 · Start the interview without a mouse
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. After the interview learned to speak to screen readers, we went through its first card with only a keyboard. The link box had no name, nothing showed when you were on "Choose file", and pressing one of the two opening buttons lost your place on the page.

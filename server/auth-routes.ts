@@ -35,6 +35,16 @@ const loginSchema = z.object({
   inviteToken: z.string().max(128).nullable().optional(),
 });
 
+/** One answer for every sign-in that doesn't work, whether or not we know the address. */
+const CANNOT_SIGN_IN =
+  "That email and password don't go together. Check both for typing mistakes, then try again. If you don't have an account yet, you can create one.";
+
+/** Stands in when there is no stored password to check. Keep it in step with `hashPassword`. */
+export const NOBODYS_HASH = "$2b$11$NobodysPasswordHashAtAOaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+/** What `hashPassword` makes. Anything else in its place opens nothing. */
+const REAL_HASH = /^\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}$/;
+
 const edgeSchema = z.object({
   targetUserId: z.string().min(1),
   kind: z.string().max(32).optional().default("peer"),
@@ -102,25 +112,24 @@ export function registerAuthRoutes(app: Express): void {
         const { email, password } = parsed.data;
         const emailNorm = email.trim().toLowerCase();
         const user = await storage.getUserByEmail(emailNorm);
-        if (!user || isDisabledAccount(user.email)) {
-          return res.status(401).json({ message: "Invalid credentials" });
+        const account =
+          user && !isDisabledAccount(user.email) && REAL_HASH.test(user.passwordHash) ? user : null;
+        const matches = await verifyPassword(password, account?.passwordHash ?? NOBODYS_HASH);
+        if (!account || !matches) {
+          return res.status(401).json({ message: CANNOT_SIGN_IN });
         }
-        const ok = await verifyPassword(password, user.passwordHash);
-        if (!ok) {
-          return res.status(401).json({ message: "Invalid credentials" });
-        }
-        const token = await signSessionToken(user.id);
+        const token = await signSessionToken(account.id);
         setSessionCookie(res, token);
         const inviteToken = normalizeInviteToken(parsed.data.inviteToken ?? null);
         if (inviteToken) {
           await applyInviteContextToUser({
             inviteToken,
-            userId: user.id,
-            userEmail: user.email,
+            userId: account.id,
+            userEmail: account.email,
             onboardingStep: "authenticated_login",
           });
         }
-        res.json({ user: publicUser(user) });
+        res.json({ user: publicUser(account) });
       } catch (e) {
         next(e);
       }
