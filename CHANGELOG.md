@@ -20,6 +20,25 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - If a task's email didn't go out, your task list and the task say so, with the time and how to try again. That goes away once an email does go out, or once the task passes to someone else.
 - The dashboard's assistant knows about both.
 
+## December 26, 2026 · "Forget it" forgets all of it
+
+**Where it came from.** The review of "Forgetting one link leaves the others alone", below, found a few places where a link you turned down in the interview still left something behind. "Leave it out", which you see when saving fails, kept the card. A sign-up form that was already open kept the name we had read from the page. And after the last "No, forget it", the keyboard was back at the top of the page.
+
+**What we weighed.**
+
+- *What to do with the link's address.* The whole address stayed in the chat. Now only the site's name does, so you can still see which link it was. If you wrote the address inside a message of your own, or in one you haven't sent yet, the site's name takes its place there too. All your other words stay.
+- *How exact to be.* A short link can lead to another page, so we look for both addresses. We also find one without "https://" or with a comma right after it. Another page on the same site is left alone, and so is a link you keep.
+- *Where the keyboard goes.* To the next question if there is one, and otherwise to the message box, because that's where you go on. On a phone or tablet it stops just before the box, so the on-screen keyboard doesn't jump up. If you've already moved on to something else, we leave you there.
+
+**What changed.**
+
+- "Leave it out" now does the same as "No, forget it", for links and CVs: the card goes, and so does everything we read. If the save may have reached your profile after all, the chat says so.
+- The address of a forgotten link is left out of the chat, and of what is saved from it.
+- An open sign-up form drops the name it took from a forgotten link. What you typed yourself stays.
+- A new question waits a moment before it takes an answer, so a double click on "No" can't answer the next one too.
+- A screen reader hears once what was left out.
+- We no longer say that we use search snippets when you add a link.
+
 ## December 26, 2026 · The dashboard's assistant knows today's page
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading what the chat on the dashboard is told before it answers, we found it out of date. It heard about your twelve oldest tasks and called them your current ones. It didn't know which were done, it described a page that has changed since, and it introduced itself with a name that isn't Sourceful's.

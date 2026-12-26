@@ -15,6 +15,7 @@ import { shouldShowInChatProfilePreview } from "@shared/onboarding-interview-end
 import {
   clearSavedInterviews,
   continuesInterview,
+  forgetAddition,
   forgetWaiting,
   loadInterview,
   saveInterview,
@@ -22,13 +23,22 @@ import {
 import {
   addToProfile,
   cvAddition,
+  isSameCv,
   linkAddition,
   nameOf,
   withAddition,
   withoutAddition,
   type ProfileAddition,
 } from "./profile-additions";
-import { newestLink, withoutCards, withSavedCards } from "./link-cards";
+import {
+  addingLink,
+  addressRemover,
+  leftOutLine,
+  newestLink,
+  withoutLink,
+  withSavedCards,
+  type NamePrefill,
+} from "./link-cards";
 import { WhatIsSrOriginsBlock } from "./WhatIsSrOriginsBlock";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -83,12 +93,12 @@ export type ChatMessage = {
   postAuthActions?: boolean;
   /** Rich card: in-chat profile summary at end of interview onboarding */
   inlineProfilePreview?: boolean;
-  /** Rich card: profile built from a pasted public URL (server fetch + optional search) */
+  /** Rich card: profile built from a pasted public URL (server fetch) */
   link?: LinkDerivedProfile;
   /** That link is on their profile */
   linkSaved?: boolean;
   /** When auth card is register, optional name prefill (e.g. from profile preview) */
-  authRegisterNamePrefill?: { firstName: string; lastName: string };
+  authRegisterNamePrefill?: NamePrefill;
 };
 
 function id() {
@@ -171,6 +181,14 @@ export function HomeChatPanel({
   const [saving, setSaving] = useState(false);
   const [saveProblem, setSaveProblem] = useState<{ addition: ProfileAddition; text: string } | null>(null);
   const savingRef = useRef<Promise<void> | null>(null);
+  /** One for each link they said no to, so an answer that is still on its way can't bring it back. */
+  const forgottenRef = useRef<((said: string) => string)[]>([]);
+  /** Read out by screen readers. The number tells two of the same line apart. */
+  const [leftOut, setLeftOut] = useState({ count: 0, line: "" });
+  /** They answered a question below the chat, and its buttons are gone with the keyboard's place. */
+  const answeredRef = useRef(false);
+  const questionRef = useRef<HTMLParagraphElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
   // A page can take a while to read. By then, the person may have signed in or left this page.
   const waitingRef = useRef(waiting);
   const userIdRef = useRef(userId);
@@ -217,6 +235,8 @@ export function HomeChatPanel({
     setCvUploadState("idle");
     setCvUploadError(null);
     changeWaiting([]);
+    setLeftOut({ count: 0, line: "" });
+    answeredRef.current = false;
     newAccountRef.current = null;
     inChatProfilePreviewShownRef.current = false;
     setPreviewSession((n) => n + 1);
@@ -226,6 +246,9 @@ export function HomeChatPanel({
   const showEntryPreview = ready && messages.length === 0;
   const navButtonClass =
     "inline-flex items-center border border-border px-3 py-1.5 text-xs uppercase tracking-wider transition-colors hover:bg-secondary/50 active:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground";
+
+  const questionClass =
+    "break-words focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground";
 
   useEffect(() => {
     let cancelled = false;
@@ -406,7 +429,7 @@ export function HomeChatPanel({
 
   const addAuthCard = (
     mode: "login" | "register",
-    registerNamePrefill?: { firstName: string; lastName: string },
+    registerNamePrefill?: NamePrefill,
   ) => {
     setMessages((prev) => [
       ...prev,
@@ -507,21 +530,42 @@ export function HomeChatPanel({
   const toAskAbout =
     ready && userId && !creatingAccount ? waiting.find((a) => a.addedBy === null) : undefined;
 
+  const asked = saving ? undefined : (saveProblem?.addition ?? toAskAbout);
+  const askedKey = asked && [Boolean(saveProblem), asked.kind, asked.source, asked.summary].join(" ");
+  /** A new question comes up right where they clicked, so a second click must not answer it. */
+  const [settledKey, setSettledKey] = useState<string>();
+  const settled = settledKey === askedKey;
+  useEffect(() => {
+    if (!askedKey) return;
+    const timer = setTimeout(() => setSettledKey(askedKey), 700);
+    return () => {
+      clearTimeout(timer);
+      setSettledKey(undefined);
+    };
+  }, [askedKey]);
+  const answerClass = `${navButtonClass} aria-disabled:opacity-50`;
+
   const sayYes = (addition: ProfileAddition) => {
+    answeredRef.current = true;
     changeWaiting(waitingRef.current.map((a) => (a === addition ? { ...a, addedBy: userId } : a)));
     void saveWaiting();
   };
 
-  const sayNo = (addition: ProfileAddition) => {
-    forgetWaiting(addition);
+  const sayNo = (addition: ProfileAddition, saveFailed = false) => {
+    answeredRef.current = true;
+    forgetAddition(addition, saveFailed);
     changeWaiting(withoutAddition(waitingRef.current, addition));
-    if (addition.kind === "cv" && cvSummary && cvAddition(null, cvSummary, null).summary === addition.summary) {
+    if (cvSummary && isSameCv(cvSummary, addition)) {
       setCvSummary(null);
       setCvManifestPreview(null);
       setCvFileName(null);
       setCvUploadState("idle");
     }
-    setMessages((prev) => withoutCards(prev, addition));
+    const withoutIt = addressRemover(messages, addition);
+    forgottenRef.current = [...forgottenRef.current, withoutIt];
+    setMessages((prev) => withoutLink(prev, addition, saveFailed));
+    setDraft(withoutIt);
+    setLeftOut(({ count }) => ({ count: count + 1, line: leftOutLine(addition, saveFailed) }));
   };
 
   // Back after signing in again: try once more what we couldn't save.
@@ -533,6 +577,19 @@ export function HomeChatPanel({
   useEffect(() => {
     if (!ready || !userId || saving || saveProblem) return;
     if (waiting.some((a) => a.addedBy)) void saveWaiting();
+  });
+
+  // After an answer, the keyboard goes on from the next question, or else from the message box.
+  const stillSaving = saving || (!saveProblem && waiting.some((a) => a.addedBy));
+  useEffect(() => {
+    if (!answeredRef.current || stillSaving) return;
+    answeredRef.current = false;
+    // They have moved on by themselves.
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const box = inputRef.current;
+    // On a touch screen, the message box would bring up the keyboard.
+    const typeNext = box && !box.disabled && !window.matchMedia("(pointer: coarse)").matches;
+    (questionRef.current ?? (typeNext ? box : composerRef.current))?.focus();
   });
 
   const createAccount = async (payload: Parameters<typeof register>[0]) => {
@@ -631,10 +688,13 @@ export function HomeChatPanel({
 
     const history = [...messages, userMsg];
     setMessages(history);
+    const forgottenBefore = forgottenRef.current.length;
+    const withoutForgotten = (said: string) =>
+      forgottenRef.current.slice(forgottenBefore).reduce((text, withoutIt) => withoutIt(text), said);
 
     setChatLoading(true);
     try {
-      const { message } = await postOnboardingChat({
+      const answer = await postOnboardingChat({
         inviteToken: stands === "no" ? null : inviteToken,
         entryOpeningLine,
         messages: history.map((m) => ({
@@ -643,6 +703,7 @@ export function HomeChatPanel({
         })),
       });
       if (conversation !== conversationRef.current) return;
+      const message = withoutForgotten(answer.message);
       setMessages((prev) => {
         const withAssistant: ChatMessage[] = [
           ...prev,
@@ -679,7 +740,7 @@ export function HomeChatPanel({
       if (conversation !== conversationRef.current) return;
       setChatError((e as Error).message);
       setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
-      setDraft(text);
+      setDraft(withoutForgotten(text));
     } finally {
       if (conversation === conversationRef.current) setChatLoading(false);
     }
@@ -701,11 +762,11 @@ export function HomeChatPanel({
       if (conversation !== conversationRef.current) return;
       setMessages((prev) => [
         ...prev,
-        { id: id(), role: "user", text: `I'm adding a link: ${url}` },
+        { id: id(), role: "user", text: addingLink(url) },
         {
           id: id(),
           role: "assistant",
-          text: `Here's a quick profile from that page and public search snippets.${whenSaved()}`,
+          text: `Here's a quick profile from that link.${whenSaved()}`,
           link: profile,
         },
       ]);
@@ -806,9 +867,8 @@ export function HomeChatPanel({
     };
   };
 
-  const openCreateAccountFromProfilePreview = (name: string) => {
-    const { firstName, lastName } = splitDisplayNameForRegister(name);
-    addAuthCard("register", { firstName, lastName });
+  const openCreateAccountFromProfilePreview = (name: string, link: LinkDerivedProfile | null) => {
+    addAuthCard("register", { ...splitDisplayNameForRegister(name), from: link?.sourceUrl });
   };
 
   const continueInWorkspace = async () => {
@@ -1042,7 +1102,7 @@ export function HomeChatPanel({
                   />
                   <ProfilePreviewFollowUp
                     signedIn={Boolean(user)}
-                    onCreateAccount={() => openCreateAccountFromProfilePreview(profileSummary.name)}
+                    onCreateAccount={() => openCreateAccountFromProfilePreview(profileSummary.name, linkDerivedProfile)}
                     onEditProfile={() => {
                       void submitUserText(USER_EDIT_PROFILE_MESSAGE);
                     }}
@@ -1074,7 +1134,7 @@ export function HomeChatPanel({
                   />
                   <ProfilePreviewFollowUp
                     signedIn={Boolean(user)}
-                    onCreateAccount={() => openCreateAccountFromProfilePreview(profileSummary.name)}
+                    onCreateAccount={() => openCreateAccountFromProfilePreview(profileSummary.name, m.link ?? null)}
                     onEditProfile={() => {
                       void submitUserText(USER_EDIT_PROFILE_MESSAGE);
                     }}
@@ -1110,7 +1170,7 @@ export function HomeChatPanel({
             <ChatTypingIndicator />
             {linkProfileLoading ? (
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground mt-2">
-                Fetching page and search snippets…
+                Reading your link…
               </p>
             ) : null}
           </div>
@@ -1119,20 +1179,35 @@ export function HomeChatPanel({
       </div>
 
       <div className="shrink-0 border-t border-border px-4 py-3 bg-card/30">
+        <div role="status" className="sr-only">
+          <p key={leftOut.count}>{leftOut.line}</p>
+        </div>
         {saveProblem && !saving && (
           <div
             role="alert"
             className="text-xs text-destructive mb-2 border border-destructive/50 px-2 py-1.5 space-y-2"
           >
-            <p className="break-words">{saveProblem.text}</p>
+            <p ref={questionRef} tabIndex={-1} className={questionClass}>
+              {saveProblem.text}
+            </p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void saveWaiting()} className={navButtonClass}>
+              <button
+                type="button"
+                aria-disabled={!settled}
+                onClick={() => {
+                  if (!settled) return;
+                  answeredRef.current = true;
+                  void saveWaiting();
+                }}
+                className={answerClass}
+              >
                 Try again
               </button>
               <button
                 type="button"
-                onClick={() => changeWaiting(withoutAddition(waitingRef.current, saveProblem.addition))}
-                className={navButtonClass}
+                aria-disabled={!settled}
+                onClick={() => settled && sayNo(saveProblem.addition, true)}
+                className={answerClass}
               >
                 Leave it out
               </button>
@@ -1140,15 +1215,30 @@ export function HomeChatPanel({
           </div>
         )}
         {toAskAbout && !saving && !saveProblem && (
-          <div role="status" className="text-xs mb-2 border border-border px-2 py-1.5 space-y-2">
-            <p className="break-words">
+          <div
+            // A new question is a new box, so the "No" they just pressed doesn't keep the focus.
+            key={askedKey}
+            role="status"
+            className="text-xs mb-2 border border-border px-2 py-1.5 space-y-2"
+          >
+            <p ref={questionRef} tabIndex={-1} className={questionClass}>
               Add {nameOf(toAskAbout)} to your profile? It was added before you signed in.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => sayYes(toAskAbout)} className={navButtonClass}>
+              <button
+                type="button"
+                aria-disabled={!settled}
+                onClick={() => settled && sayYes(toAskAbout)}
+                className={answerClass}
+              >
                 Yes, add it
               </button>
-              <button type="button" onClick={() => sayNo(toAskAbout)} className={navButtonClass}>
+              <button
+                type="button"
+                aria-disabled={!settled}
+                onClick={() => settled && sayNo(toAskAbout)}
+                className={answerClass}
+              >
                 No, forget it
               </button>
             </div>
@@ -1164,7 +1254,13 @@ export function HomeChatPanel({
             {chatError}
           </p>
         )}
-        <div className="relative w-full text-left">
+        <div
+          ref={composerRef}
+          role="group"
+          aria-label="Your message"
+          tabIndex={-1}
+          className="relative w-full text-left focus:outline-none"
+        >
           <input
             ref={cvFileRef}
             type="file"

@@ -57,6 +57,10 @@ function sameAddition(a: ProfileAddition, b: ProfileAddition): boolean {
   return a.kind === "link" ? a.source === b.source : a.summary === b.summary;
 }
 
+export function isSameCv(summary: string, addition: ProfileAddition): boolean {
+  return sameAddition(cvAddition(null, summary, null), addition);
+}
+
 /** Adds to the list of what is waiting to be saved. A newer copy takes the place of the same thing. */
 export function withAddition(waiting: ProfileAddition[], addition: ProfileAddition): ProfileAddition[] {
   return [...withoutAddition(waiting, addition), addition];

@@ -189,6 +189,12 @@ test("it knows how each task is going, and nothing about the people", async () =
   await addTask(owner, "Not emailed", 9, {
     status: "open", assigneeUserId: volunteer, history: [yes, { kind: "handoff_email_not_sent", at }],
   });
+  await addTask(owner, "Not emailed, but done", 10, {
+    status: "completed", assigneeUserId: volunteer, history: [yes, { kind: "handoff_email_not_sent", at }],
+  });
+  await addTask(owner, "Not emailed, and put away", 11, {
+    status: "archived", history: [{ kind: "handoff_email_needs_organization", at }],
+  });
 
   const prompt = await ask("owner");
   assert.deepEqual(listed(prompt).map((t) => [t.title, t.status, t.notes]), [
@@ -201,6 +207,8 @@ test("it knows how each task is going, and nothing about the people", async () =
     ["They wrote back", "open", ["A reply came"]],
     ["Finished", "completed", undefined],
     ["Not emailed", "open", [`Someone said yes, but our email with the task didn't go out on ${new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`]],
+    ["Not emailed, but done", "completed", [`Someone said yes on ${new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" })}`]],
+    ["Not emailed, and put away", "archived", undefined],
   ]);
   for (const secret of ["Volunteera", volunteer, owner, "@", "secret", "token-", "proposal-", "http", "Somebody else", `T-${run}`]) {
     assert.ok(!prompt.includes(secret), `the assistant isn't told "${secret}"`);
