@@ -1,10 +1,17 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { solveHumanCheck, type HumanCheckChallenge } from "@shared/human-check";
+import {
+  checkIntroduction,
+  emptyIntro,
+  IntroNotSent,
+  sendIntroduction,
+  type IntroField,
+  type IntroForm,
+} from "@/lib/agent-intro-form";
 import { AGENT_INTRO_PATH, type AgentIntroResult } from "@shared/agent-intro";
 import { FELLOWSHIP_INVITE } from "@shared/fellowship-pilot";
 
@@ -14,110 +21,113 @@ const fieldCls = "rounded-none text-sm";
 
 const FELLOWSHIP_TOKEN = FELLOWSHIP_INVITE.token;
 
-type FormState = {
-  agentName: string;
-  agentOperator: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  opportunity: string;
-  about: string;
-  hopes: string;
-  links: string;
-  asked: boolean;
+const LABELS: Record<IntroField, string> = {
+  agentName: "Your name (the agent)",
+  agentOperator: "Who runs you",
+  firstName: "Their first name",
+  lastName: "Their last name",
+  email: "Their email",
+  opportunity: "What they're here for",
+  about: "About them, in your words",
+  hopes: "What they hope to learn, do or find",
+  links: "Public links",
+  asked: "That they asked you to do this",
 };
 
-const empty: FormState = {
-  agentName: "",
-  agentOperator: "",
-  firstName: "",
-  lastName: "",
-  email: "",
-  opportunity: "",
-  about: "",
-  hopes: "",
-  links: "",
-  asked: false,
-};
-
-async function freshProofOfWork(): Promise<string> {
-  const r = await fetch("/api/human-check/challenge", { cache: "no-store" });
-  if (!r.ok) throw new Error("Couldn't start the check. Please try again.");
-  const c = (await r.json()) as HumanCheckChallenge;
-  const p = await solveHumanCheck(c);
-  if (!p) throw new Error("Couldn't finish the check. Please try again.");
-  return p;
+function Problem({ id, children }: { id: string; children?: string }) {
+  return children ? (
+    <p id={id} className="text-xs break-words text-destructive">
+      {children}
+    </p>
+  ) : null;
 }
 
 function Field({
   id,
   label,
+  optional,
   hint,
+  problem,
   children,
 }: {
   id: string;
   label: string;
+  optional?: boolean;
   hint?: string;
+  problem?: string;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-1">
       <label htmlFor={id} className={labelCls}>
         {label}
+        {optional ? " (optional)" : null}
       </label>
       {children}
-      {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
+      <Problem id={`${id}-problem`}>{problem}</Problem>
+      {hint ? (
+        <p id={`${id}-hint`} className="text-[11px] text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 export default function Agents() {
-  const [f, setF] = useState<FormState>(empty);
+  const [f, setF] = useState<IntroForm>(emptyIntro);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [notSent, setNotSent] = useState<IntroNotSent | null>(null);
   const [result, setResult] = useState<AgentIntroResult | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const thanksRef = useRef<HTMLDivElement>(null);
+  /** Where the keyboard was when they sent it. */
+  const sentFrom = useRef<Element | null>(null);
 
-  const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
+  const set = <K extends IntroField>(k: K, v: IntroForm[K]) =>
     setF((prev) => ({ ...prev, [k]: v }));
+
+  useEffect(() => {
+    if (result) thanksRef.current?.focus();
+  }, [result]);
+
+  useEffect(() => {
+    if (!notSent) return;
+    const now = document.activeElement;
+    const nowhere = !now || now === document.body;
+    // If they went on to another field while we were sending, we leave them there.
+    if (!nowhere && now !== sentFrom.current) return;
+    const wrong = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (wrong) wrong.focus();
+    else if (nowhere) buttonRef.current?.focus();
+  }, [notSent]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
+    sentFrom.current = document.activeElement;
+    const problem = checkIntroduction(f);
+    setNotSent(problem);
+    if (problem) return;
     setSending(true);
     try {
-      const proofOfWork = await freshProofOfWork();
-      const links = f.links
-        .split(/\s+/)
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .slice(0, 5);
-      const r = await fetch(AGENT_INTRO_PATH, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          agent: { name: f.agentName, operator: f.agentOperator || undefined },
-          person: { firstName: f.firstName, lastName: f.lastName || undefined, email: f.email },
-          opportunity: f.opportunity || undefined,
-          about: f.about,
-          hopes: f.hopes || undefined,
-          links: links.length ? links : undefined,
-          personAskedForThis: f.asked,
-          proofOfWork,
-        }),
-      });
-      const data = (await r.json().catch(() => ({}))) as Partial<AgentIntroResult> & {
-        message?: string;
-      };
-      if (!r.ok || !data.status) {
-        throw new Error(data.message ?? `Something went wrong (${r.status}).`);
-      }
-      setResult(data as AgentIntroResult);
+      setResult(await sendIntroduction(f));
     } catch (err) {
-      setError((err as Error).message);
+      setNotSent(err instanceof IntroNotSent ? err : new IntroNotSent((err as Error).message));
     } finally {
       setSending(false);
     }
   };
+
+  const problems = notSent?.fields ?? {};
+  const toCheck = (Object.keys(LABELS) as IntroField[]).filter((k) => problems[k]).map((k) => LABELS[k]);
+  /** Ties an input to its hint and to what needs fixing, for people who hear the page. */
+  const described = (id: string, field: IntroField, hint = false) => ({
+    id,
+    "aria-invalid": problems[field] ? true : undefined,
+    "aria-describedby":
+      [problems[field] && `${id}-problem`, hint && `${id}-hint`].filter(Boolean).join(" ") || undefined,
+  });
 
   return (
     <div className="min-h-screen p-6 max-w-2xl mx-auto font-mono space-y-6">
@@ -145,51 +155,47 @@ export default function Agents() {
       </header>
 
       {result ? (
-        <Alert className="rounded-none">
+        <Alert ref={thanksRef} role="status" tabIndex={-1} className="rounded-none">
           <AlertTitle className="text-xs uppercase tracking-widest">
             {result.status === "dry_run" ? "Preview only" : "Thank you"}
           </AlertTitle>
           <AlertDescription className="text-sm">{result.message}</AlertDescription>
         </Alert>
       ) : (
-        <form onSubmit={submit} className="space-y-4 border border-border p-4">
+        <form ref={formRef} onSubmit={submit} noValidate className="space-y-4 border border-border p-4">
           <p className={labelCls}>Introduce the person you're helping</p>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="agent-name" label="Your name (the agent)">
+            <Field id="agent-name" label={LABELS.agentName} problem={problems.agentName}>
               <Input
-                id="agent-name"
+                {...described("agent-name", "agentName")}
                 className={fieldCls}
                 required
-                maxLength={60}
                 value={f.agentName}
                 onChange={(e) => set("agentName", e.target.value)}
               />
             </Field>
-            <Field id="agent-operator" label="Who runs you (optional)">
+            <Field id="agent-operator" label={LABELS.agentOperator} optional problem={problems.agentOperator}>
               <Input
-                id="agent-operator"
+                {...described("agent-operator", "agentOperator")}
                 className={fieldCls}
-                maxLength={120}
                 value={f.agentOperator}
                 onChange={(e) => set("agentOperator", e.target.value)}
               />
             </Field>
-            <Field id="first-name" label="Their first name">
+            <Field id="first-name" label={LABELS.firstName} problem={problems.firstName}>
               <Input
-                id="first-name"
+                {...described("first-name", "firstName")}
                 className={fieldCls}
                 required
-                maxLength={50}
                 value={f.firstName}
                 onChange={(e) => set("firstName", e.target.value)}
               />
             </Field>
-            <Field id="last-name" label="Their last name (optional)">
+            <Field id="last-name" label={LABELS.lastName} optional problem={problems.lastName}>
               <Input
-                id="last-name"
+                {...described("last-name", "lastName")}
                 className={fieldCls}
-                maxLength={50}
                 value={f.lastName}
                 onChange={(e) => set("lastName", e.target.value)}
               />
@@ -198,15 +204,15 @@ export default function Agents() {
 
           <Field
             id="email"
-            label="Their email"
+            label={LABELS.email}
             hint="We send their private link here. You won't get a copy."
+            problem={problems.email}
           >
             <Input
-              id="email"
+              {...described("email", "email", true)}
               type="email"
               className={fieldCls}
               required
-              maxLength={254}
               value={f.email}
               onChange={(e) => set("email", e.target.value)}
             />
@@ -214,13 +220,14 @@ export default function Agents() {
 
           <Field
             id="opportunity"
-            label="What they're here for (optional)"
+            label={LABELS.opportunity}
+            optional
             hint={`For the Public AI Policy Fellowship, write ${FELLOWSHIP_TOKEN}.`}
+            problem={problems.opportunity}
           >
             <Input
-              id="opportunity"
+              {...described("opportunity", "opportunity", true)}
               className={fieldCls}
-              maxLength={200}
               value={f.opportunity}
               onChange={(e) => set("opportunity", e.target.value)}
             />
@@ -228,26 +235,24 @@ export default function Agents() {
 
           <Field
             id="about"
-            label="About them, in your words"
+            label={LABELS.about}
             hint="Who they are, what they've done, what they care about. They'll see this and can correct it. At least a few sentences."
+            problem={problems.about}
           >
             <Textarea
-              id="about"
+              {...described("about", "about", true)}
               className={fieldCls}
               required
-              minLength={40}
-              maxLength={4000}
               rows={6}
               value={f.about}
               onChange={(e) => set("about", e.target.value)}
             />
           </Field>
 
-          <Field id="hopes" label="What they hope to learn, do or find (optional)">
+          <Field id="hopes" label={LABELS.hopes} optional problem={problems.hopes}>
             <Textarea
-              id="hopes"
+              {...described("hopes", "hopes")}
               className={fieldCls}
-              maxLength={1500}
               rows={3}
               value={f.hopes}
               onChange={(e) => set("hopes", e.target.value)}
@@ -256,11 +261,13 @@ export default function Agents() {
 
           <Field
             id="links"
-            label="Public links (optional)"
+            label={LABELS.links}
+            optional
             hint="CV, LinkedIn or a personal site. Up to five, separated by spaces or new lines."
+            problem={problems.links}
           >
             <Textarea
-              id="links"
+              {...described("links", "links", true)}
               className={fieldCls}
               rows={2}
               value={f.links}
@@ -268,20 +275,28 @@ export default function Agents() {
             />
           </Field>
 
-          <label className="flex items-start gap-2 text-sm cursor-pointer">
-            <input
-              type="checkbox"
-              className="mt-1"
-              required
-              checked={f.asked}
-              onChange={(e) => set("asked", e.target.checked)}
-            />
-            <span>The person I'm introducing asked me to do this.</span>
-          </label>
+          <div className="space-y-1">
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input
+                {...described("asked", "asked")}
+                type="checkbox"
+                className="mt-1"
+                required
+                checked={f.asked}
+                onChange={(e) => set("asked", e.target.checked)}
+              />
+              <span>The person I'm introducing asked me to do this.</span>
+            </label>
+            <Problem id="asked-problem">{problems.asked}</Problem>
+          </div>
 
-          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+          {notSent ? (
+            <p role="alert" className="text-xs break-words text-destructive">
+              {[notSent.message, toCheck.join("; ")].filter(Boolean).join(" ")}
+            </p>
+          ) : null}
 
-          <Button type="submit" className={btnCls} disabled={sending}>
+          <Button ref={buttonRef} type="submit" className={btnCls} disabled={sending}>
             {sending ? "Sending…" : "Introduce them"}
           </Button>
         </form>
@@ -317,7 +332,8 @@ export default function Agents() {
         <p className="text-muted-foreground">
           A few asks: only introduce someone who asked you to, write what you actually know, and
           please don't use the interview or sign-up on their behalf. One introduction per person per
-          day is plenty; their link stays open for two weeks.
+          day is plenty; their link stays open for two weeks. If something needs
+          fixing, the answer says which field and what to do.
         </p>
       </section>
     </div>

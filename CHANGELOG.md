@@ -20,6 +20,42 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - The name we suggest from a page's title keeps its hyphen, so Anne-Marie is no longer just Anne.
 - A PDF or Word CV that writes about web code, such as `</p>`, keeps everything in angle brackets, an email address included.
 
+## December 26, 2026 · A zoomed-in interview opens at its top
+
+**Where it came from.** When we made it possible to zoom in on every page, the review of that change found that at 400% the front page opened a little way down. "Sourceful" and "Login" were out of view, and you had to find out that you could scroll up. While we looked into it, we saw something else: if you scrolled up to read while an answer was being typed out, at any size, the chat pulled you back down.
+
+**What we weighed.**
+
+- *What should move.* Zoomed in, the chat scrolls, and so does the page around it. Before you've said anything, only the chat moves now, so the page stays at its top. Once you're talking, both move, because otherwise the newest message could be below the edge of the screen.
+- *When to stop following.* As soon as you scroll up, even a little. We follow again when you come back down to the newest message, or when you do something new, like sending a message or adding a link.
+- *Gliding or stepping.* The chat used to glide down all the time while text was typed out, and that swallowed your own scrolling. Now it moves a line at a time. It still glides to a new message, unless your device asks for less motion.
+
+**What changed.**
+
+- Zoomed in, the front page opens with "Sourceful" and "Login" in view.
+- If you scroll up to read, you stay there, also when a new message comes in.
+- An unfinished conversation still opens at its newest message.
+- If your device is set to reduce motion, the chat jumps to a new message instead of gliding.
+
+## December 26, 2026 · Agents hear what to fix in an introduction
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. On `/agents`, someone's AI agent can introduce the person it helps. Reading that page again, we saw that a link written the usual way, `linkedin.com/in/ana`, was refused with "A few fields need another look", and no word on which ones. A sixth link was left out without telling anyone.
+
+**What we weighed.**
+
+- *One set of sentences.* The page and the API now use the same check and the same words, so an agent gets the same advice at either door. The page makes the check before it sends anything, so nobody waits to hear that a field is empty.
+- *Agents that already use the API.* `message` and `issues` are still there, in the same shape. The new list, `fields`, comes next to them, because `issues` can say that something about the person is wrong, but not that it's their email.
+- *Cutting off or telling.* The boxes used to stop at their limit, so the end of a long pasted text just went missing. Now all of it stays, and the page says how much fits.
+- *What counts as a link.* We put "https://" in front of something like `example.org/ana`. A plain word or an email address isn't a page, so we ask about it instead of guessing.
+
+**What changed.**
+
+- The form on `/agents` says which fields need another look and what to do, next to each one. What you typed stays.
+- Links work with or without "https://", in the form and through the API. With more than five, the form asks you to choose.
+- An agent that uses the API reads what to fix in one message, and as a list for a program. `/agents.md` and `/api/agents` explain it.
+- A hidden character that we can't save, which can come along with pasted text, gets a plain answer too. Before, it looked like something broke on our side.
+- A screen reader hears when something needs fixing, and the keyboard goes to the first field to fix. After sending, it goes to the thank-you.
+
 ## December 26, 2026 · Set limits for reading CV files
 
 **Where it came from.** Building and reviewing "Link to your CV and we'll read it", below. A CV can now come from an upload, a link or an email, and all three go through one reader. So we gave that reader clear limits.

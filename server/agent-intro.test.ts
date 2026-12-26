@@ -1,0 +1,244 @@
+/** What an agent reads when its introduction isn't sent, on /agents and through the API. Needs a migrated, throwaway Postgres on this machine. */
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+import { createHash, randomBytes } from "node:crypto";
+import { after, before, test } from "node:test";
+import { inArray, like } from "drizzle-orm";
+import { AGENT_INTRO_PATH } from "@shared/agent-intro";
+import type { HumanCheckChallenge } from "@shared/human-check";
+import {
+  checkIntroduction,
+  emptyIntro,
+  IntroNotSent,
+  sendIntroduction,
+  type IntroForm,
+} from "../client/src/lib/agent-intro-form";
+
+const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
+assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local database only.");
+for (const name of ["AGENTMAIL_API_KEY", "AGENTMAIL_INBOX_ID", "ONBOARDING_EMAIL_INBOX"]) delete process.env[name];
+Object.assign(process.env, {
+  SESSION_SECRET: randomBytes(32).toString("hex"),
+  EMAIL_PROVIDER: "resend",
+  RESEND_API_KEY: "re_not_a_key",
+});
+
+const { createApp } = await import("./app");
+const { getDb } = await import("./db");
+const { emailEvents, onboardingInvites } = await import("@shared/schema");
+
+const run = randomBytes(4).toString("hex");
+const address = (name: string) => `${name}-${run}@example.org`;
+const db = getDb()!;
+const realFetch = globalThis.fetch;
+const emails: string[] = [];
+let server: Server;
+let base: string;
+
+const about = "Ana runs a repair café and would like to help with public data.";
+const body = (name: string) => ({
+  agent: { name: "Maya's assistant" },
+  person: { firstName: "Ana", email: address(name) },
+  about,
+  personAskedForThis: true,
+});
+const form = (name: string, more: Partial<IntroForm> = {}): IntroForm => ({
+  ...emptyIntro, agentName: "Maya's assistant", firstName: "Ana", email: address(name), about, asked: true, ...more,
+});
+
+async function proof(): Promise<string> {
+  // The guide's steps, one by one, the way an agent would follow them.
+  const r = await realFetch(`${base}/api/human-check/challenge`);
+  const { algorithm, challenge, salt, signature } = (await r.json()) as HumanCheckChallenge;
+  let number = 0;
+  while (sha256(salt + number) !== challenge) number += 1;
+  return btoa(JSON.stringify({ algorithm, challenge, number, salt, signature }));
+}
+
+async function post(sent: object) {
+  const r = await realFetch(base + AGENT_INTRO_PATH, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(sent),
+  });
+  return { status: r.status, json: (await r.json()) as Record<string, any> };
+}
+
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+const invitesFor = (name: string) =>
+  db.select().from(onboardingInvites).where(like(onboardingInvites.email, address(name)));
+
+before(async () => {
+  const app = await createApp();
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, "127.0.0.1", resolve);
+  });
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  // The page's requests go to our server, and emails stay here.
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.startsWith("/")) return realFetch(base + url, init);
+    assert.ok(url.startsWith("https://api.resend.com"), url);
+    emails.push(String(init?.body));
+    return Response.json({ id: `mail-${emails.length}` });
+  };
+});
+
+after(async () => {
+  globalThis.fetch = realFetch;
+  const invites = await db.select().from(onboardingInvites).where(like(onboardingInvites.email, `%-${run}@example.org`));
+  const tokens = invites.map((i) => i.token);
+  if (tokens.length) {
+    await db.delete(emailEvents).where(inArray(emailEvents.inviteToken, tokens));
+    await db.delete(onboardingInvites).where(inArray(onboardingInvites.token, tokens));
+  }
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test("an agent reads which fields to fix, in words and as a list, and nothing is sent", async () => {
+  const r = await post({
+    ...body("fix"), person: { firstName: "Ana", email: "ana@example" }, about: "Kind.",
+    links: ["linkedin.com/in/ana", "my site"], proofOfWork: await proof(),
+  });
+  assert.equal(r.status, 400);
+  const email = "This needs to be a full email address, like ana@example.org.";
+  const link = "This isn't a web address we can read. Write it like https://example.org/ana.";
+  assert.deepEqual(r.json.fields, [
+    { field: "person.email", message: email },
+    { field: "about", message: "This is a little short. Use at least 40 characters." },
+    { field: "links.1", message: link },
+  ]);
+  assert.equal(
+    r.json.message,
+    `This introduction wasn't sent, because a few things need another look. person.email: ${email} about: This is a little short. Use at least 40 characters. links.1: ${link} Then send it again with a fresh proofOfWork. See GET /api/agents for the shape.`,
+  );
+  // The shape and the words from before, for agents that read these.
+  assert.deepEqual(r.json.issues, {
+    formErrors: [],
+    fieldErrors: {
+      person: ["Invalid email"], about: ["String must contain at least 40 character(s)"], links: ["Invalid url"],
+    },
+  });
+  assert.equal(emails.length, 0);
+});
+
+test("every other mistake has its own sentence", async () => {
+  const wrong = async (more: object) => (await post({ ...body("wrong"), ...more, proofOfWork: await proof() })).json.fields;
+  assert.deepEqual(await wrong({ agent: { name: " ", operator: null }, person: undefined, personAskedForThis: "yes" }), [
+    { field: "agent.name", message: "This is missing. Please add it." },
+    { field: "agent.operator", message: "This should be text. If it's optional, you can also leave it out." },
+    { field: "person", message: "This is missing. Please add it." },
+    { field: "personAskedForThis", message: "This has to be true. Please only introduce someone who asked you to." },
+  ]);
+  assert.deepEqual(await wrong({ agent: { name: "www.example.org" }, about: "a".repeat(4001), links: "example.org" }), [
+    { field: "agent.name", message: "Please leave links out of the agent's name." },
+    { field: "about", message: "This is too long. Keep it to 4,000 characters or fewer." },
+    { field: "links", message: "This should be a list. If it's optional, you can also leave it out." },
+  ]);
+  assert.deepEqual(await wrong({ links: ["a", "b", "c", "d", "e", "f"] }), [
+    { field: "links", message: "That's too many. Keep it to 5." },
+  ]);
+  for (const more of [{ about: `${about}\0` }, { hopes: "a\0b" }, { opportunity: "a\0b" }, { links: ["https://example.org/a\0b"] }]) {
+    const [problem, ...others] = await wrong(more);
+    assert.match(problem.message, /hidden character/, JSON.stringify(more));
+    assert.equal(others.length, 0);
+  }
+  // A number is not a page, and the limit counts what they wrote.
+  const problem = "This isn't a web address we can read. Write it like https://example.org/ana.";
+  assert.deepEqual(await wrong({ links: ["1.", "2024", "5551234", "3.5", "192.0.2.1"] }),
+    [0, 1, 2, 3, 4].map((n) => ({ field: `links.${n}`, message: problem })));
+  const long = (length: number) => "example.org/".padEnd(length, "a");
+  assert.deepEqual(await wrong({ links: [long(500), long(501)] }), [
+    { field: "links.1", message: "This is too long. Keep it to 500 characters or fewer." },
+  ]);
+  assert.equal(emails.length, 0);
+});
+
+test("without a fresh proof, an agent hears only that", async () => {
+  const used = await proof();
+  assert.equal((await post({ proofOfWork: used })).json.fields[0].field, "agent");
+  for (const proofOfWork of [undefined, "no", used]) {
+    const r = await post({ ...body("proof"), about: "", proofOfWork });
+    assert.equal(r.status, 400);
+    assert.match(r.json.message, /^Please include a fresh proofOfWork/);
+    assert.deepEqual(r.json.fields, [{ field: "proofOfWork", message: r.json.message }]);
+    assert.equal(r.json.issues, undefined);
+  }
+});
+
+test("links go through with or without https://, and as they were written", async () => {
+  const links = ["linkedin.com/in/ana", "https://example.org/a?b=c", "example.org:8080/cv", "HTTP://example.org", "bücher.example"];
+  const r = await post({ ...body("links"), links, proofOfWork: await proof() });
+  assert.equal(r.status, 202, JSON.stringify(r.json));
+  assert.deepEqual(Object.keys(r.json).sort(), ["expiresAt", "message", "status"]);
+  const [invite] = await invitesFor("links");
+  assert.ok(
+    invite!.researchSummary!.endsWith(
+      "Links:\n- https://linkedin.com/in/ana\n- https://example.org/a?b=c\n- https://example.org:8080/cv\n- HTTP://example.org\n- https://bücher.example",
+    ),
+    invite!.researchSummary!,
+  );
+  assert.equal(emails.length, 1);
+});
+
+test("the form says what to fix before it sends anything", () => {
+  assert.equal(checkIntroduction(form("ok")), null);
+  assert.equal(checkIntroduction(form("ok", { links: "a.org, b.org\nhttps://c.org; d.org/e,f e.org" })), null);
+  for (const links of ["1. a.org\n2. b.org\n3) c.org", "- a.org\n* b.org\n• c.org\n- d.org", "a.org/".padEnd(500, "a")]) {
+    assert.equal(checkIntroduction(form("ok", { links })), null, links);
+  }
+  assert.deepEqual(Object.keys(checkIntroduction(form("ok", { links: "a.org 2024" }))!.fields), ["links"]);
+  assert.deepEqual(checkIntroduction(emptyIntro)!.fields, {
+    agentName: "This is missing. Please add it.",
+    firstName: "This is missing. Please add it.",
+    email: "This needs to be a full email address, like ana@example.org.",
+    about: "This is a little short. Use at least 40 characters.",
+    asked: "Please only introduce someone who asked you to. If they did, tick this box.",
+  });
+  assert.deepEqual(checkIntroduction(form("ok", { links: "a.org b.org c.org d.org e.org f.org" }))!.fields, {
+    links: "That's too many. Keep it to 5.",
+  });
+  const web = "This isn't a web address we can read. Write it like https://example.org/ana.";
+  assert.deepEqual(checkIntroduction(form("ok", { links: "a.org linkedin ana@example.org" }))!.fields, {
+    links: `linkedin: ${web} ana@example.org: ${web}`,
+  });
+});
+
+test("the form sends an introduction, and passes on why one can't be sent", async (t) => {
+  const says = (message: string, fields = {}) => (e: unknown) => {
+    assert.ok(e instanceof IntroNotSent, String(e));
+    assert.deepEqual([e.message, e.fields], [message, fields]);
+    return true;
+  };
+  const before = emails.length;
+  assert.equal((await sendIntroduction(form("form", { links: "linkedin.com/in/ana," }))).status, "emailed_person");
+  assert.equal(emails.length, before + 1);
+  assert.ok((await invitesFor("form"))[0]!.researchSummary!.endsWith("- https://linkedin.com/in/ana"));
+  await assert.rejects(sendIntroduction(form("form")), (e: Error) => e instanceof IntroNotSent && /in the last day/.test(e.message));
+  // A field that the server refuses is named the same way, here from a page that didn't check first.
+  await assert.rejects(
+    sendIntroduction(form("form", { hopes: "a".repeat(1501) })),
+    says("This wasn't sent yet. Please check:", { hopes: "This is too long. Keep it to 1,500 characters or fewer." }),
+  );
+
+  const quickCheck = { algorithm: "SHA-256", challenge: sha256("salt0"), salt: "salt", maxnumber: 0, signature: "" };
+  const answers = (status: number, answer: string) =>
+    t.mock.method(globalThis, "fetch", async (input: string) =>
+      input === AGENT_INTRO_PATH ? new Response(answer, { status }) : Response.json(quickCheck));
+  const otherwise = "We couldn't send this introduction. Please try again in a moment.";
+  for (const [status, answer, message] of [
+    [400, '{"message":"x","fields":[{"field":"proofOfWork","message":"x"}]}', "The check behind this form ran out, so this wasn't sent. Please send it again."],
+    [400, '{"fields":[null,{"field":"constructor","message":"x"}]}', otherwise],
+    [200, "<html>Sign in to the Wi-Fi</html>", otherwise],
+    [500, "FUNCTION_INVOCATION_FAILED", otherwise],
+  ] as const) {
+    answers(status, answer);
+    await assert.rejects(sendIntroduction(form("form")), says(message));
+  }
+  t.mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  await assert.rejects(sendIntroduction(form("form")), { message: "We couldn't reach Sourceful. Check your connection, then try again." });
+});

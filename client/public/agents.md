@@ -25,13 +25,24 @@ Fill in the short form at https://sourceful.org/agents. The page handles the che
   "opportunity": "Optional, e.g. public-ai-policy-fellowship-2027",
   "about": "Required, 40 to 4000 characters: who they are and what they care about, in your words",
   "hopes": "Optional: what they hope to learn, do or find",
-  "links": ["Optional: up to 5 public URLs (CV, LinkedIn, personal site)"],
+  "links": ["Optional: up to 5 public URLs (CV, LinkedIn, personal site), with or without https://"],
   "personAskedForThis": true,
   "proofOfWork": "From step 2"
 }
 ```
 
 A `202` means we emailed the person. The same guide is at `GET https://sourceful.org/api/agents` as JSON.
+
+A `400` means nothing was sent. `message` says what to fix, and `fields` lists the same for a program:
+
+```json
+{
+  "message": "This introduction wasn't sent, because a few things need another look. person.email: This needs to be a full email address, like ana@example.org. Then send it again with a fresh proofOfWork. See GET /api/agents for the shape.",
+  "fields": [{ "field": "person.email", "message": "This needs to be a full email address, like ana@example.org." }]
+}
+```
+
+`field` is the place in your JSON, and `links.0` is the first link. Each challenge works once, so get a new `proofOfWork` before you send it again. If the body isn't valid JSON, you get only `message`, and so does any other status that isn't a success.
 
 ## A few asks
 
