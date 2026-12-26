@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
-import { eq, like, or } from "drizzle-orm";
+import { format } from "node:util";
+import { eq, like, or, sql } from "drizzle-orm";
 import type { InsertOnboardingInvite } from "@shared/schema";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
@@ -48,6 +49,7 @@ async function call(method: string, path: string, cookie = "", body?: unknown): 
     method,
     headers: { "Content-Type": "application/json", cookie },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
   });
   return {
     status: r.status,
@@ -128,6 +130,46 @@ async function unusableInvites(prefix: string) {
     },
     { validity: "not_found", count: undefined, token: `${prefix}-unknown-${run}` },
   ];
+}
+
+function applyInvite(cookie: string, inviteToken: string) {
+  return call("POST", "/api/onboarding/invite/apply", cookie, { inviteToken });
+}
+
+/** Holds the invite until every request has read it and is waiting to use it. */
+async function atOnce(token: string, requests: Array<() => Promise<Reply>>): Promise<Reply[]> {
+  let replies: Array<Promise<Reply>> = [];
+  await db.transaction(async (tx) => {
+    await tx.select().from(onboardingInvites).where(eq(onboardingInvites.token, token)).for("update");
+    replies = requests.map((send) => send());
+    for (let tries = 0; ; tries++) {
+      const { rows } = await db.execute<{ waiting: number }>(sql`
+        select count(*)::int as waiting from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock'`);
+      if (rows[0]!.waiting >= requests.length) return;
+      assert.ok(tries < 500, "the requests never met");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  });
+  return Promise.all(replies);
+}
+
+/** Makes the last step of applying this invite fail while `run` runs, and returns what was logged. */
+async function whileFailing(token: string, run: () => Promise<void>): Promise<string> {
+  const name = sql.identifier(`fails-${token}`);
+  const lines: string[] = [];
+  const realError = console.error;
+  console.error = (...args) => void lines.push(format(...args));
+  // The token is ours, and this statement takes no parameters.
+  await db.execute(sql`alter table onboarding_contexts add constraint ${name}
+    check (invite_token <> ${sql.raw(`'${token}'`)}) not valid`);
+  try {
+    await run();
+  } finally {
+    await db.execute(sql`alter table onboarding_contexts drop constraint ${name}`);
+    console.error = realError;
+  }
+  return lines.join("\n");
 }
 
 before(async () => {
@@ -438,6 +480,130 @@ test("finishing the interview keeps the invite, and counts it once", async () =>
     assert.equal(r.status, 200, validity);
     assert.deepEqual((await traces(user.id)).redemptions, [token], validity);
   }
+});
+
+test("an invite for one person sees them through to their workspace", async () => {
+  const token = await invite("one-person", { maxUses: 1 });
+  const { body: { user }, cookie } = await register("one-person", token);
+  assert.equal((await traces(user.id)).context?.onboardingStep, "authenticated_register");
+
+  const done = await call("POST", "/api/onboarding/graduate", cookie, { inviteToken: token });
+  assert.equal(done.status, 200);
+  const got = await traces(user.id);
+  assert.equal(got.context?.onboardingStep, "workspace_ready");
+  assert.deepEqual(got.redemptions, [token]);
+  assert.equal(await useCount(token), 1);
+});
+
+test("a one-person invite waits for the account with its address", async () => {
+  const token = await invite("waits", { maxUses: 1, email: address("awaited") });
+  const other = await register("somebody", token);
+  assert.match(other.body.inviteNotice, /another email address/);
+  assert.deepEqual(await traces(other.body.user.id), noTraces);
+  assert.equal(await useCount(token), 0);
+
+  const { body: { user }, cookie } = await register("awaited", token);
+  assert.equal((await call("POST", "/api/onboarding/graduate", cookie, { inviteToken: token })).status, 200);
+  assert.equal((await traces(user.id)).context?.onboardingStep, "workspace_ready");
+  assert.equal(await useCount(token), 1);
+  assert.deepEqual((await applyInvite(other.cookie, token)).body, { applied: false, validity: "exhausted_uses" });
+});
+
+test("an invite you already used stays yours until it's withdrawn", async () => {
+  const ways: Array<[string, Partial<InsertOnboardingInvite>]> = [
+    ["exhausted_uses", { maxUses: 1 }],
+    ["expired_time", { expiresAt: new Date(Date.now() - DAY) }],
+    ["revoked", { revokedAt: new Date() }],
+  ];
+  for (const [validity, ending] of ways) {
+    const token = await invite(`mine-${validity}`);
+    const { body: { user }, cookie } = await register(`mine-${validity}`, token);
+    const { cookie: stranger, body: { user: other } } = await register(`other-${validity}`);
+    await db.update(onboardingInvites).set(ending).where(eq(onboardingInvites.token, token));
+    const { context: before, ...given } = await traces(user.id);
+
+    const mine = await applyInvite(cookie, token);
+    const { context, ...kept } = await traces(user.id);
+    assert.deepEqual(kept, given, validity);
+    if (validity === "revoked") {
+      assert.deepEqual(mine.body, { applied: false, validity });
+      assert.deepEqual(context, before);
+    } else {
+      assert.equal(mine.body.applied, true, validity);
+      assert.equal(context?.onboardingStep, "invite_applied", validity);
+    }
+
+    const theirs = await applyInvite(stranger, token);
+    assert.deepEqual(theirs.body, { applied: false, validity });
+    assert.deepEqual(await traces(other.id), noTraces, validity);
+    assert.equal(await useCount(token), 1, validity);
+  }
+});
+
+test("a used-up invite doesn't bring back someone who was removed", async () => {
+  const token = await invite("removed", { maxUses: 1 });
+  const { body: { user }, cookie } = await register("removed", token);
+  await db.delete(organizationMembers).where(eq(organizationMembers.userId, user.id));
+  assert.equal((await applyInvite(cookie, token)).body.applied, true);
+  assert.deepEqual((await traces(user.id)).memberships, []);
+});
+
+test("two people at once can't both take the last use", async () => {
+  const token = await invite("last-use", { maxUses: 1 });
+  const people = [await register("quick"), await register("quicker")];
+  const replies = await atOnce(token, people.map((p) => () => applyInvite(p.cookie, token)));
+  assert.deepEqual(replies.map((r) => r.body.validity).sort(), ["exhausted_uses", "valid"]);
+  for (const [i, { body: { user } }] of people.entries()) {
+    const got = await traces(user.id);
+    if (replies[i]!.body.applied) assert.deepEqual(got.redemptions, [token]);
+    else assert.deepEqual(got, noTraces);
+  }
+  assert.equal(await useCount(token), 1);
+});
+
+test("two people using a shared invite at once both count", async () => {
+  const token = await invite("shared-at-once");
+  const people = [await register("both-one"), await register("both-two")];
+  const replies = await atOnce(token, people.map((p) => () => applyInvite(p.cookie, token)));
+  assert.deepEqual(replies.map((r) => r.body.applied), [true, true]);
+  assert.equal(await useCount(token), 2);
+});
+
+test("the same person using an invite twice at once counts once", async () => {
+  for (const maxUses of [1, 5]) {
+    const token = await invite(`twice-${maxUses}`, { maxUses });
+    const { body: { user }, cookie } = await register(`twice${maxUses}x`);
+    const replies = await atOnce(token, [1, 2].map(() => () => applyInvite(cookie, token)));
+    assert.deepEqual(replies.map((r) => r.body.applied), [true, true]);
+    const got = await traces(user.id);
+    assert.deepEqual(got.redemptions, [token]);
+    assert.deepEqual(got.memberships, [`${orgId} member`]);
+    assert.deepEqual(got.edges, [`${ids.inviter} invite null`]);
+    assert.equal(await useCount(token), 1);
+  }
+});
+
+test("an invite that fails halfway leaves the account, and can be used again", async () => {
+  const token = await invite("halfway", { maxUses: 1 });
+  let r!: Reply;
+  const logged = await whileFailing(token, async () => {
+    r = await register("halfway", token);
+    await assertAccount("halfway", r);
+    assert.deepEqual(await traces(r.body.user.id), noTraces);
+    assert.equal(await useCount(token), 0);
+    assert.equal((await signIn("halfway", token)).status, 200);
+  });
+  assert.match(logged, /register.*the invite wasn't applied.*23514/);
+  assert.match(logged, /login.*the invite wasn't applied.*23514/);
+  for (const personal of [address("halfway"), "example.org", r.body.user.id, token, "Person"]) {
+    assert.ok(!logged.includes(personal), "the log says nothing about the person");
+  }
+
+  assert.equal((await signIn("halfway", token)).status, 200);
+  const got = await traces(r.body.user.id);
+  assert.deepEqual(got.redemptions, [token]);
+  assert.deepEqual(got.memberships, [`${orgId} member`]);
+  assert.equal(await useCount(token), 1);
 });
 
 test("a member can invite someone, see that they came, and close the invite", async () => {
