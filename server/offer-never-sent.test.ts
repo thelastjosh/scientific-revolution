@@ -38,6 +38,7 @@ function useMail(settings: Record<string, string>) {
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
+const { countMatchmaking, loadRunsWithOffers } = await import("./matchmaking/metrics-service");
 const {
   communicationEvents, emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, organizations, users,
 } = await import("@shared/schema");
@@ -187,6 +188,8 @@ for (const [what, settings, status] of certain) {
     assert.equal(r.status, 200, r.text);
     assert.ok(r.json.matchmaking.pendingProposal);
     assert.equal((await accept(mails.at(-1)!.token)).status, 200);
+    const { totals, rates } = countMatchmaking(await loadRunsWithOffers(eq(matchmakingRuns.taskId, id)));
+    assert.deepEqual([totals.proposeRuns, totals.proposals, totals.unsentProposals, rates.acceptRate], [2, 1, 1, 1], "what admins read");
   });
 }
 

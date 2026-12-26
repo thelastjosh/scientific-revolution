@@ -14,8 +14,11 @@ function titleAt(path: string) {
 }
 
 test("every route has a title, and every title a route", () => {
-  const routes = [...read("src/App.tsx").matchAll(/<Route path="([^"]+)"/g)].map(([, path]) => path);
+  const app = read("src/App.tsx");
+  const routes = [...app.matchAll(/<Route path="([^"]+)"/g)].map(([, path]) => path);
   assert.deepEqual(Object.keys(PAGE_TITLES).sort(), routes.sort());
+  // Catches a route written another way, which the line above doesn't see. The one without a path is "Page not found".
+  assert.equal(app.match(/<Route\b/g)?.length, routes.length + 1, 'write routes as <Route path="...">');
 });
 
 test("the page that arrives before any code runs is called Sourceful", () => {
