@@ -516,10 +516,11 @@ export function HomeChatPanel({
         inviteToken: inviteProfile?.token ?? inviteToken ?? null,
       });
       if (inviteProfile?.token) {
-        await applyInvite({
+        const { message } = await applyInvite({
           inviteToken: inviteProfile.token,
           onboardingStep: "workspace_ready",
         });
+        if (message) toast({ title: "Your invite wasn't added", description: message, duration: 20_000 });
       }
       navigate("/dashboard");
     } catch (e) {

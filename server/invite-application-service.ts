@@ -10,6 +10,15 @@ import { getDb } from "./db";
 import { evaluateInviteValidity } from "./invite-lifecycle-service";
 import type { OnboardingInvite } from "@shared/schema";
 
+const OTHER_ADDRESS =
+  "This invite was sent to another email address, so we haven't added it to this account. Use the account with that address, or ask for an invite to this one.";
+
+/** An invite sent to one address is for the account with that address. Without an address, it's for whoever has the link. */
+function isFor(invite: OnboardingInvite, userEmail: string): boolean {
+  const address = invite.email?.trim().toLowerCase();
+  return !address || address === userEmail.trim().toLowerCase();
+}
+
 export async function applyInviteContextToUser(input: {
   inviteToken: string;
   userId: string;
@@ -60,6 +69,19 @@ export async function applyInviteContextToUser(input: {
   const validity = evaluateInviteValidity(invite);
   if (!invite || validity !== "valid") {
     return { applied: false as const, validity, invite: null };
+  }
+  if (!isFor(invite, input.userEmail)) {
+    const joinedBefore = await db
+      .select({ id: inviteRedemptions.id })
+      .from(inviteRedemptions)
+      .where(and(eq(inviteRedemptions.inviteToken, invite.token), eq(inviteRedemptions.redeemerUserId, input.userId)))
+      .limit(1);
+    return {
+      applied: false as const,
+      validity: "other_address" as const,
+      invite: null,
+      message: joinedBefore[0] ? undefined : OTHER_ADDRESS,
+    };
   }
 
   let existingRedemption: Array<{ id: string }> = [];

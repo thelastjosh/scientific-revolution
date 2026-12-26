@@ -14,6 +14,11 @@ import {
   register as apiRegister,
   type PublicUser,
 } from "@/lib/auth-api";
+import { toast } from "@/hooks/use-toast";
+
+function sayWhyNoInvite(notice?: string) {
+  if (notice) toast({ title: "Your invite wasn't added", description: notice, duration: 20_000 });
+}
 
 type AuthContextValue = {
   user: PublicUser | null;
@@ -53,8 +58,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const login = useCallback(async (email: string, password: string, inviteToken?: string | null) => {
-    const { user: u } = await apiLogin(email, password, inviteToken);
+    const { user: u, inviteNotice } = await apiLogin(email, password, inviteToken);
     setUser(u);
+    sayWhyNoInvite(inviteNotice);
   }, []);
 
   const register = useCallback(
@@ -64,8 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       lastName: string;
       password: string;
     }) => {
-      const { user: u } = await apiRegister(payload);
+      const { user: u, inviteNotice } = await apiRegister(payload);
       setUser(u);
+      sayWhyNoInvite(inviteNotice);
     },
     [],
   );

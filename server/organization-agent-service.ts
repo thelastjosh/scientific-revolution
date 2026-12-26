@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { organizationAgents, organizations } from "@shared/schema";
 import { getDb } from "./db";
@@ -104,6 +104,16 @@ export async function updateAgentStatus(id: string, status: AgentStatus) {
   return row ?? null;
 }
 
+/** How the last message to a working agent went. Switching agents on and off is an admin's choice, so that stays as it is. */
+export async function noteDelivery(id: string, status: "active" | "degraded") {
+  const db = getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db
+    .update(organizationAgents)
+    .set({ status, updatedAt: new Date() })
+    .where(and(eq(organizationAgents.id, id), inArray(organizationAgents.status, ["active", "degraded"])));
+}
+
 export async function rotateSigningSecret(organizationId: string) {
   const db = getDb();
   if (!db) throw new Error("Database is not configured");
@@ -121,6 +131,7 @@ export async function rotateSigningSecret(organizationId: string) {
   return row;
 }
 
+/** A sign of life brings back an agent we had trouble reaching. It doesn't switch one on. */
 export async function touchHeartbeat(organizationId: string) {
   const db = getDb();
   if (!db) return;
@@ -128,7 +139,7 @@ export async function touchHeartbeat(organizationId: string) {
     .update(organizationAgents)
     .set({
       lastHeartbeatAt: new Date(),
-      status: "active",
+      status: sql`case when ${organizationAgents.status} = 'degraded' then 'active' else ${organizationAgents.status} end`,
       updatedAt: new Date(),
     })
     .where(eq(organizationAgents.organizationId, organizationId));

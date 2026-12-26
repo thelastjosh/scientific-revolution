@@ -1,6 +1,6 @@
 import { signNetworkBody } from "./network-agent/hmac";
 import type { DispatchEnvelope } from "./network-agent/contract";
-import { getAgentByOrganizationId, updateAgentStatus } from "./organization-agent-service";
+import { getAgentByOrganizationId, noteDelivery } from "./organization-agent-service";
 
 function normalizeBaseUrl(url: string): string {
   return url.replace(/\/+$/, "");
@@ -43,17 +43,17 @@ export async function dispatchToOrgAgent(
     });
     const text = await res.text();
     if (!res.ok) {
-      await updateAgentStatus(agent.id, "degraded").catch(() => {});
+      await noteDelivery(agent.id, "degraded").catch(() => {});
       return {
         ok: false,
         reason: `upstream_${res.status}`,
         status: res.status,
       };
     }
-    await updateAgentStatus(agent.id, "active").catch(() => {});
+    await noteDelivery(agent.id, "active").catch(() => {});
     return { ok: true, status: res.status, bodySnippet: text.slice(0, 200) };
   } catch (e) {
-    await updateAgentStatus(agent.id, "degraded").catch(() => {});
+    await noteDelivery(agent.id, "degraded").catch(() => {});
     return {
       ok: false,
       reason: e instanceof Error ? e.message : "fetch_failed",
