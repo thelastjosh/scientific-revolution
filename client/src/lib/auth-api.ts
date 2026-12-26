@@ -42,13 +42,14 @@ export async function login(
   email: string,
   password: string,
   inviteToken?: string | null,
+  toldWhoReads?: boolean,
 ): Promise<SignedIn> {
   const res = await reached(
     fetch("/api/auth/login", {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, inviteToken: inviteToken ?? null }),
+      body: JSON.stringify({ email, password, inviteToken: inviteToken ?? null, toldWhoReads }),
     }),
   );
   return userFrom(res, "We couldn't sign you in. Please try again in a moment.");
@@ -60,6 +61,8 @@ export async function register(payload: {
   lastName: string;
   password: string;
   inviteToken?: string | null;
+  /** The form showed the invite's `whoWillRead`. Never say so if it didn't: it puts them on the reviewers' list. */
+  toldWhoReads?: boolean;
 }): Promise<SignedIn> {
   const res = await reached(
     humanCheckedFetch("/api/auth/register", {

@@ -28,12 +28,14 @@ const registerSchema = z.object({
   firstName: nameField,
   lastName: nameField,
   inviteToken: z.string().max(128).nullable().optional(),
+  toldWhoReads: z.boolean().optional(),
 });
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
   inviteToken: z.string().max(128).nullable().optional(),
+  toldWhoReads: z.boolean().optional(),
 });
 
 /** One answer for every sign-in that doesn't work, whether or not we know the address. */
@@ -61,10 +63,10 @@ function publicUser(u: Awaited<ReturnType<typeof storage.getUser>>) {
 /** An invite that can't be applied never costs someone their account. They can use it again later. Returns what to tell them, if anything. */
 async function applyInvite(
   user: { id: string; email: string },
-  rawToken: string | null | undefined,
+  came: { inviteToken?: string | null; toldWhoReads?: boolean },
   onboardingStep: "authenticated_register" | "authenticated_login",
 ): Promise<string | undefined> {
-  const inviteToken = normalizeInviteToken(rawToken);
+  const inviteToken = normalizeInviteToken(came.inviteToken);
   if (!inviteToken) return;
   try {
     const { message } = await applyInviteContextToUser({
@@ -72,6 +74,7 @@ async function applyInvite(
       userId: user.id,
       userEmail: user.email,
       onboardingStep,
+      toldWhoReads: came.toldWhoReads,
     });
     return message;
   } catch (e) {
@@ -109,7 +112,7 @@ export function registerAuthRoutes(app: Express): void {
         });
         const token = await signSessionToken(user.id);
         setSessionCookie(res, token);
-        const inviteNotice = await applyInvite(user, parsed.data.inviteToken, "authenticated_register");
+        const inviteNotice = await applyInvite(user, parsed.data, "authenticated_register");
         res.status(201).json({ user: publicUser(user), inviteNotice });
       } catch (e) {
         next(e);
@@ -142,7 +145,7 @@ export function registerAuthRoutes(app: Express): void {
         await tried.worked();
         const token = await signSessionToken(account.id);
         setSessionCookie(res, token);
-        const inviteNotice = await applyInvite(account, parsed.data.inviteToken, "authenticated_login");
+        const inviteNotice = await applyInvite(account, parsed.data, "authenticated_login");
         res.json({ user: publicUser(account), inviteNotice });
       } catch (e) {
         next(e);

@@ -15,6 +15,21 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - If we can't apply your invite, you still get your account and stay signed in. Open your invite link and sign in again to pick it up later.
 - New tests check each of these on every change.
 
+## December 26, 2026 · On the reviewers' list once you know who reads it
+
+**Where it came from.** Josh Tan looked at who would be on the fellowship reviewers' list, and asked us to tell people first. Someone an AI agent introduced earlier joined before our page said that reviewers read about them.
+
+**What we weighed.**
+
+- *A date or a note.* We could have picked a day and listed everyone who joined after it. But a day says nothing about what someone read. So the page says when it has told someone, we note that as they join, and the list goes by that note.
+- *How to get on it.* The fellowship's page already asks people who are signed in if they want to join the list. That question is for them too, so a yes is all it takes.
+
+**What changed.**
+
+- People an agent introduced are on the list if the page told them who reads their profile before they joined. That's above the button to create an account or log in.
+- Everyone else who used such a link isn't on it, for example because they joined earlier or were signed in already. If they open the fellowship's page, it asks them, and they're on the list after a yes.
+- The help beside profile.md and the interviewer say so too.
+
 ## December 26, 2026 · Invites and agents that do what they say
 
 **Where it came from.** Josh Tan asked for a closer look at invites and at the agents that organizations connect, after the latest round of automatic tests.
@@ -120,7 +135,7 @@ We checked this in Chromium, with the keyboard and with what the browser hands t
 
 **What changed.**
 
-- People introduced for the fellowship are on the reviewers' list once they join through their link, also those who did before today. Someone who came in both ways is listed once, with the earlier date.
+- People introduced for the fellowship are on the reviewers' list once they join through their link. Someone who came in both ways is listed once, with the earlier date.
 - The CSV has a new last column, "introduced_by_ai_agent".
 - The email, the page where you create your account or log in, the box for the text about you, the help beside profile.md and the interviewer all say who can read what.
 - An agent can write "policy-fellowship" with a dash too. Before, we didn't recognize that as the fellowship.
