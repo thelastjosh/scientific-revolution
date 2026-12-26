@@ -2,6 +2,17 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · PDF CVs can be read on the live site
+
+**Where it came from.** After putting the latest version live, we tried a made-up CV on sourceful.org. The Word file was read. The PDF wasn't, although the same PDF worked on our own machines.
+
+**What we weighed.** The PDF library loads one of its files only while it's reading. Our host packs the files it sees being used, so it left that one out. We could switch to another library, but this one reads PDFs well. So we name the missing file in the host's settings.
+
+**What changed.**
+
+- You can upload a PDF CV on the live site.
+- A test checks that the file we name is still there, in case the library moves it.
+
 ## December 26, 2026 · A personal invite sees you all the way through
 
 **Where it came from.** While writing the tests for the way in, we read the code behind invites closely. An invite made for one person counted as used up the moment they signed up, so it had stopped working by the time they reached their workspace, and that last step was never written down.
