@@ -20,17 +20,17 @@ export function PageChange({ children }: { children: ReactNode }) {
     const visit = (visitsRef.current += 1);
     // Once a browser is done loading, it says the name of the page it has by then.
     if (visit === 1 || document.readyState !== "complete") return;
-    const focused = document.activeElement;
-    const nowhere = !focused || focused === document.body || focused === nameRef.current;
-    if (nowhere) setName({ title, visit });
-    // Something on the page, or a message above it, has the focus already and keeps it.
-    else announce(title);
+    setName({ title, visit });
   };
 
-  // A screen reader reads out what gets the focus.
   useLayoutEffect(() => {
-    nameRef.current?.focus({ preventScroll: true });
-  }, [name]);
+    if (!name) return;
+    const focused = document.activeElement;
+    // A screen reader reads out what gets the focus.
+    if (!focused || focused === document.body) nameRef.current?.focus({ preventScroll: true });
+    // Something on the page, or a message above it, has the focus already and keeps it.
+    else announce(name.title);
+  }, [name, announce]);
 
   return (
     <>
