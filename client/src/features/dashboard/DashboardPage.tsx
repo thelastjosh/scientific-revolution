@@ -27,7 +27,7 @@ import { AgentOfferPanel } from "./AgentOfferPanel";
 import { ConnectorsPane } from "./ConnectorsPane";
 import { TaskChoicesList } from "./TaskChoicesList";
 import { NO_CHOICES, hasWorkToLose, startingOrganization, taskChoices } from "./task-choices";
-import { unconfirmedReplyText } from "./unconfirmed-reply";
+import { confirmedReplyText, replyLine, unconfirmedReplyText } from "./unconfirmed-reply";
 import { waitingText } from "./waiting-text";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
 
@@ -560,7 +560,7 @@ export default function DashboardPage() {
                     className={cn(
                       DASH_BTN,
                       "w-full text-left border p-3 justify-start rounded-none",
-                      unconfirmedReplyText(t.history) && "flex-col items-start",
+                      replyLine(t.history) && "flex-col items-start",
                       selectedTaskId === t.id
                         ? cn("border-foreground bg-secondary/40 shadow-sm", CHOSEN)
                         : "border-border",
@@ -570,8 +570,8 @@ export default function DashboardPage() {
                     <p className="text-xs text-muted-foreground uppercase tracking-widest mt-1">
                       {t.status}
                     </p>
-                    {unconfirmedReplyText(t.history) ? (
-                      <p className="text-xs mt-1">A reply came that we couldn't confirm</p>
+                    {replyLine(t.history) ? (
+                      <p className="text-xs mt-1">{replyLine(t.history)}</p>
                     ) : null}
                   </button>
                 ))}
@@ -1029,7 +1029,7 @@ function TaskEditor({
   const deliveryChannels =
     notifyEmail.trim().length > 0 ? [{ kind: "email" as const, address: notifyEmail.trim() }] : [];
 
-  const unconfirmedReply = unconfirmedReplyText(task.history);
+  const replyNotes = [confirmedReplyText(task.history), unconfirmedReplyText(task.history)].filter(Boolean);
   const matchmaking = matchmakingQuery.data;
   const canSubmitForMatching =
     task.status === "draft" &&
@@ -1059,9 +1059,9 @@ function TaskEditor({
           </>
         ) : null}
       </p>
-      {unconfirmedReply ? (
-        <p className="border border-border bg-secondary/20 px-3 py-2 text-[10px] text-foreground">{unconfirmedReply}</p>
-      ) : null}
+      {replyNotes.map((note) => (
+        <p key={note} className="border border-border bg-secondary/20 px-3 py-2 text-[10px] text-foreground">{note}</p>
+      ))}
       {task.status === "draft" && matchmaking ? (
         <div className="border border-border bg-secondary/20 px-3 py-2 text-[10px] space-y-1">
           {matchmaking.lastOffer ? (

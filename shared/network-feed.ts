@@ -10,7 +10,6 @@ export interface Task {
   rawSourceDoc?: string | null;
   extractedBy?: string | null;
   deliveryChannels: { kind: string; address: string; state?: string }[];
-  externalRefs: { system: string; id: string }[];
   history: Record<string, unknown>[];
   createdAt: string;
   updatedAt: string;

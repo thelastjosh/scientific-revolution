@@ -4,7 +4,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 ## December 26, 2026 · Every job beside someone's time off is kept
 
-**Where it came from.** The last review of "Personal news isn't a task" found a sentence that says three things: "Ana will take Friday off, so the slides need sending and Bo will cover the desk." We found Bo's job, and the slides disappeared without a word.
+**Where it came from.** The last review of "Your time off isn't a task", further down, found a sentence that says three things: "Ana will take Friday off, so the slides need sending and Bo will cover the desk." We found Bo's job, and the slides disappeared without a word.
 
 **What we weighed.**
 
@@ -14,8 +14,52 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What changed.**
 
 - That sentence now gives two tasks: Bo's, and "Take Friday off, so the slides need sending", unticked and without an owner, for you to look at.
-- A question after time off ("who will cover the desk?") is kept as well, and so are some jobs in everyday words ("but will attend the course on Monday").
+- A question ("who will cover the desk?") or a reminder ("don't forget the bins") after time off is kept as well, and so are some jobs in everyday words ("but will attend the course on Monday").
 - When two people are away and that's all it says, nothing is listed.
+
+## December 26, 2026 · The open tab on the admin page stays readable
+
+**Where it came from.** Looking over the new Record tab (see "Admins can read their own record", further down). The open tab on the admin page is white on black, but with the mouse over it, it turned nearly white and its name disappeared. Every tab did it, and it was there before the Record tab.
+
+**What we weighed.**
+
+- *A new hover color, or none.* The open tab could have had a hover color of its own. But clicking it again does nothing, so now it keeps its colors, as the open tab on the dashboard does.
+- *High contrast mode.* We checked there too, and found that nothing showed which tab was open, and that only a thin change of border color showed where the keyboard was. That mode leaves out background colors, so the open tab gets a thicker border there, and the tab you've reached with the keyboard gets an outline.
+
+**What changed.**
+
+- You can read the name of the open tab with the mouse over it, while you press it, and when you reach it with the keyboard, in light and dark colors.
+- In high contrast mode, you can see which tab is open, and more clearly which one the keyboard is on.
+- Screen readers now say which tab is the current one.
+
+## December 26, 2026 · One description of a task
+
+**Where it came from.** Building "They wrote back", just below. Four places in our code each wrote out what a task looks like to its owner, so every change to the page meant four edits that had to match.
+
+**What we weighed.**
+
+- *A list of what goes in, or of what stays out.* We list what goes in. When we start keeping something new about a task, it reaches the page only if someone adds it for the page.
+- *How far to trim.* Fields that nothing on the page reads are the ones to drop, but we kept the plain facts about a task, such as when it was made, since they're likely to be shown one day.
+
+**What changed.**
+
+- The dashboard, the task list, and making or saving a task all describe a task the same way, from one place in the code.
+- That description is trimmed to what the page uses. The page looks and works as it did, and what we store is the same.
+
+## December 26, 2026 · They wrote back
+
+**Where it came from.** The review of "We tell you when a reply came that we couldn't confirm", a few entries below. If someone's first reply couldn't be confirmed and they wrote again, the task's owner kept reading about the first one, and nothing said that a good one had arrived.
+
+**What we weighed.**
+
+- *How long the first note stays.* We could have kept it for good, since that reply is still unconfirmed. But its job is to get you to ask the person, and once they've written back there's nothing left to ask. If another reply comes later that we can't confirm, the note returns, about that one only.
+- *What to show of the reply.* When it came, and the name we have for the person if they took the task on through Sourceful. The subject and the words stay out: they were written in an email, not for this page. The note says so, so you don't go looking for them.
+
+**What changed.**
+
+- When a reply comes from the person your task went to, the task says so and when, with their name if we have it. The task list has a short line too.
+- The note about a reply we couldn't confirm goes away once a confirmed one comes after it.
+- The task's history, as your browser gets it, keeps to the same few things: that a reply came, when, the name we have and which mail service brought it.
 
 ## December 26, 2026 · Admins can read their own record
 

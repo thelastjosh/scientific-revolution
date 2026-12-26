@@ -120,7 +120,7 @@ async function setStatus(id: string, status: "draft" | "open") {
     method: "PUT", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify({ status }),
   });
   assert.equal(r.status, 200);
-  return (await r.json() as { task: { history: { kind: string }[]; externalRefs: { id: string }[] } }).task;
+  return (await r.json() as { task: { history: { kind: string }[] } }).task;
 }
 
 async function stored(id: string) {
@@ -145,7 +145,6 @@ test("opening a task keeps a note of both the email and the Telegram message", a
   assert.deepEqual(await stored(id), { kinds, refs });
   // The answer to the owner's browser says the same.
   assert.deepEqual(answer.history.map((h) => h.kind), kinds);
-  assert.equal(answer.externalRefs.length, 2);
 
   const reply = await applyInboundTaskEmailReply({
     provider: "resend", externalEmailId: `reply-${run}`, from: address("helper"), senderConfirmed: true,
@@ -172,6 +171,54 @@ test("what someone else notes while a message goes out stays too", async () => {
     refs: ["other:during_email", `resend:handoff:mail-${run}-1`, "other:during_telegram", "telegram:handoff:1"],
   });
 });
+
+test("every answer describes a task in the same few fields", async () => {
+  const id = await newTask();
+  await setStatus(id, "open");
+  const reply = {
+    provider: "resend" as const, externalEmailId: `same-${run}`, from: address("helper"), senderConfirmed: true,
+    subject: "Re: Task", bodyText: "Happy to", bodyHtml: null, messageIdForThread: `same-${run}`,
+    recipientAddresses: mails[0]!.reply_to,
+  };
+  // Mail services may deliver the same message more than once.
+  await applyInboundTaskEmailReply(reply);
+  await applyInboundTaskEmailReply(reply);
+  const kinds = ["handoff_email_sent", "handoff_telegram_sent", "email_reply_received"];
+  const refs = [`resend:handoff:mail-${run}-1`, "telegram:handoff:1", `resend:inbound:same-${run}`];
+  assert.deepEqual(await stored(id), { kinds, refs });
+
+  const call = async (method: string, path: string, body?: object) => {
+    const r = await fetch(base + path, {
+      method, headers: { "Content-Type": "application/json", cookie }, body: body && JSON.stringify(body),
+    });
+    assert.ok(r.ok, `${method} ${path}: ${r.status}`);
+    return await r.json() as { task: Sent; tasks: Sent[] };
+  };
+  const mine = (tasks: Sent[]) => tasks.find((t) => t.id === id)!;
+  const answers = {
+    dashboard: mine((await call("GET", "/api/dashboard")).tasks),
+    list: mine((await call("GET", "/api/tasks")).tasks),
+    saved: (await call("PUT", `/api/tasks/${id}`, { title: "Task" })).task,
+    created: (await call("POST", "/api/tasks", { title: "Task", description: "Task", organizationId: orgId })).task,
+  };
+  for (const [name, task] of Object.entries(answers)) {
+    assert.deepEqual(Object.keys(task).sort(), [
+      "assigneeUserId", "createdAt", "deliveryChannels", "description", "extractedBy", "history", "id",
+      "organizationId", "ownerUserId", "rawSourceDoc", "sourceSessionId", "status", "title", "updatedAt",
+    ], name);
+    if (name === "created") continue;
+    assert.deepEqual(task.history.map((h) => [h.kind, Object.keys(h).sort().join()]), [
+      ["handoff_email_sent", "at,kind,provider"],
+      ["handoff_telegram_sent", "at,kind"],
+      ["email_reply_received", "at,kind,provider"],
+    ], name);
+  }
+
+  // Saving from the page leaves what is stored alone.
+  assert.deepEqual(await stored(id), { kinds, refs });
+});
+
+type Sent = { id: string; history: Record<string, unknown>[] };
 
 /** Starts `change` while another request is halfway through adding a note, then lets that one finish. */
 async function duringANote(id: string, change: () => Promise<unknown>) {
