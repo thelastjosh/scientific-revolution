@@ -1093,6 +1093,16 @@ We first divided the waiting time equally. In a test, that cut off a reply after
 
 **What changed.** The team can choose a backup interviewer for the web and email. The interview stays within the same time limit. The setup notes now show where each mail service should send replies, and the server says what's missing at startup without printing private settings.
 
+## December 25, 2026 · Connect Telegram with a tap
+
+**Where it came from.** After we added email interviews, the organizers wanted people to be able to start in a direct message too. Telegram could already send a task, but first we asked each person to look up their chat ID.
+
+**What we weighed.** We tried keeping the box for that number alongside a link. A mistyped number could send a task to someone else. When you tap Start, the bot can tell which chat is yours, so we took the box out. We kept sign-up on the web so you can read over the conversation before you join.
+
+**What changed.** Choose **Connect Telegram** in Connectors and tap **Start**. The dashboard lets you know when you're connected. If the organizers turn on interviews, newcomers can share a CV in a private chat and follow a private link to finish on Sourceful within seven days.
+
+**What we caught in review.** Replying to a task started an interview, so the bot now points connected members back to the dashboard. It also tells newcomers when a CV needs to be a PDF or DOCX up to 4 MiB. People who connected earlier can still disable or disconnect Telegram before the new tables are in place.
+
 ## December 25, 2026 · We say when an organization already has an agent
 
 **Where it came from.** The review of "Error messages on the admin side" (the network pages) tried to register a second agent for an organization. The answer was "Please try again in a moment", which would never have worked.

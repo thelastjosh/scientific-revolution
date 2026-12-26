@@ -87,9 +87,7 @@ export const telegramAdapter: ConnectorAdapter = {
       "",
       task.description.trim(),
       "",
-      templates.firstContactEmail.replyExpectation,
-      "",
-      "Note: replying in Telegram is not connected yet — use Sail workspace or email if configured.",
+      "Open your Sourceful dashboard to follow up. Replies here won’t reach your task contact.",
       "",
       `Task ID: ${task.id}`,
     ];

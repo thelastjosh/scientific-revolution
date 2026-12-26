@@ -20,5 +20,5 @@ Shared orchestration (CRUD, test send, task handoff) lives in `connector-service
 
 ## Telegram (reference)
 
-- Env: `TELEGRAM_BOT_TOKEN`
-- Credential: `{ "chatId": "<numeric>" }`
+- [Set up the bot and webhook](../../README.md#connectors-telegram) before linking new accounts.
+- Only the verified webhook saves `{ "chatId": "<numeric>" }` after the person taps Start in a private chat.
