@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AuthError } from "./AuthError";
 
 /**
  * Takes the place of the page while its person is signed out. The page stays as it was underneath
@@ -65,14 +66,7 @@ export function SignInAgain({
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            {error ? (
-              <p
-                role="alert"
-                className="text-sm font-medium text-destructive rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2"
-              >
-                {error}
-              </p>
-            ) : null}
+            {error ? <AuthError message={error} /> : null}
             <div className="space-y-2">
               <Label htmlFor="again-email">Email</Label>
               <Input

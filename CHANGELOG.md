@@ -2,6 +2,23 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Plain words when signing in doesn't work
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Trying the sign-in page with a wrong password, we read "Invalid credentials", once on the form and once more in a small pop-up. That's a machine's way of saying it, and a screen reader said it twice.
+
+**What we weighed.**
+
+- *One answer for everyone.* The words are the same for every address, so they can't be used to find out who has an account. That's why they also say that you can create one.
+- *What we can't offer yet.* There is no way to reset a password today, so the message doesn't hint at one.
+- *Read out once.* We could announce the message or move to it. Moving to it does both: it is read out, it's in view on a phone, and on the sign-in page the next Tab takes you to your email.
+
+**What changed.**
+
+- You read: "That email and password don't go together. Check both for typing mistakes, then try again. If you don't have an account yet, you can create one."
+- It's the same on the sign-in page, when you're asked to sign in again, and in the interview.
+- Every problem with signing in or creating an account shows once, on the form, and what you typed stays.
+- In the interview, a message about signing in goes away when you switch to creating an account, and the other way round.
+
 ## December 26, 2026 · An offer email says who it's from, and until when it counts
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the email that offers someone a task, we saw that it began with "We think you may be a good fit" and never said who "we" are. If you told us your story weeks ago, you could easily take it for spam. It also gave the last day as "2026-12-27", which for some people was the wrong day.

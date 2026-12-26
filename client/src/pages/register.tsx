@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { useHistoryState } from "wouter/use-browser-location";
+import { AuthError } from "@/features/auth/AuthError";
 import { useAuth } from "@/features/auth/auth-context";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -38,13 +39,7 @@ export default function RegisterPage() {
       });
       toast({ title: "Account created" });
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Registration failed";
-      setSubmitError(message);
-      toast({
-        variant: "destructive",
-        title: message,
-      });
+      setSubmitError(err instanceof Error ? err.message : "Registration failed");
     } finally {
       setPending(false);
     }
@@ -62,14 +57,7 @@ export default function RegisterPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            {submitError ? (
-              <p
-                role="alert"
-                className="text-sm font-medium text-destructive rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2"
-              >
-                {submitError}
-              </p>
-            ) : null}
+            {submitError ? <AuthError message={submitError} /> : null}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="firstName">First name</Label>

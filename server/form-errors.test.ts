@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
+import { getRounds } from "bcryptjs";
 import { eq, like } from "drizzle-orm";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
@@ -11,6 +12,8 @@ assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local d
 Object.assign(process.env, { HUMAN_CHECK: "off", SESSION_SECRET: randomBytes(32).toString("hex") });
 
 const { createApp } = await import("./app");
+const { hashPassword } = await import("./auth");
+const { NOBODYS_HASH } = await import("./auth-routes");
 const { getDb } = await import("./db");
 const { networkTasks, users } = await import("@shared/schema");
 const { fetchMe, login, register } = await import("../client/src/lib/auth-api");
@@ -108,9 +111,35 @@ test("making an account says what to fix", async () => {
     says("Password is too long. Keep it to 128 characters or fewer. First name is too long. Keep it to 50 characters or fewer."),
   );
   await assert.rejects(login("al@example", "whatever"), says("Check your email address."));
-  // Written for the person already.
-  await assert.rejects(login(amara.email, "wrong password"), says("Invalid credentials"));
   await assert.rejects(register(amara), /^Error: We can't create a new account with that email\./);
+});
+
+test("a sign-in that doesn't work says what to check, the same for every address", async () => {
+  const ask = async (email: string) => {
+    const started = performance.now();
+    const r = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: "wrong password" }),
+    });
+    return { status: r.status, body: await r.text(), ms: performance.now() - started };
+  };
+  const nobody = `nobody-${run}@example.org`;
+  const known = [await ask(amara.email), await ask(amara.email), await ask(amara.email)];
+  const unknown = [await ask(nobody), await ask(nobody), await ask(nobody)];
+  for (const { status, body } of [...known, ...unknown]) {
+    assert.equal(status, 401);
+    assert.equal(body, known[0].body);
+  }
+  const quickest = (answers: { ms: number }[]) => Math.min(...answers.map((a) => a.ms));
+  assert.ok(quickest(unknown) > quickest(known) / 2, `${quickest(unknown)} ms and ${quickest(known)} ms`);
+  assert.equal(getRounds(NOBODYS_HASH), getRounds(await hashPassword("anything")));
+  await assert.rejects(
+    login(nobody, "wrong password"),
+    says(
+      "That email and password don't go together. Check both for typing mistakes, then try again. If you don't have an account yet, you can create one.",
+    ),
+  );
 });
 
 test("a chat message or a document says what to fix", async () => {
