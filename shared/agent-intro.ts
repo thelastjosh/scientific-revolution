@@ -115,10 +115,8 @@ export function agentIntroProblems(error: z.ZodError): AgentIntroProblem[] {
 export type AgentIntroInput = z.infer<typeof agentIntroSchema>;
 
 export type AgentIntroResult = {
-  status: "emailed_person" | "dry_run";
+  status: "accepted" | "dry_run";
   message: string;
-  /** When the person's link stops working. */
-  expiresAt: string;
 };
 
 export const AGENT_INTRO_LINK_DAYS = 14;

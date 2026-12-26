@@ -39,7 +39,9 @@ function agentGuide() {
         },
       },
     ],
-    whatHappensNext: `We email the person a private link that works for ${AGENT_INTRO_LINK_DAYS} days. When they open it, our interviewer sees your notes and checks them with the person. You won't receive the link, and one introduction per person per day is enough.`,
+    whatHappensNext: `We email the person a private link that works for ${AGENT_INTRO_LINK_DAYS} days. When they open it, our interviewer sees your notes and checks them with the person. You won't receive the link. One introduction per person per day is enough: if an agent already introduced them in the last day, we don't send another email, and the notes that came first are the ones we keep.`,
+    ifItWorked:
+      "A 202 means we have your introduction. The answer is the same whether we're emailing them now or an agent already introduced them in the last day. It takes a few seconds. Please ask them to look for an email from Sourceful. If they can't find one, you can introduce them again in a day.",
     ifSomethingNeedsFixing:
       "A 400 means nothing was sent. message says what to fix, and fields lists it as [{ field, message }], where field is the place in your JSON, e.g. person.email, or links.0 for the first link. Then send it again with a fresh proofOfWork, because each challenge works once. If the body isn't valid JSON, you get only message.",
     please: [
@@ -77,7 +79,7 @@ export function registerAgentRoutes(app: Express): void {
     }
     try {
       const out = await createAgentIntroduction(parsed.data);
-      res.status(out.status === "emailed_person" ? 202 : 200).json(out);
+      res.status(out.status === "accepted" ? 202 : 200).json(out);
     } catch (e) {
       if (e instanceof AgentIntroError) {
         return res.status(e.status).json({ message: e.message });

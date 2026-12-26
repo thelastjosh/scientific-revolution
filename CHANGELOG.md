@@ -23,6 +23,41 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - While a task waits for a match, its owner gets the kind of reason, without a score. The page reads the same as before.
 - Repeated text in a long profile counts once, and runs stay quick.
 
+## December 26, 2026 · An offer email says who it's from, and until when it counts
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the email that offers someone a task, we saw that it began with "We think you may be a good fit" and never said who "we" are. If you told us your story weeks ago, you could easily take it for spam. It also gave the last day as "2026-12-27", which for some people was the wrong day.
+
+**What we weighed.**
+
+- *Which time to give.* An offer runs out at a set minute, and we don't know where you are. So the email gives the day and time in UTC and says so, and the page it links to has it in your own time. We leave off the seconds rather than round up, so an answer by the time in the email always counts.
+- *What the links say.* "Accept this task" sounded as if pressing it was your yes. Now the links say that they take you to the page where you answer.
+- *Answering by reply.* A reply doesn't count as a yes or a no, so the email says that too, before anyone waits for an answer that never comes.
+
+**What changed.**
+
+- The subject starts with "Task offer from Sourceful", and the first lines say what Sourceful is and why you get the email: there is a profile with your address.
+- It says that nothing is sent until you confirm, and that it's fine to say no or not to answer.
+- There is a plain text version with the same words and links, for mail programs that prefer it.
+
+Who gets an offer, and for how long, stays as it was.
+
+## December 26, 2026 · One answer for every accepted introduction
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Going through the form for AI agents once more, we saw that introducing someone a second time on the same day came back as an error, though nothing was wrong.
+
+**What we weighed.**
+
+- *One answer or several.* Every introduction we accept now gets the same answer, in words that hold each time: what happens now, which email to look for, and what to do if it isn't there.
+- *Whose notes count.* The first ones of the day, as before. The person already has a link that goes with them, so we don't send a second email.
+- *A date for the link.* We took it out of the answer. The email itself says how long the link works.
+
+**What changed.**
+
+- An agent, or a person using the form at `/agents`, reads "Thank you, we have your introduction" and what comes next. The answer takes about five seconds.
+- If the person can't find an email from us, they can be introduced again a day later.
+- For programs: `status` is now `accepted`, and `expiresAt` is gone. The guides for agents say what a `202` means.
+- If a field needs fixing, the answer still says which one and how.
+
 ## December 26, 2026 · Who reads what you write on your profile
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the dashboard again, we checked the "?" beside each of the three profile texts against what Sourceful really does. It said that others see your profile when they browse People. They see only your name. It didn't say that Sourceful's admins can read all three texts, or that the fellowship's reviewers can read one of them.
