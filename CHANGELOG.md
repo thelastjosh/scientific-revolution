@@ -8,6 +8,8 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What we weighed.** Trying another model on the same account can help on a busy day. It can't help when the credit runs out. A second service could answer then, but it would see the person's conversation, including anything they shared from a CV. So the team running Sourceful chooses whether to use one.
 
+We first divided the waiting time equally. In a test, that cut off a reply after six seconds when it only needed seven. Now a quick refusal leaves the next interviewer more time to answer.
+
 **What changed.** The team can choose a backup interviewer for the web and email. The interview stays within the same time limit. The setup notes now show where each mail service should send replies, and the server says what's missing at startup without printing private settings.
 
 ## December 26, 2026 · The dashboard, by ear and in high contrast

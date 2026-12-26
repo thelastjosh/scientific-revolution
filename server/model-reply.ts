@@ -3,7 +3,7 @@ import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resource
 import { ForThePerson } from "./errors";
 
 /** Two tries have to fit in the 60 seconds a request may take on Vercel, or people get no message at all. */
-type Patience = { tries: number; msPerTry: number };
+type Patience = { tries: number; msPerTry: number; deadline?: number };
 const PATIENCE: Patience = { tries: 2, msPerTry: 25_000 };
 const PAUSE_MS = 500;
 
@@ -35,6 +35,12 @@ function mayPass(e: unknown): boolean {
   return e instanceof APIError && (e.status === 408 || e.status === 429 || Number(e.status) >= 500);
 }
 
+function timeLeft(msPerTry: number, deadline = Infinity): number {
+  const ms = Math.min(msPerTry, Math.floor(deadline - performance.now()));
+  if (ms <= 0) throw new TooSlow("it took too long");
+  return ms;
+}
+
 /** Ask the model for its next message, as text. */
 export async function askModel(params: MessageCreateParamsNonStreaming, patience = PATIENCE): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
@@ -43,7 +49,7 @@ export async function askModel(params: MessageCreateParamsNonStreaming, patience
   const client = new Anthropic({ apiKey, maxRetries: 0 });
   for (let left = patience.tries - 1; ; left--) {
     // Covers the whole try, reading the answer included.
-    const signal = AbortSignal.timeout(patience.msPerTry);
+    const signal = AbortSignal.timeout(timeLeft(patience.msPerTry, patience.deadline));
     try {
       const response = await client.messages.create(params, { signal });
       const block = response.content.find((b) => b.type === "text");
@@ -64,8 +70,25 @@ function chatBackup() {
   const model = process.env.FALLBACK_MODEL_NAME?.trim();
   if (!endpoint || !key || !model || !URL.canParse(endpoint)) return;
   const url = new URL(endpoint);
+  if (url.username || url.password) return;
   const local = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (url.protocol === "https:" || local) return { url, key, model };
+}
+
+export function warnAboutModelBackups(primary: string) {
+  const problems: string[] = [];
+  const alternate = process.env.ANTHROPIC_FALLBACK_MODEL?.trim();
+  if (alternate !== undefined && (!alternate || alternate === primary || !process.env.ANTHROPIC_API_KEY?.trim())) {
+    problems.push("ANTHROPIC_FALLBACK_MODEL needs a different model and an ANTHROPIC_API_KEY");
+  }
+  const settings = ["FALLBACK_MODEL_API_URL", "FALLBACK_MODEL_API_KEY", "FALLBACK_MODEL_NAME"];
+  if (settings.some(name => process.env[name] !== undefined) && !chatBackup()) {
+    const missing = settings.filter(name => !process.env[name]?.trim());
+    problems.push(missing.length
+      ? `The second provider needs ${missing.join(", ")}`
+      : "FALLBACK_MODEL_API_URL needs an HTTPS endpoint without embedded credentials");
+  }
+  if (problems.length) console.warn(`[interview] Check the backup settings. ${problems.join(". ")}.`);
 }
 
 async function askChatCompletions(
@@ -104,10 +127,14 @@ async function askInterviewer(params: MessageCreateParamsNonStreaming, patience 
   const backup = chatBackup();
   if (!useAlternate && !backup) return askModel(params, patience);
 
-  const attempts = patience.tries + Number(useAlternate) + (backup ? 1 : 0);
-  const msPerTry = Math.floor(patience.msPerTry * patience.tries / attempts);
+  // Reserve a few seconds for each backup if a call stalls. A quick failure leaves
+  // all its unused time for the next model, up to the usual per-try limit.
+  const { tries, msPerTry } = patience;
+  const deadline = performance.now() + tries * msPerTry + (tries - 1) * PAUSE_MS;
+  const reserve = Math.min(3_000, msPerTry / 3);
+  const anthropicDeadline = deadline - (backup ? reserve : 0);
   try {
-    return await askModel(params, { tries: patience.tries, msPerTry });
+    return await askModel(params, { tries, msPerTry, deadline: anthropicDeadline - (useAlternate ? reserve : 0) });
   } catch (e) {
     // A second model on the same account can't help with billing or credentials.
     const accountProblem = e instanceof APIError && (
@@ -116,14 +143,14 @@ async function askInterviewer(params: MessageCreateParamsNonStreaming, patience 
     if (useAlternate && !accountProblem) {
       logModelFailure("interview", e);
       try {
-        return await askModel({ ...params, model: alternate }, { tries: 1, msPerTry });
+        return await askModel({ ...params, model: alternate }, { tries: 1, msPerTry, deadline: anthropicDeadline });
       } catch (other) {
         e = other;
       }
     }
     if (!backup) throw e;
     logModelFailure("interview", e);
-    return askChatCompletions(params, backup, msPerTry);
+    return askChatCompletions(params, backup, timeLeft(msPerTry, deadline));
   }
 }
 

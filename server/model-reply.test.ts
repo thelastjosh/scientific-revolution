@@ -37,7 +37,7 @@ const realError = console.error;
 const realLog = console.log;
 const logged: string[] = [];
 
-type Answer = { status: number; body: unknown; wait?: string } | { stall: string } | "hang up";
+type Answer = { status: number; body: unknown; wait?: string; delayMs?: number } | { stall: string } | "hang up";
 let answer: Answer;
 let asked = 0;
 const backupsByModel = new Map<string, Answer>();
@@ -66,7 +66,8 @@ const failure = (status: number, type: string, message: string): Answer => ({
   status,
   body: { type: "error", error: { type, message: `${message} ${said}` }, request_id: `req_${run}` },
 });
-const reply = (text: string | null): Answer => ({
+const reply = (text: string | null, delayMs = 0): Answer => ({
+  delayMs,
   status: 200,
   body: {
     id: "msg", type: "message", role: "assistant", model: "stand-in", stop_reason: "end_turn", stop_sequence: null,
@@ -115,7 +116,7 @@ before(async () => {
     asked++;
     let sent = "";
     req.on("data", (chunk) => (sent += chunk));
-    req.on("end", () => {
+    req.on("end", async () => {
       const { model, system, messages, max_tokens } = JSON.parse(sent);
       heard = messages;
       calls.push({
@@ -126,6 +127,7 @@ before(async () => {
       const result = backupsByModel.get(model) ?? answer;
       if (result === "hang up") return void req.socket.destroy();
       if ("stall" in result) return void (result.stall && res.write(result.stall));
+      if (result.delayMs) await new Promise(resolve => setTimeout(resolve, result.delayMs));
       res.writeHead(result.status, {
         "Content-Type": "application/json", "request-id": `req_${run}`, ...(result.wait && { "retry-after": result.wait }),
       });
@@ -291,25 +293,32 @@ test("a link still gives a simple profile when the model can't help", async () =
   assert.match(logged.join("\n"), /\[link profile\].*out of credit/);
 });
 
-function backups() {
+function backups(delayMs = 0) {
   Object.assign(process.env, {
     ANTHROPIC_FALLBACK_MODEL: "alternate",
     FALLBACK_MODEL_API_URL: process.env.ANTHROPIC_BASE_URL + "/v1/chat/completions",
     FALLBACK_MODEL_API_KEY: "backup-key",
     FALLBACK_MODEL_NAME: "compatible",
   });
-  backupsByModel.set("compatible", { status: 200, body: { choices: [{ message: { role: "assistant", content: " Welcome! " } }] } });
+  backupsByModel.set("compatible", { status: 200, delayMs, body: { choices: [{ message: { role: "assistant", content: " Welcome! " } }] } });
 }
 
-test("email interviews use the backup only when the primary cannot answer", async () => {
+test("a seven-second email reply fits the 18-second limit without contacting either backup", async () => {
   const { advanceInterview } = await import("./onboarding-chat");
-  const ask = () => advanceInterview(null, [{ role: "user", content: said }]);
   backups();
-  answer = reply("Hi!");
-  assert.equal((await ask()).reply, "Hi!");
+  answer = reply("Hi!", 7_000);
+  const result = await advanceInterview(null, [{ role: "user", content: said }]);
+  assert.equal(result.reply, "Hi!");
+  assert.deepEqual(calls.map(c => c.model), ["primary"]);
+});
+
+test("after an immediate credit refusal the email backup has time for a seven-second reply", async () => {
+  const { advanceInterview } = await import("./onboarding-chat");
+  backups(7_000);
   answer = noCredit;
-  assert.equal((await ask()).reply, "Welcome!");
-  assert.deepEqual(calls.map(c => c.model), ["primary", "primary", "compatible"]);
+  const result = await advanceInterview(null, [{ role: "user", content: said }]);
+  assert.equal(result.reply, "Welcome!");
+  assert.deepEqual(calls.map(c => c.model), ["primary", "compatible"]);
 });
 
 test("out of credit, the interview goes straight to the configured chat endpoint with the same conversation", async () => {
@@ -381,4 +390,47 @@ test("a partial configuration never forwards an interview", async () => {
   answer = noCredit;
   assertKind(await interview(), /back in the box/, "incomplete backup");
   assert.deepEqual(calls.map(c => c.model), ["primary"]);
+});
+
+test("the primary and both backups share one deadline even if every reply stalls", async () => {
+  backups();
+  answer = { stall: "" };
+  backupsByModel.set("compatible", { stall: '{"choices":' });
+  const { modelReply } = await import("./model-reply");
+  const start = performance.now();
+  await assert.rejects(modelReply("interview", "Sorry", {
+    model: "primary", max_tokens: 640, messages: [{ role: "user", content: said }],
+  }, { tries: 1, msPerTry: 1_500 }), { message: "Sorry", status: 503 });
+  assert.ok(performance.now() - start < 2_250, "one shared budget, allowing for scheduling");
+  assert.deepEqual(calls.map(c => c.model), ["primary", "alternate", "compatible"]);
+});
+
+test("startup names incomplete or invalid backup settings without their values", async t => {
+  const { warnAboutModelBackups } = await import("./model-reply");
+  const warn = t.mock.method(console, "warn", () => {});
+  const check = () => warnAboutModelBackups("primary");
+  check();
+  backups();
+  check();
+  assert.equal(warn.mock.callCount(), 0);
+
+  delete process.env.FALLBACK_MODEL_API_KEY;
+  process.env.ANTHROPIC_FALLBACK_MODEL = "primary";
+  check();
+  assert.equal(warn.mock.callCount(), 1);
+  const warning = warn.mock.calls[0].arguments.join(" ");
+  assert.match(warning, /ANTHROPIC_FALLBACK_MODEL/);
+  assert.match(warning, /FALLBACK_MODEL_API_KEY/);
+  assert.doesNotMatch(warning, /primary|compatible|127\.0\.0\.1/);
+
+  for (const url of ["invalid-address", "http://private.example.org", "https://user:pass@private.example.org"]) {
+    backups();
+    process.env.FALLBACK_MODEL_API_URL = url;
+    warn.mock.resetCalls();
+    check();
+    assert.equal(warn.mock.callCount(), 1);
+    const output = warn.mock.calls[0].arguments.join(" ");
+    assert.match(output, /FALLBACK_MODEL_API_URL.*HTTPS/);
+    assert.doesNotMatch(output, /private|invalid-address|backup-key|compatible|user:pass/);
+  }
 });

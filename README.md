@@ -13,6 +13,8 @@ Set `ANTHROPIC_API_KEY` for the usual interviewer. Leave the settings below unse
 - Set `ANTHROPIC_FALLBACK_MODEL` to try a different Anthropic model once after the usual attempts fail. We skip that step when the account is out of credit or access is denied.
 - To try another provider last, set all three of `FALLBACK_MODEL_API_URL` (the full HTTPS Chat Completions endpoint, including the path), `FALLBACK_MODEL_API_KEY` and `FALLBACK_MODEL_NAME`. **Choose a provider you trust with the full interview.** This sends the instructions and conversation, which may include a CV excerpt, to that provider. Workspace chat and link lookups stay with Anthropic.
 
+Before enabling a second provider, test the exact model and endpoint with a sample conversation. The request uses `max_tokens` to limit reply length. Choose a model that accepts it. Models that require `max_completion_tokens` instead won't work here.
+
 ## Email interviews (optional)
 
 **On Vercel, use these exact webhook paths.** The `/internal/` routes only work when running Express directly.
