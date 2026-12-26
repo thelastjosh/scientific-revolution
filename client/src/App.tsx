@@ -1,4 +1,5 @@
-import { Switch, Route } from "wouter";
+import { useLayoutEffect } from "react";
+import { Redirect, Route, Switch } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
@@ -11,14 +12,16 @@ import Fellowship from "@/pages/fellowship";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
 import { UiExperimentsProvider } from "@/features/experiments/ui-experiments-context";
-import { AuthProvider } from "@/features/auth/auth-context";
+import { AuthProvider, useAuth } from "@/features/auth/auth-context";
 import { RequireAuth } from "@/features/auth/RequireAuth";
-import { lazyPage, PageLoader } from "@/lib/lazy-page";
+import { SignedOutOnly } from "@/features/auth/SignedOutOnly";
+import { lazyPage } from "@/lib/lazy-page";
+import { PageChange } from "@/lib/page-change";
+import { usePageTitle } from "@/lib/page-titles";
 
 // The first conversation and signing in come with the first download. Everything else is fetched
 // when someone opens it.
 const Dashboard = lazyPage(() => import("@/pages/dashboard"));
-const Dossier = lazyPage(() => import("@/pages/dossier"));
 const PublicProfile = lazyPage(() => import("@/pages/public-profile"));
 const Admin = lazyPage(() => import("@/pages/admin"));
 const MatchOffer = lazyPage(() => import("@/pages/match-offer"));
@@ -35,21 +38,54 @@ function DashboardRoute() {
   );
 }
 
+function AdminRoute() {
+  return (
+    <RequireAuth>
+      <Admin />
+    </RequireAuth>
+  );
+}
+
+function FellowshipReviewRoute() {
+  return (
+    <RequireAuth>
+      <FellowshipReview />
+    </RequireAuth>
+  );
+}
+
+/**
+ * Names the browser tab after the page. It sits outside the pages, so the name is right while one is
+ * still on its way, and there is only ever one: pages don't add a <title> of their own.
+ */
+function PageTitle() {
+  const page = usePageTitle();
+  const { askToSignIn } = useAuth();
+  const title = askToSignIn ? "Sign in again" : page;
+
+  useLayoutEffect(() => {
+    document.title = `${title} · Sourceful`;
+  }, [title]);
+
+  return null;
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/"><Home /></Route>
-      <Route path="/login" component={Login} />
-      <Route path="/register" component={Register} />
+      <Route path="/login"><SignedOutOnly><Login /></SignedOutOnly></Route>
+      <Route path="/register"><SignedOutOnly><Register /></SignedOutOnly></Route>
       <Route path="/dashboard" component={DashboardRoute} />
-      <Route path="/dossier" component={Dossier} />
+      {/* A page we no longer have. Old links to it open the dashboard. */}
+      <Route path="/dossier"><Redirect to="/dashboard" replace /></Route>
       <Route path="/profile" component={Profile} />
       <Route path="/node/:id" component={PublicProfile} />
       <Route path="/match/offer/:token" component={MatchOffer} />
       <Route path="/publicai/policy-fellowship" component={Fellowship} />
-      <Route path="/publicai/policy-fellowship/review" component={FellowshipReview} />
+      <Route path="/publicai/policy-fellowship/review" component={FellowshipReviewRoute} />
       <Route path="/agents" component={Agents} />
-      <Route path="/admin" component={Admin} />
+      <Route path="/admin" component={AdminRoute} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -62,9 +98,10 @@ function App() {
         <AuthProvider>
           <TooltipProvider delayDuration={100}>
             <Toaster />
-            <PageLoader>
+            <PageTitle />
+            <PageChange>
               <Router />
-            </PageLoader>
+            </PageChange>
             <Analytics />
           </TooltipProvider>
         </AuthProvider>

@@ -1,31 +1,17 @@
-import { and, asc, eq } from "drizzle-orm";
-import { chatMessages, chatSessions, networkTasks, users } from "@shared/schema";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import type { TaskMatchmakingStatus } from "@shared/matchmaking";
+import { chatMessages, chatSessions, matchmakingRuns, networkTasks, users } from "@shared/schema";
 import type { WorkspaceChatMessage } from "@shared/network-feed";
+import { replyLine } from "../client/src/features/dashboard/unconfirmed-reply";
+import { isAdminUser } from "./admin-access";
 import { getDb } from "./db";
-import { assertUserOrganizationMember } from "./task-organization";
+import { getTaskMatchmakingStatus } from "./matchmaking/runner";
+import type { AssistantTask, WorkspaceContext } from "./prompts/workspace";
+import { assertUserOrganizationMember, visibleTaskHistory } from "./task-organization";
 import { completeWorkspaceReply } from "./workspace-chat-reply";
 
-export function extractTasksFromRawDoc(raw: string): Array<{ title: string; description: string }> {
-  const lines = raw
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const candidates = lines
-    .filter((l) => /^(-|\*|\d+[\.\)])\s+/.test(l) || /TODO|task|action/i.test(l))
-    .slice(0, 8);
-  if (candidates.length === 0) {
-    return [
-      {
-        title: "Review source document",
-        description: raw.slice(0, 600),
-      },
-    ];
-  }
-  return candidates.map((line, i) => ({
-    title: line.replace(/^(-|\*|\d+[\.\)])\s+/, "").slice(0, 120),
-    description: `Extracted from source line ${i + 1}.`,
-  }));
-}
+/** How many tasks the assistant hears about, so that what we send stays small however many there are. */
+export const TASKS_FOR_ASSISTANT = 20;
 
 export async function graduateOnboardingToWorkspace(input: {
   userId: string;
@@ -92,6 +78,69 @@ export async function graduateOnboardingToWorkspace(input: {
   };
 }
 
+/** How matching goes for a draft, in the words of DashboardPage.tsx. */
+export function matchNotes({ latestRun, pendingProposal, waitingForMatch, lastOffer }: TaskMatchmakingStatus): string[] {
+  const last = {
+    expired: "The last offer ran out before we got an answer.",
+    declined: "The last offer was turned down.",
+    accepted: "Someone said yes to the last offer.",
+  };
+  const notes = lastOffer ? [last[lastOffer]] : [];
+  if (pendingProposal) return [...notes, "Match offer pending"];
+  if (waitingForMatch) return [...notes, "Waiting for a match."];
+  if (lastOffer) return notes;
+  return [latestRun ? "We looked for a match, but no offer went out." : "Not yet submitted for matching."];
+}
+
+/** The person's own newest tasks and how many they have, with no more about each than their page shows. */
+async function tasksForAssistant(userId: string): Promise<Pick<WorkspaceContext, "tasks" | "taskCounts">> {
+  const db = getDb()!;
+  const [rows, counts] = await Promise.all([
+    db
+      .select({
+        id: networkTasks.id,
+        title: networkTasks.title,
+        status: networkTasks.status,
+        history: networkTasks.history,
+        createdAt: networkTasks.createdAt,
+      })
+      .from(networkTasks)
+      .where(eq(networkTasks.ownerUserId, userId))
+      .orderBy(desc(networkTasks.createdAt), desc(networkTasks.id))
+      .limit(TASKS_FOR_ASSISTANT),
+    db
+      .select({ status: networkTasks.status, n: count() })
+      .from(networkTasks)
+      .where(eq(networkTasks.ownerUserId, userId))
+      .groupBy(networkTasks.status)
+      .orderBy(networkTasks.status),
+  ]);
+
+  // Most drafts were never submitted, so ask once which ones were.
+  const drafts = rows.filter((t) => t.status === "draft").map((t) => t.id);
+  const submitted = drafts.length
+    ? await db
+        .selectDistinct({ id: matchmakingRuns.taskId })
+        .from(matchmakingRuns)
+        .where(inArray(matchmakingRuns.taskId, drafts))
+    : [];
+  const matching = new Map(
+    await Promise.all(submitted.map(async ({ id }) => [id, await getTaskMatchmakingStatus(id)] as const)),
+  );
+  const never: TaskMatchmakingStatus = { latestRun: null, pendingProposal: null, waitingForMatch: false, lastOffer: null };
+
+  const tasks = rows.map(({ id, title, status, history, createdAt }): AssistantTask => {
+    const reply = replyLine(visibleTaskHistory(history, status));
+    return {
+      title,
+      status,
+      createdAt,
+      notes: [...(reply ? [reply] : []), ...(status === "draft" ? matchNotes(matching.get(id) ?? never) : [])],
+    };
+  });
+  return { tasks, taskCounts: Object.fromEntries(counts.map(({ status, n }) => [status, n])) };
+}
+
 export async function sendWorkspaceMessage(input: {
   userId: string;
   sessionId: string;
@@ -110,28 +159,12 @@ export async function sendWorkspaceMessage(input: {
     throw err;
   }
 
-  const session = rows[0]!;
-
-  const [userRows, taskRows] = await Promise.all([
+  const [userRows, tasks] = await Promise.all([
     db.select().from(users).where(eq(users.id, input.userId)).limit(1),
-    db
-      .select({ title: networkTasks.title })
-      .from(networkTasks)
-      .where(eq(networkTasks.ownerUserId, input.userId))
-      .orderBy(asc(networkTasks.createdAt))
-      .limit(20),
+    tasksForAssistant(input.userId),
   ]);
   const user = userRows[0];
   const userName = user ? `${user.firstName} ${user.lastName}`.trim() : "the user";
-
-  const insertedUser = await db
-    .insert(chatMessages)
-    .values({
-      sessionId: input.sessionId,
-      role: "user",
-      content: input.content,
-    })
-    .returning();
 
   const historyRows = await db
     .select()
@@ -140,38 +173,47 @@ export async function sendWorkspaceMessage(input: {
     .orderBy(asc(chatMessages.createdAt));
 
   const assistantText = await completeWorkspaceReply(
-    historyRows.map((m) => ({
-      role: m.role as "user" | "assistant",
-      content: m.content,
-    })),
+    [
+      ...historyRows.map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      })),
+      { role: "user", content: input.content },
+    ],
     {
       userName,
-      activeIntent: session.activeIntent,
-      taskTitles: taskRows.map((t) => t.title),
+      isAdmin: !!user && isAdminUser(user),
+      now: new Date(),
+      ...tasks,
     },
   );
 
-  const insertedAssistant = await db
-    .insert(chatMessages)
-    .values({
-      sessionId: input.sessionId,
-      role: "assistant",
-      content: assistantText,
-    })
-    .returning();
+  // Both are saved only once there is a reply. Until then the words are still in the person's box,
+  // and a copy kept here would be there twice after they try again.
+  const [savedUser, savedAssistant] = await db.transaction(async (tx) => {
+    const save = async (role: "user" | "assistant", content: string) => {
+      const [row] = await tx
+        .insert(chatMessages)
+        // The default, now(), stands still inside a transaction, and messages are read in order of time.
+        .values({ sessionId: input.sessionId, role, content, createdAt: sql`clock_timestamp()` })
+        .returning();
+      return row!;
+    };
+    return [await save("user", input.content), await save("assistant", assistantText)];
+  });
 
   return {
     userMessage: {
-      id: insertedUser[0]!.id,
+      id: savedUser.id,
       role: "user",
-      content: insertedUser[0]!.content,
-      createdAt: insertedUser[0]!.createdAt.toISOString(),
+      content: savedUser.content,
+      createdAt: savedUser.createdAt.toISOString(),
     } satisfies WorkspaceChatMessage,
     assistantMessage: {
-      id: insertedAssistant[0]!.id,
+      id: savedAssistant.id,
       role: "assistant",
-      content: insertedAssistant[0]!.content,
-      createdAt: insertedAssistant[0]!.createdAt.toISOString(),
+      content: savedAssistant.content,
+      createdAt: savedAssistant.createdAt.toISOString(),
     } satisfies WorkspaceChatMessage,
   };
 }

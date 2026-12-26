@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useRoute } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-context";
+import { returnHere } from "@/features/auth/return-to";
 import { fetchMe } from "@/lib/auth-api";
 import { fetchDashboard } from "@/lib/dashboard-api";
 import type { FellowshipPerson } from "@shared/fellowship-pilot";
@@ -82,7 +83,6 @@ async function loadPerson(id: string, viewerId: string): Promise<Person | null> 
 function Page({ children }: { children: ReactNode }) {
   return (
     <main className="min-h-screen p-6 bg-background text-foreground font-mono">
-      <title>Profile · Sourceful</title>
       <meta name="robots" content="noindex" />
       <div className="max-w-3xl mx-auto space-y-6">{children}</div>
     </main>
@@ -133,10 +133,10 @@ export default function PublicProfile() {
     return (
       <Notice
         title="Sign in to see this profile"
-        text="Profiles are only for people with an account. Once you're signed in, open this link again."
+        text="Profiles are only for people with an account. Once you're signed in, we'll bring you back here."
       >
         <Button asChild className={btnCls}>
-          <Link href="/login">Sign in</Link>
+          <Link href="/login" state={returnHere()}>Sign in</Link>
         </Button>
       </Notice>
     );

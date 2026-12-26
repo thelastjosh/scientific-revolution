@@ -4,7 +4,6 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { HOME_OPENING_MESSAGE_VARIANTS } from "@shared/onboarding-opening";
 import {
-  adminEvents,
   channelCredentials,
   networkTasks,
   organizations,
@@ -35,18 +34,20 @@ import { logFailure } from "./errors";
 import { storage } from "./storage";
 import {
   createTaskFromDraft,
-  extractTasksFromRawDoc,
   graduateOnboardingToWorkspace,
   sendWorkspaceMessage,
 } from "./workspace-chat-service";
-import { isAdminUser } from "./admin-access";
+import { draftFromDocument } from "./task-extraction";
+import { isAdminUser, requireRole } from "./admin-access";
+import { recordChange, recordRead } from "./admin-events";
+import { safe } from "./auth-middleware";
 import {
   createInvite,
   evaluateInviteValidity,
   listInvitesForCreator,
   revokeInvite,
 } from "./invite-lifecycle-service";
-import { applyInviteContextToUser } from "./invite-application-service";
+import { applyInviteContextToUser, inviteFor, inviteForPage } from "./invite-application-service";
 import { sendInviteEmail, sendOnboardingFollowUpEmail } from "./email/onboarding-email-service";
 import { registerResendInboundWebhook } from "./email/resend-inbound-webhook";
 import { registerAgentMailInboundWebhook } from "./email/agentmail-inbound-webhook";
@@ -55,12 +56,17 @@ import { sendConnectorHandoffsIfNeeded } from "./connectors/task-handoff-service
 import { sendAdminTest } from "./connectors/connector-service";
 import { registerConnectorRoutes } from "./connector-routes";
 import { extractCvText } from "./onboarding-cv-service";
+import { limitReading } from "./reading-limit";
 import { registerNetworkRoutes } from "./network-routes";
+import { registerAgentOfferRoutes } from "./agent-offer-routes";
+import { stopOfferIfOver } from "./agent-offer-service";
 import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
+import { registerRecordRoutes } from "./routes/record-routes";
+import { registerRoleRoutes } from "./routes/role-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
 import { registerAgentRoutes } from "./routes/agent-routes";
 import { registerHumanCheckRoutes } from "./human-check";
-import { assertUserOrganizationMember, mayInviteInto, visibleTaskHistory } from "./task-organization";
+import { assertUserOrganizationMember, isOrganizationMember, mayInviteInto, taskForOwner } from "./task-organization";
 import {
   adminSendTestEmail,
   adminSendTestWorkspaceMessage,
@@ -184,25 +190,6 @@ const adminMemberContactPatchSchema = z.object({
   phoneNumber: z.string().max(40).nullable().optional(),
 });
 
-async function assertAdmin(req: Request): Promise<void> {
-  if (!req.userId) {
-    const err = new Error("Sign in required");
-    (err as { status?: number }).status = 401;
-    throw err;
-  }
-  const user = await storage.getUser(req.userId);
-  if (!user) {
-    const err = new Error("User not found");
-    (err as { status?: number }).status = 401;
-    throw err;
-  }
-  if (!isAdminUser(user)) {
-    const err = new Error("Admin role required");
-    (err as { status?: number }).status = 403;
-    throw err;
-  }
-}
-
 function toIsoOrNull(value: unknown): string | null {
   if (!value) return null;
   if (value instanceof Date) return value.toISOString();
@@ -220,6 +207,7 @@ function maskCredentialRef(ref: string | null | undefined): string {
 export async function registerRoutes(app: Express): Promise<void> {
   // First, so the human check runs before the routes it guards.
   registerHumanCheckRoutes(app);
+  app.use(["/api/onboarding/cv/extract", "/api/onboarding/profile-from-link"], limitReading());
   registerAgentRoutes(app);
   registerAuthRoutes(app);
 
@@ -238,6 +226,8 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(401).json({ message: "User not found" });
     }
     const data = await getDashboardBundle(user);
+    // Admins get everyone's address and bio here. Members get names.
+    if (data.isAdmin) await recordRead(req.userId, "dashboard_people_read");
     res.setHeader("Cache-Control", "private, no-store");
     res.json(data);
   });
@@ -288,24 +278,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           : undefined,
         openingMessage: openingMessageFromInvite(invite),
         inviteValidity,
-        inviteFirstName: invite?.firstName?.trim() ?? null,
-        inviteProfile: invite
-          ? {
-              token: invite.token,
-              creatorUserId: invite.creatorUserId ?? null,
-              organizationId: invite.organizationId ?? null,
-              inviterRelationshipLabel: invite.inviterRelationshipLabel ?? null,
-              inviterContextSummary: invite.inviterContextSummary ?? null,
-              maxUses: invite.maxUses ?? null,
-              useCount: invite.useCount ?? 0,
-              expiresAt: invite.expiresAt?.toISOString() ?? null,
-              revokedAt: invite.revokedAt?.toISOString() ?? null,
-              firstName: invite.firstName ?? null,
-              email: invite.email ?? null,
-              description: invite.description ?? null,
-              researchSummary: invite.researchSummary ?? null,
-            }
-          : null,
+        ...inviteForPage(await inviteFor(invite, req.userId)),
       });
     } catch (e: unknown) {
       console.error("[onboarding/bootstrap] failed");
@@ -350,8 +323,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(403).json({ message: "You can invite people into organizations you belong to." });
     }
 
-    const invite = await createInvite({
-      creatorUserId: req.userId,
+    const creatorUserId = req.userId;
+    const create = () => createInvite({
+      creatorUserId,
       organizationId,
       inviterRelationshipLabel: parsed.data.inviterRelationshipLabel ?? null,
       inviterContextSummary: parsed.data.inviterContextSummary ?? null,
@@ -362,6 +336,13 @@ export async function registerRoutes(app: Express): Promise<void> {
       maxUses: parsed.data.maxUses ?? null,
       expiresAt: parsed.data.expiresAtIso ? new Date(parsed.data.expiresAtIso) : null,
     });
+    // Only an admin can invite people into an organization they aren't in themselves.
+    const invite = organizationId && !(await isOrganizationMember(creatorUserId, organizationId))
+      ? await recordChange(
+          { actorUserId: creatorUserId, eventType: "invite_create", targetType: "organization", targetId: organizationId },
+          create,
+        )
+      : await create();
 
     let organizationName: string | null = null;
     if (invite.organizationId) {
@@ -418,11 +399,24 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!req.userId) return res.status(401).json({ message: "Sign in required" });
     const token = normalizeInviteToken(req.params.token);
     if (!token) return res.status(400).json({ message: "Invalid invite token" });
-    const revoked = await revokeInvite(
-      token,
-      req.userId,
-      Boolean(req.user && isAdminUser(req.user)),
-    );
+    const actorUserId = req.userId;
+    const isAdmin = Boolean(req.user && isAdminUser(req.user));
+    const revoke = () => revokeInvite(token, actorUserId, isAdmin);
+    // Closing your own invite is yours to do. Closing a shared one, which has no creator, is an admin's work.
+    const invite = isAdmin ? await getInviteByToken(token) : null;
+    const revoked = invite && !invite.creatorUserId
+      ? await recordChange(
+          {
+            actorUserId,
+            eventType: "shared_invite_close",
+            targetType: "invite",
+            // The whole token is a private link, so the record gets enough of it to tell which one.
+            targetId: `${token.slice(0, 8)}…`,
+            payload: { organizationId: invite.organizationId ?? undefined },
+          },
+          revoke,
+        )
+      : await revoke();
     if (!revoked) return res.status(404).json({ message: "Invite not found" });
     res.json({ ok: true });
   });
@@ -455,11 +449,13 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
     const token = normalizeInviteToken(parsed.data.inviteToken ?? null);
-    const invite = await getInviteByToken(token);
+    const cameWith = await getInviteByToken(token);
     const message = await completeOnboardingReply(
-      invite,
+      await inviteFor(cameWith, req.userId),
       parsed.data.messages,
       parsed.data.entryOpeningLine,
+      false,
+      cameWith,
     );
     res.json({ message });
   });
@@ -521,11 +517,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     });
   });
 
-  app.get("/api/profiles", async (req: Request, res: Response) => {
-    if (!req.userId) return res.status(401).json({ message: "Sign in required" });
-    if (!req.user || !isAdminUser(req.user)) {
-      return res.status(403).json({ message: "Admin role required" });
-    }
+  app.get("/api/profiles", requireRole("admin"), async (req: Request, res: Response) => {
     const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
     const db = getDb();
     if (!db) return res.status(503).json({ message: "Database is not configured" });
@@ -545,6 +537,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         email: u.email,
         bio: u.bio ?? null,
       }));
+    await recordRead(req.userId, "profile_list_read");
     res.json({ profiles: people });
   });
 
@@ -568,16 +561,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    const extractedTasks = extractTasksFromRawDoc(parsed.data.rawSourceDoc);
-    res.json({
-      draft: {
-        title: extractedTasks[0]?.title ?? "Draft task",
-        description:
-          extractedTasks[0]?.description ??
-          "Generated from source document. Review and edit before submit.",
-        extractedTasks,
-      },
-    });
+    res.json({ draft: draftFromDocument(parsed.data.rawSourceDoc) });
   });
 
   app.get("/api/tasks", async (req: Request, res: Response) => {
@@ -589,25 +573,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       .from(networkTasks)
       .where(eq(networkTasks.ownerUserId, req.userId))
       .orderBy(asc(networkTasks.createdAt));
-    res.json({
-      tasks: rows.map((t) => ({
-        id: t.id,
-        title: t.title,
-        description: t.description,
-        status: t.status,
-        organizationId: t.organizationId ?? null,
-        ownerUserId: t.ownerUserId,
-        assigneeUserId: t.assigneeUserId ?? null,
-        sourceSessionId: t.sourceSessionId ?? null,
-        rawSourceDoc: t.rawSourceDoc ?? null,
-        extractedBy: t.extractedBy ?? null,
-        deliveryChannels: t.deliveryChannels ?? [],
-        externalRefs: t.externalRefs ?? [],
-        history: visibleTaskHistory(t.history),
-        createdAt: t.createdAt.toISOString(),
-        updatedAt: t.updatedAt.toISOString(),
-      })),
-    });
+    res.json({ tasks: rows.map(taskForOwner) });
   });
 
   app.post("/api/tasks", async (req: Request, res: Response) => {
@@ -625,25 +591,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       organizationId: parsed.data.organizationId ?? null,
       deliveryChannels: parsed.data.deliveryChannels,
     });
-    res.status(201).json({
-      task: {
-        id: row.id,
-        title: row.title,
-        description: row.description,
-        status: row.status,
-        organizationId: row.organizationId ?? null,
-        ownerUserId: row.ownerUserId,
-        assigneeUserId: row.assigneeUserId ?? null,
-        sourceSessionId: row.sourceSessionId ?? null,
-        rawSourceDoc: row.rawSourceDoc ?? null,
-        extractedBy: row.extractedBy ?? null,
-        deliveryChannels: row.deliveryChannels ?? [],
-        externalRefs: row.externalRefs ?? [],
-        history: visibleTaskHistory(row.history),
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt.toISOString(),
-      },
-    });
+    res.status(201).json({ task: taskForOwner(row) });
   });
 
   app.put("/api/tasks/:id", async (req: Request, res: Response) => {
@@ -681,59 +629,37 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (parsed.data.organizationId !== undefined) setPayload.organizationId = parsed.data.organizationId;
     if (parsed.data.deliveryChannels !== undefined) setPayload.deliveryChannels = parsed.data.deliveryChannels;
 
-    const rows = await db
-      .update(networkTasks)
-      .set(setPayload)
-      .where(and(eq(networkTasks.id, req.params.id), eq(networkTasks.ownerUserId, req.userId)))
-      .returning();
-    const row = rows[0];
-    if (!row) return res.status(404).json({ message: "Task not found" });
+    const ownTask = and(eq(networkTasks.id, req.params.id), eq(networkTasks.ownerUserId, req.userId));
+    const { before, row } = await db.transaction(async (tx) => {
+      // Read again with the task held: of two requests that open it at once, only one finds it closed.
+      const [before] = await tx.select({ status: networkTasks.status }).from(networkTasks).where(ownTask).for("update");
+      await stopOfferIfOver(tx, req.params.id, setPayload);
+      const [row] = await tx.update(networkTasks).set(setPayload).where(ownTask).returning();
+      return { before, row };
+    });
+    if (!before || !row) return res.status(404).json({ message: "Task not found" });
 
     try {
-      await sendTaskHandoffEmailIfNeeded({ task: row, previousStatus: existing.status });
-      await sendConnectorHandoffsIfNeeded({ task: row, previousStatus: existing.status });
+      await sendTaskHandoffEmailIfNeeded({ task: row, previousStatus: before.status });
+      await sendConnectorHandoffsIfNeeded({ task: row, previousStatus: before.status });
     } catch (e) {
       logFailure("task-handoff", e);
     }
 
-    res.json({
-      task: {
-        id: row.id,
-        title: row.title,
-        description: row.description,
-        status: row.status,
-        organizationId: row.organizationId ?? null,
-        ownerUserId: row.ownerUserId,
-        assigneeUserId: row.assigneeUserId ?? null,
-        sourceSessionId: row.sourceSessionId ?? null,
-        rawSourceDoc: row.rawSourceDoc ?? null,
-        extractedBy: row.extractedBy ?? null,
-        deliveryChannels: row.deliveryChannels ?? [],
-        externalRefs: row.externalRefs ?? [],
-        history: visibleTaskHistory(row.history),
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt.toISOString(),
-      },
-    });
+    res.json({ task: taskForOwner(row) });
   });
 
-  app.get("/api/admin/summary", async (req: Request, res: Response) => {
-    try {
-      await assertAdmin(req);
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      return res.status(err.status ?? 500).json({ message: err.message ?? "Error" });
-    }
+  app.get("/api/admin/summary", requireRole("admin"), async (req: Request, res: Response) => {
     const db = getDb();
     if (!db) return res.status(503).json({ message: "Database is not configured" });
-    const [usersRows, taskRows, surveyRows, credsRows, ctxRows, eventRows] = await Promise.all([
+    const [usersRows, taskRows, surveyRows, credsRows, ctxRows] = await Promise.all([
       db.select().from(users).orderBy(asc(users.createdAt)),
       db.select().from(networkTasks).orderBy(asc(networkTasks.createdAt)),
       db.select().from(postTaskSurveys).orderBy(asc(postTaskSurveys.createdAt)),
       db.select().from(channelCredentials).orderBy(asc(channelCredentials.createdAt)),
       db.select().from(userContextEntries).orderBy(asc(userContextEntries.createdAt)),
-      db.select().from(adminEvents).orderBy(asc(adminEvents.createdAt)),
     ]);
+    await recordRead(req.userId, "member_summary_read");
     const credsSafe = credsRows.map((c) => ({
       id: c.id,
       userId: c.userId,
@@ -779,17 +705,10 @@ export async function registerRoutes(app: Express): Promise<void> {
       surveys: surveyRows,
       channelCredentials: credsSafe,
       contextEntries: ctxRows,
-      adminEvents: eventRows,
     });
   });
 
-  app.post("/api/admin/members/:userId/notify-test", async (req: Request, res: Response) => {
-    try {
-      await assertAdmin(req);
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      return res.status(err.status ?? 500).json({ message: err.message ?? "Error" });
-    }
+  app.post("/api/admin/members/:userId/notify-test", requireRole("admin"), safe(async (req, res) => {
     if (!req.userId) return res.status(401).json({ message: "Sign in required" });
     const parsed = adminMemberNotifySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -829,15 +748,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(out.status ?? 502).json({ message: out.reason });
     }
     return res.json({ ok: true as const, channel: "workspace_message", detail: out.detail });
-  });
+  }));
 
-  app.patch("/api/admin/members/:userId/contact", async (req: Request, res: Response) => {
-    try {
-      await assertAdmin(req);
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      return res.status(err.status ?? 500).json({ message: err.message ?? "Error" });
-    }
+  app.patch("/api/admin/members/:userId/contact", requireRole("admin"), safe(async (req, res) => {
     const parsed = adminMemberContactPatchSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
@@ -847,47 +760,60 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
     const db = getDb();
     if (!db) return res.status(503).json({ message: "Database is not configured" });
-    const rows = await db
-      .update(users)
-      .set({
-        phoneNumber: parsed.data.phoneNumber,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, req.params.userId))
-      .returning({ id: users.id, phoneNumber: users.phoneNumber });
-    const row = rows[0];
+    const { phoneNumber } = parsed.data;
+    const row = await recordChange(
+      {
+        actorUserId: req.userId,
+        eventType: "member_phone_change",
+        targetType: "user",
+        targetId: req.params.userId,
+        payload: { cleared: phoneNumber === null },
+      },
+      async () => {
+        const rows = await db
+          .update(users)
+          .set({ phoneNumber, updatedAt: new Date() })
+          .where(eq(users.id, req.params.userId))
+          .returning({ id: users.id, phoneNumber: users.phoneNumber });
+        return rows[0];
+      },
+    );
     if (!row) return res.status(404).json({ message: "User not found" });
     res.json({ user: row });
-  });
+  }));
 
   app.get("/api/ui-experiments", async (_req: Request, res: Response) => {
     const experiments = await listUiExperiments();
     res.json({ experiments });
   });
 
-  app.put("/api/ui-experiments/:key", async (req: Request, res: Response) => {
-    try {
-      await assertAdmin(req);
-    } catch (e: unknown) {
-      const err = e as { status?: number; message?: string };
-      return res
-        .status(err.status ?? 500)
-        .json({ message: err.message ?? "Error" });
-    }
+  app.put("/api/ui-experiments/:key", requireRole("admin"), safe(async (req, res) => {
     const key = decodeURIComponent(req.params.key);
     const parsed = patchBodySchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    const updated = await updateUiExperiment(key, parsed.data);
+    const updated = await recordChange(
+      {
+        actorUserId: req.userId,
+        eventType: "experiment_change",
+        targetType: "experiment",
+        targetId: key,
+        payload: parsed.data,
+      },
+      () => updateUiExperiment(key, parsed.data),
+    );
     if (!updated) {
       return res.status(404).json({ message: "Unknown experiment key" });
     }
     res.json({ experiment: updated });
-  });
+  }));
 
+  registerRoleRoutes(app);
+  registerRecordRoutes(app);
   registerConnectorRoutes(app);
   registerNetworkRoutes(app);
+  registerAgentOfferRoutes(app);
   registerMatchmakingRoutes(app);
   registerFellowshipPilotRoutes(app);
   registerResendInboundWebhook(app);

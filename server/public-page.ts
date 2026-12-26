@@ -1,13 +1,16 @@
-/** Reads a public web page someone linked to. Only addresses on the public internet are ever connected to. */
+/** Reads a public web page or CV someone linked to. Only addresses on the public internet are ever connected to. */
 import { lookup as dnsLookup, type LookupAddress, type LookupAllOptions, type LookupOptions } from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import { BlockList, isIP } from "node:net";
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
+import { CV_MAX_BYTES, CV_OLD_WORD, CV_TOO_BIG, LINK_NOT_READABLE, cvKind, type CvKind } from "@shared/cv-file";
+import { characterSet, readWords } from "./character-set";
+import { extractCvText } from "./onboarding-cv-service";
 
 const TIMEOUT_MS = 15_000;
-const MAX_BYTES = 1_500_000;
+const MAX_PAGE_BYTES = 1_500_000;
 const MAX_REDIRECTS = 5;
 
 const special = new BlockList();
@@ -89,7 +92,7 @@ function request(url: URL, signal: AbortSignal, { lookup, isAllowed }: Settings)
       signal,
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (compatible; SR-Onboarding/1.0; +https://scientific-revolution.org)",
+          "Mozilla/5.0 (compatible; Sourceful/1.0; +https://sourceful.org)",
         Accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Encoding": "gzip",
@@ -106,7 +109,47 @@ function request(url: URL, signal: AbortSignal, { lookup, isAllowed }: Settings)
   });
 }
 
-async function readBody(res: http.IncomingMessage): Promise<string> {
+/** Some files say no more than "here are some bytes". Then the address may say which kind. */
+const UNNAMED = /^(application\/(octet-stream|binary|x-download|force-download)|binary\/octet-stream)?$/;
+/** Also when a server says "text/html" twice, or adds something that doesn't belong. */
+const MARKUP = /^(text\/html\b.*|application\/xhtml\+xml|text\/xml|application\/xml|application\/(rss|atom)\+xml)$/;
+
+/** How a page starts. Comments and an XML line may come first. */
+function startsLikePage(start: string): boolean {
+  const first = start.replace(/<!--[\s\S]*?-->|<\?xml[^<>]*>/g, "").trimStart();
+  return /^<(!doctype html|html|head|title|meta|body)\b/i.test(first);
+}
+
+/**
+ * What an answer is: a page, or a CV and its kind. How it starts counts first, then what the server
+ * calls it, and the ending of the address only when the server doesn't say. Throws for anything else.
+ */
+function kindOf(content: Buffer, type: string, url: URL): "page" | CvKind {
+  const start = content.subarray(0, 1024).toString("latin1").replace(/^\xef\xbb\xbf/, "").trimStart();
+  const named = cvKind(url.pathname, "");
+  if (start.startsWith("%PDF-")) return "pdf";
+  // Word files are zip files, and so are many others.
+  if (start.startsWith("PK\x03\x04")) return "docx";
+  if (start.startsWith("\xd0\xcf\x11\xe0") && (type === "application/msword" || /\.doc$/i.test(url.pathname))) {
+    throw sayWhy(CV_OLD_WORD);
+  }
+  const isPage = startsLikePage(start);
+  if (MARKUP.test(type) || (isPage && type === "text/plain")) return "page";
+  const kind = cvKind("", type) ?? (/^text\/(x-)?(web-)?markdown$/.test(type) ? "text" : null);
+  if (kind) return kind;
+  // Whatever else the server calls it, this is a page.
+  if (isPage) return "page";
+  if (UNNAMED.test(type) && named) return named;
+  if (!type) return "page";
+  throw sayWhy(LINK_NOT_READABLE);
+}
+
+/** `type` is all the server says about it, character set included. */
+type Answer = { kind: "page" | CvKind; content: Buffer; type: string };
+
+async function readAnswer(res: http.IncomingMessage, url: URL): Promise<Answer> {
+  const fullType = res.headers["content-type"] ?? "";
+  const type = fullType.split(";")[0]!.trim().toLowerCase();
   let page: Readable = res;
   if (/^(x-)?gzip$/i.test(res.headers["content-encoding"] ?? "")) {
     const unzip = createGunzip();
@@ -115,18 +158,61 @@ async function readBody(res: http.IncomingMessage): Promise<string> {
   else if (!/^(identity)?$/i.test(res.headers["content-encoding"] ?? "")) throw cannotOpen();
   const chunks: Buffer[] = [];
   let size = 0;
+  let kind: Answer["kind"] | undefined;
   for await (const chunk of page) {
     size += chunk.length;
-    if (size > MAX_BYTES) throw sayWhy("That page is too long for us to read. Please try a shorter one.");
     chunks.push(chunk);
+    // A file may be larger than a page, so past a page's limit it matters which one this is.
+    if (size <= MAX_PAGE_BYTES) continue;
+    kind ??= kindOf(Buffer.concat(chunks), type, url);
+    if (kind === "page") throw sayWhy("That page is too long for us to read. Please try a shorter one.");
+    if (size > CV_MAX_BYTES) throw sayWhy(CV_TOO_BIG);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  const content = Buffer.concat(chunks);
+  return { kind: kind ?? kindOf(content, type, url), content, type: fullType };
 }
+
+async function wordsIn({ kind, content, type }: Answer): Promise<string> {
+  if (kind === "page") {
+    const body = readWords(content, characterSet(content, type, true));
+    if (body === null) throw sayWhy(LINK_NOT_READABLE);
+    return body;
+  }
+  // A zip file with no Word document inside.
+  if (kind === "docx" && content.toString("latin1", 0, 2) === "PK" && !content.includes("word/")) {
+    throw sayWhy(LINK_NOT_READABLE);
+  }
+  if (kind === "text") {
+    // An upload can't say which character set it's in, but a server can. The reader below knows UTF-8.
+    const set = characterSet(content, type, false);
+    const words = set === "utf-8" ? null : readWords(content, set);
+    if (words) content = Buffer.from(words);
+  }
+  // The same reader as for an uploaded CV, with the same messages.
+  const cv = await extractCvText({
+    filename: kind === "text" ? "cv.txt" : `cv.${kind}`,
+    mimeType: "",
+    contentBase64: content.toString("base64"),
+  });
+  return cv.extractedText;
+}
+
+/** What a link opens. `cv` is only there for a file: its kind, and then `body` is its words. */
+export type PublicPage = { body: string; finalUrl: string; cv?: CvKind };
 
 export async function readPublicPage(
   address: string,
   overrides: Partial<Settings> = {},
-): Promise<{ body: string; finalUrl: string }> {
+): Promise<PublicPage> {
+  const { answer, finalUrl } = await fetchAnswer(address, overrides);
+  const body = await wordsIn(answer);
+  return answer.kind === "page" ? { body, finalUrl } : { body, finalUrl, cv: answer.kind };
+}
+
+async function fetchAnswer(
+  address: string,
+  overrides: Partial<Settings>,
+): Promise<{ answer: Answer; finalUrl: string }> {
   const settings: Settings = { lookup: dnsLookup, isAllowed: isPublicAddress, timeoutMs: TIMEOUT_MS, ...overrides };
   // One limit for the whole visit, redirects included.
   const stop = new AbortController();
@@ -144,7 +230,7 @@ export async function readPublicPage(
         continue;
       }
       if (status < 200 || status > 299) throw cannotOpen();
-      return { body: await readBody(res), finalUrl: url.href };
+      return { answer: await readAnswer(res, url), finalUrl: url.href };
     }
     throw cannotOpen();
   } catch (e) {

@@ -1,21 +1,17 @@
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { AuthError } from "@/features/auth/AuthError";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-
-type InviteProfile = {
-  token: string;
-  firstName: string | null;
-  email: string | null;
-  description: string | null;
-  researchSummary: string | null;
-} | null;
+import type { OnboardingBootstrap } from "@/lib/onboarding-api";
 
 type OnboardingAuthCardProps = {
   mode?: "login" | "register";
-  inviteProfile: InviteProfile;
-  /** When opening Create account (e.g. from link-derived profile), prefill register name fields. */
+  inviteProfile: OnboardingBootstrap["inviteProfile"];
+  /** Only when we know that the invite works. Otherwise its address may be of no use to them. */
+  inviteEmailFixed: boolean;
+  /** A name we read from a link. When it goes, so does what we filled in, but not what they typed. */
   registerNamePrefill?: { firstName: string; lastName: string } | null;
   onLogin: (email: string, password: string, inviteToken?: string | null) => Promise<void>;
   onRegister: (payload: {
@@ -30,6 +26,7 @@ type OnboardingAuthCardProps = {
 export function OnboardingAuthCard({
   mode = "register",
   inviteProfile,
+  inviteEmailFixed,
   registerNamePrefill = null,
   onLogin,
   onRegister,
@@ -43,19 +40,24 @@ export function OnboardingAuthCard({
   const [loginEmail, setLoginEmail] = useState(inviteProfile?.email ?? "");
   const [loginPassword, setLoginPassword] = useState("");
 
-  const [firstName, setFirstName] = useState(
-    () => registerNamePrefill?.firstName ?? inviteProfile?.firstName ?? "",
-  );
-  const [lastName, setLastName] = useState(
-    () => registerNamePrefill?.lastName ?? "",
-  );
+  const [invitedAs] = useState(inviteProfile?.firstName ?? "");
+  /** Null until they type in it. */
+  const [typedFirstName, setTypedFirstName] = useState<string | null>(null);
+  const [typedLastName, setTypedLastName] = useState<string | null>(null);
+  const firstName = typedFirstName ?? registerNamePrefill?.firstName ?? invitedAs;
+  const lastName = typedLastName ?? registerNamePrefill?.lastName ?? "";
   const [registerEmail, setRegisterEmail] = useState(inviteProfile?.email ?? "");
   const [registerPassword, setRegisterPassword] = useState("");
 
-  const isInviteEmailLocked = useMemo(
-    () => Boolean(inviteProfile?.email?.trim()),
-    [inviteProfile],
-  );
+  // Never on another address, or on nothing, as when this card was opened before the invite came in.
+  const isInviteEmailLocked =
+    inviteEmailFixed && Boolean(inviteProfile?.email?.trim()) && registerEmail === inviteProfile?.email;
+
+  function changeTab(next: string) {
+    setTab(next as "login" | "register");
+    // It was about the other form.
+    setSubmitError(null);
+  }
 
   async function submitLogin(e: FormEvent) {
     e.preventDefault();
@@ -93,16 +95,17 @@ export function OnboardingAuthCard({
 
   const inviteDescription = inviteProfile?.description?.trim();
   const inviteNotes = inviteProfile?.researchSummary?.trim();
+  const whoWillRead = inviteProfile?.whoWillRead;
 
   return (
     <div className="border border-border bg-card/40 p-4 space-y-4">
       <p className="text-xs uppercase tracking-widest text-muted-foreground">
         Account access
       </p>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "register")}>
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="login">Login</TabsTrigger>
-          <TabsTrigger value="register">Create account</TabsTrigger>
+      <Tabs value={tab} onValueChange={changeTab}>
+        <TabsList className="grid h-auto min-h-9 w-full grid-cols-[repeat(auto-fit,minmax(min(8.75rem,100%),1fr))]">
+          <TabsTrigger value="login" className="whitespace-normal px-2">Login</TabsTrigger>
+          <TabsTrigger value="register" className="whitespace-normal px-2">Create account</TabsTrigger>
         </TabsList>
         <TabsContent value="login" className="pt-3">
           <form className="space-y-3" onSubmit={submitLogin}>
@@ -130,7 +133,13 @@ export function OnboardingAuthCard({
                 required
               />
             </div>
-            <Button type="submit" disabled={pending} className="w-full">
+            {whoWillRead ? <p id={`${formId}-login-readers`} className="text-xs">{whoWillRead}</p> : null}
+            <Button
+              type="submit"
+              disabled={pending}
+              aria-describedby={whoWillRead ? `${formId}-login-readers` : undefined}
+              className="h-auto min-h-9 w-full whitespace-normal px-2"
+            >
               {pending ? "Signing in..." : "Sign in"}
             </Button>
           </form>
@@ -145,7 +154,7 @@ export function OnboardingAuthCard({
                   name="firstName"
                   autoComplete="given-name"
                   value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
+                  onChange={(e) => setTypedFirstName(e.target.value)}
                   required
                 />
               </div>
@@ -156,7 +165,7 @@ export function OnboardingAuthCard({
                   name="lastName"
                   autoComplete="family-name"
                   value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
+                  onChange={(e) => setTypedLastName(e.target.value)}
                   required
                 />
               </div>
@@ -198,7 +207,13 @@ export function OnboardingAuthCard({
                 required
               />
             </div>
-            <Button type="submit" disabled={pending} className="w-full">
+            {whoWillRead ? <p id={`${formId}-register-readers`} className="text-xs">{whoWillRead}</p> : null}
+            <Button
+              type="submit"
+              disabled={pending}
+              aria-describedby={whoWillRead ? `${formId}-register-readers` : undefined}
+              className="h-auto min-h-9 w-full whitespace-normal px-2"
+            >
               {pending ? "Creating..." : "Create account"}
             </Button>
           </form>
@@ -220,14 +235,10 @@ export function OnboardingAuthCard({
           ) : null}
         </TabsContent>
       </Tabs>
-      {submitError ? (
-        <p
-          role="alert"
-          className="text-xs text-destructive border border-destructive/40 bg-destructive/10 px-2 py-1.5"
-        >
-          {submitError}
-        </p>
-      ) : null}
+      <AuthError
+        message={submitError}
+        className="text-xs font-normal rounded-none border-destructive/40 px-2 py-1.5"
+      />
     </div>
   );
 }

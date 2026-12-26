@@ -28,7 +28,10 @@ export type MatchmakingCandidate = {
   email: string;
   firstName: string;
   lastName: string;
+  /** Their own words from profile.md, the bio, or both. See server/matchmaking/profile-text.ts. */
   bio: string | null;
+  /** From links and CVs they shared. Counts a little less than their own words. */
+  additions?: string | null;
   skillMarkdown: string | null;
   organizationIds: string[];
 };
@@ -54,19 +57,6 @@ export type MatchmakingOutput = {
   moduleVersion: string;
 };
 
-export type MatchmakingRunSummary = {
-  id: string;
-  taskId: string;
-  moduleId: string;
-  moduleVersion: string;
-  decision: MatchmakingDecision;
-  proposedUserId: string | null;
-  confidence: number;
-  reasons: string[];
-  trigger: MatchmakingTrigger;
-  createdAt: string;
-};
-
 export type MatchmakingProposalSummary = {
   id: string;
   taskId: string;
@@ -78,8 +68,12 @@ export type MatchmakingProposalSummary = {
   createdAt: string;
 };
 
+/** How matching is going, as the task's owner sees it. Only what their page shows. */
 export type TaskMatchmakingStatus = {
-  latestRun: MatchmakingRunSummary | null;
-  pendingProposal: MatchmakingProposalSummary | null;
+  /** `reasons` says what kind of reason there is for no match yet, without a score. It is empty when an offer went out. */
+  latestRun: { id: string; decision: MatchmakingDecision; reasons: string[] } | null;
+  pendingProposal: { expiresAt: string } | null;
   waitingForMatch: boolean;
+  /** How the newest offer ended. Null while an offer is open, or if there never was one. Never says whose it was. */
+  lastOffer: Exclude<MatchmakingProposalStatus, "pending"> | null;
 };

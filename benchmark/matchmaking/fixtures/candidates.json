@@ -124,5 +124,90 @@
     "organizationIds": [
       "quorvane-library"
     ]
+  },
+  {
+    "userId": "user-local-history",
+    "email": "local-history@example.com",
+    "firstName": "Edda",
+    "lastName": "Thistlewick",
+    "bio": "I know our local history well, and I'm free for a few hours most evenings. Friendly, and glad to join in at any place nearby.",
+    "skillMarkdown": null,
+    "organizationIds": [
+      "quorvane-library"
+    ]
+  },
+  {
+    "userId": "user-lived-experience",
+    "email": "lived-experience@example.com",
+    "firstName": "Ottoline",
+    "lastName": "Fennimarsh",
+    "bio": "I have lived experience of hearing loss.",
+    "skillMarkdown": null,
+    "organizationIds": [
+      "quorvane-library"
+    ]
+  },
+  {
+    "userId": "user-portuguese",
+    "email": "portuguese@example.com",
+    "firstName": "Abel",
+    "lastName": "Fernwick",
+    "bio": "I translate forms and letters into Portuguese, for families getting online.",
+    "skillMarkdown": null,
+    "organizationIds": []
+  },
+  {
+    "userId": "user-portuguese-cv",
+    "email": "portuguese-cv@example.com",
+    "firstName": "Abel",
+    "lastName": "Fernwick",
+    "bio": "I translate forms and letters into Portuguese, for families getting online.",
+    "skillMarkdown": "Office administrator at a dental surgery, 2014 to 2019. Booked appointments, ordered supplies and trained reception staff.\nAccount manager at a furniture maker, 2019 to 2023. Looked after forty customers, prepared quotes, wrote monthly sales reports and ran the stand at trade fairs.\nParent at home since 2023. Treasurer of the school parents group, and organiser of the summer fair and its raffle.\nDegree in modern languages. Certificate in first aid. Clean driving licence.\nSwimming, sewing, long walks with the dog, baking bread, and a choir that sings on Sundays.",
+    "organizationIds": []
+  },
+  {
+    "userId": "user-portuguese-food",
+    "email": "portuguese-food@example.com",
+    "firstName": "Merrin",
+    "lastName": "Coppard",
+    "bio": "I like Portuguese food and a good guide.",
+    "skillMarkdown": null,
+    "organizationIds": []
+  },
+  {
+    "userId": "user-bit-of-everything",
+    "email": "bit-of-everything@example.com",
+    "firstName": "Lowen",
+    "lastName": "Pasco",
+    "bio": "I have done a bit of everything over the years, and I'm happy to turn my hand to most things.\nLanguages: I can order lunch in Portuguese, Italian and Greek, and I once checked a holiday guide for a cousin.\nOffice: letters, filing, spreadsheets, invoices, budgets, payroll for a cafe one winter, meeting notes, phones and front desk.\nComputers: a website for a football club, a React course, some Python, setting up printers, a dashboard for a bake sale, passwords, monitoring a mail server.\nOutdoors: allotments, pruning, compost, hedges, a bird count, a wetland path, litter picks and stewarding at a marathon.\nMaking: watercolor cards, posters, a picture book for a nephew, pottery, knitting, costumes, stage sets and mending bicycles.\nFood: baking for fairs, catering for weddings, jam, a soup kitchen and a market stall.\nTeaching: reading with children, chess, swimming, a pub quiz, walking tours and a talk about beekeeping.\nMoney: grants for a youth club, raffles, sponsored walks, a charity shop till and counting collection tins.\nEvents: community dinners, street parties, a film night, choir concerts, village fetes and organizing coach trips.\nCaring: visiting neighbors, dog walking, first aid, lifts to hospital, shopping and gardening for a hospice.\nHistory: an oral history afternoon, a family tree, labels for a small museum and photographs of old mills.",
+    "skillMarkdown": null,
+    "organizationIds": []
+  },
+  {
+    "userId": "user-piano-tuner",
+    "email": "piano-tuner@example.com",
+    "firstName": "Isolde",
+    "lastName": "Wrackham",
+    "bio": "Piano tuner, trained in a repair workshop.",
+    "skillMarkdown": null,
+    "organizationIds": []
+  },
+  {
+    "userId": "user-ukrainian",
+    "email": "ukrainian@example.com",
+    "firstName": "Лада",
+    "lastName": "Вишнева",
+    "bio": "Переводчица. Перевожу медицинские листовки на украинский язык.",
+    "skillMarkdown": null,
+    "organizationIds": []
+  },
+  {
+    "userId": "user-portugues",
+    "email": "portugues@example.com",
+    "firstName": "Teodora",
+    "lastName": "Vasconde",
+    "bio": "Professora de portugues, com formacao em revisao.",
+    "skillMarkdown": null,
+    "organizationIds": []
   }
 ]

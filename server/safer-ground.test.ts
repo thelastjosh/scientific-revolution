@@ -54,11 +54,12 @@ const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
 const { sendAppEmail } = await import("./email/send-app-email");
+const { signNetworkBody } = await import("./network-agent/hmac");
 const { isPublicAddress, readPublicPage } = await import("./public-page");
 const { extractTitle, stripTagsAndCollapse } = await import("./onboarding-link-profile");
 const {
-  emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, onboardingInvites, organizationMembers,
-  organizations, users,
+  emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, onboardingInvites, organizationAgents,
+  organizationMembers,  organizations, users,
 } = await import("@shared/schema");
 
 const db = getDb()!;
@@ -456,13 +457,13 @@ test("emails show what people typed as text, line breaks included", async () => 
   assert.equal(r.status, 201);
   const invite = emails.find((e) => e.to === to)!;
   assert.equal(invite.subject, `${typedName} ${run} invited you to Sourceful`);
-  assert.ok(invite.html.includes(`<p>&lt;b&gt;Ada &amp; &quot;Co&quot;&lt;/b&gt; ${run} invited you`));
-  assert.ok(invite.html.includes(`<b>${orgs.mine} &amp; &lt;i&gt;friends&lt;/i&gt;</b>`));
-  assert.ok(invite.html.includes("<p>Hi &lt;img src=x&gt;<br/>See you<br/>soon</p>"));
+  assert.ok(invite.html.includes(`>&lt;b&gt;Ada &amp; &quot;Co&quot;&lt;/b&gt; ${run} invited you`));
+  assert.ok(invite.html.includes(`${orgs.mine} &amp; &lt;i&gt;friends&lt;/i&gt;.`));
+  assert.ok(invite.html.includes(">Hi &lt;img src=x&gt;<br/>See you<br/>soon</blockquote>"));
 
   assert.equal((await call("POST", "/api/onboarding/graduate", "member", {})).status, 200);
   const welcome = emails.find((e) => e.to === address("member"))!;
-  assert.equal(welcome.html, "<p>Hi &lt;b&gt;Ada &amp; &quot;Co&quot;&lt;/b&gt;, your workspace is ready.</p>");
+  assert.ok(welcome.html.includes(">Hi &lt;b&gt;Ada &amp; &quot;Co&quot;&lt;/b&gt;,</p>"));
 });
 
 test("a subject is always one line", async () => {
@@ -474,4 +475,114 @@ test("a subject is always one line", async () => {
   assert.ok(handoff.html.includes("<p>One &lt;b&gt;<br/>Two</p>"));
   await sendAppEmail({ to: address("anyone"), subject: "One\nTwo", html: "" });
   assert.equal(emails.at(-1)!.subject, "One Two");
+});
+
+test("an invite sent to one address is for the account with that address", async () => {
+  const invite = async (email: string | null) =>
+    (await call("POST", "/api/invites", "admin", { organizationId: orgs.theirs, email, maxUses: 5 })).json.invite.token as string;
+  const signIn = (name: string, inviteToken: string) =>
+    call("POST", "/api/auth/login", "", { email: address(name), password, inviteToken });
+  const joined = async (name: string) =>
+    (await db.select().from(organizationMembers).where(eq(organizationMembers.userId, ids[name]!)))
+      .some((m) => m.organizationId === orgs.theirs);
+  const uses = async (token: string) =>
+    (await db.select().from(onboardingInvites).where(eq(onboardingInvites.token, token)))[0]!.useCount;
+
+  const personal = await invite(` ${address("first").toUpperCase()}`.trim());
+  const other = await signIn("second", personal);
+  assert.equal(other.status, 200, "you still get into your own account");
+  assert.match(other.json.inviteNotice, /sent to another email address/);
+  assert.ok(!JSON.stringify(other.json).toLowerCase().includes(address("first")), "it doesn't say which address");
+  cookies.second = other.cookie;
+  const applied = await call("POST", "/api/onboarding/invite/apply", "second", { inviteToken: personal });
+  assert.deepEqual([applied.status, applied.json.applied, applied.json.validity], [200, false, "other_address"]);
+  assert.deepEqual([await joined("second"), await uses(personal)], [false, 0]);
+  const signUp = async (name: string) => {
+    const r = await call("POST", "/api/auth/register", "", {
+      email: address(name), password, firstName: name, lastName: "Person", inviteToken: personal,
+    });
+    ids[name] = r.json.user.id;
+    return [r.status, r.json.inviteNotice];
+  };
+  assert.deepEqual(await signUp("third"), [201, other.json.inviteNotice], "the same when you sign up");
+
+  const right = await signIn("first", personal);
+  assert.deepEqual([right.status, right.json.inviteNotice], [200, undefined]);
+  assert.deepEqual([await joined("first"), await uses(personal)], [true, 1]);
+
+  await db.update(users).set({ email: address("moved") }).where(eq(users.id, ids.first!));
+  assert.equal((await call("POST", "/api/auth/login", "", { email: address("moved"), password, inviteToken: personal })).json.inviteNotice, undefined,
+    "nothing to say to someone who already came in through it");
+  await db.update(users).set({ email: address("first") }).where(eq(users.id, ids.first!));
+
+  const shared = await invite(null);
+  assert.equal((await signIn("second", shared)).json.inviteNotice, undefined);
+  assert.equal(await joined("second"), true, "an invite without an address is for whoever has the link");
+});
+
+test("an agent is on or off as an admin left it", async () => {
+  let answer = (_status: number) => {};
+  let asked = false;
+  const port = await serve((_req, res) => {
+    asked = true;
+    answer = (status) => void res.writeHead(status, { "Content-Type": "application/json" }).end("{}");
+  });
+  const made = await call("POST", "/api/admin/network/agents", "admin", {
+    organizationId: orgs.mine, runtimeKind: "test", baseUrl: `http://127.0.0.1:${port}`,
+  });
+  assert.equal(made.status, 201);
+  const { id, signingSecret } = made.json.agent;
+  const status = async () =>
+    (await db.select().from(organizationAgents).where(eq(organizationAgents.id, id)))[0]!.status;
+  const set = async (to: string) =>
+    assert.equal((await call("PATCH", `/api/admin/network/agents/${id}/status`, "admin", { status: to })).status, 200);
+  const heartbeat = async () => {
+    const body = JSON.stringify({ organizationId: orgs.mine });
+    const at = String(Date.now());
+    const r = await realFetch(`${site}/internal/network/heartbeat`, {
+      method: "POST", body,
+      headers: {
+        "Content-Type": "application/json", "X-Sail-Timestamp": at, "X-Sail-Signature": signNetworkBody(signingSecret, at, body),
+      },
+    });
+    return r.status;
+  };
+  const ping = async (meanwhile: () => Promise<void>, answered: number) => {
+    asked = false;
+    const sent = call("POST", `/api/admin/network/agents/${orgs.mine}/ping`, "admin");
+    await until(() => asked);
+    await meanwhile();
+    answer(answered);
+    return (await sent).json.ok;
+  };
+
+  assert.deepEqual([await heartbeat(), await status()], [200, "pending"]);
+  await set("active");
+  assert.deepEqual([await heartbeat(), await status()], [200, "active"]);
+  assert.deepEqual([await ping(async () => {}, 500), await status()], [false, "degraded"]);
+  assert.deepEqual([await heartbeat(), await status()], [200, "active"], "a sign of life after trouble");
+  await set("degraded");
+  assert.deepEqual([await ping(async () => {}, 200), await status()], [true, "active"]);
+
+  for (const answered of [200, 500]) {
+    for (const left of ["disabled", "pending"]) {
+      await set("active");
+      assert.equal(await ping(() => set(left), answered), answered === 200);
+      assert.equal(await status(), left, `${left}, then answered ${answered}`);
+    }
+  }
+  await set("disabled");
+  assert.deepEqual([await heartbeat(), await status()], [401, "disabled"]);
+});
+
+test("the hosted site answers at its public addresses", async () => {
+  process.env.VERCEL = "1";
+  try {
+    const at = async (forwarded: string) =>
+      (await realFetch(`${site}/api/index`, { headers: { "x-vercel-forwarded-url": forwarded } })).status;
+    assert.equal(await at("https://example.org/api/auth/me"), 401);
+    assert.equal(await at(`https://example.org/internal/network/templates?organizationId=${orgs.mine}`), 404);
+  } finally {
+    delete process.env.VERCEL;
+  }
 });

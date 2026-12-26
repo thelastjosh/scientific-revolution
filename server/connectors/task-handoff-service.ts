@@ -1,12 +1,14 @@
-import { eq } from "drizzle-orm";
 import type { ConnectorId } from "@shared/connectors/types";
-import { networkTasks } from "@shared/schema";
+import type { networkTasks } from "@shared/schema";
+import { logFailure } from "../errors";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getCommTemplatesForOrg } from "../network-templates-service";
-import { getDb } from "../db";
 import {
+  noteHandoff,
   resolveOrganizationIdForTask,
   taskHandoffAlreadySent,
+  warnUnrecordedHandoff,
+  withMissedHandoffs,
 } from "../task-organization";
 import { findUserConnector } from "./connector-service";
 import { getAdapter, listSendCapableConnectorIds } from "./registry";
@@ -37,49 +39,49 @@ export async function sendConnectorHandoffsIfNeeded(input: {
 
     if (!orgId || !templates) continue;
 
+    if (taskHandoffAlreadySent(await withMissedHandoffs(task), provider)) continue;
+
     const text = adapter.formatHandoffMessage(task, templates);
     const sent = await conn.adapter.sendText({ address: conn.address, text });
     if (!sent.ok) continue;
 
-    const traceId = `handoff-${task.id}-${provider}-${Date.now()}`;
-    await appendCommunicationEvent({
-      organizationId: orgId,
-      traceId,
-      dedupeKey: `${provider}:handoff:${sent.externalId}`,
-      direction: "outbound",
-      channel: provider,
-      threadKey: `${provider}:${conn.address}:${sent.externalId}`,
-      taskId: task.id,
-      actorExternalHandle: conn.address,
-      body: `Handoff: ${task.title}`,
-      payload: { externalId: sent.externalId, provider },
-    });
-
-    const db = getDb();
-    if (db) {
-      const refs = [
-        ...(task.externalRefs ?? []),
-        { system: provider, id: `handoff:${sent.externalId}` },
-      ];
-      const hist = [
-        ...(task.history ?? []),
+    // It went out, whatever fails from here on. The task's own note comes first: reopening relies on it.
+    let noted = false;
+    try {
+      const saved = await noteHandoff(
+        task.id,
         {
           kind: handoffHistoryKind(provider),
           at: new Date().toISOString(),
           to: conn.address,
           externalId: sent.externalId,
         },
-      ];
-      await db
-        .update(networkTasks)
-        .set({
-          externalRefs: refs,
-          history: hist,
-          updatedAt: new Date(),
-        })
-        .where(eq(networkTasks.id, task.id));
-      task.externalRefs = refs;
-      task.history = hist;
+        { system: provider, id: `handoff:${sent.externalId}` },
+      );
+      if (saved) Object.assign(task, saved);
+      noted = !!saved;
+    } catch (e) {
+      logFailure(`task-handoff/${provider}-note`, e);
     }
+    try {
+      await appendCommunicationEvent({
+        organizationId: orgId,
+        traceId: `handoff-${task.id}-${provider}-${Date.now()}`,
+        // Message numbers can repeat between chats, so the task is in the key too.
+        dedupeKey: `${provider}:handoff:${task.id}:${sent.externalId}`,
+        direction: "outbound",
+        channel: provider,
+        threadKey: `${provider}:${conn.address}:${sent.externalId}`,
+        taskId: task.id,
+        actorExternalHandle: conn.address,
+        body: `Handoff: ${task.title}`,
+        payload: { externalId: sent.externalId, provider },
+        ownHandoff: true,
+      });
+      noted = true;
+    } catch (e) {
+      logFailure(`task-handoff/${provider}-log`, e);
+    }
+    if (!noted) warnUnrecordedHandoff(task.id, provider);
   }
 }

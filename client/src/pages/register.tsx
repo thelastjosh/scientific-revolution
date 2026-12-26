@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
+import { AuthError } from "@/features/auth/AuthError";
 import { useAuth } from "@/features/auth/auth-context";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -14,7 +16,8 @@ import {
 } from "@/components/ui/card";
 
 export default function RegisterPage() {
-  const [, setLocation] = useLocation();
+  // Which page to open afterwards. SignedOutOnly goes there once they are signed in.
+  const returnState: unknown = useHistoryState();
   const { register } = useAuth();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -35,15 +38,8 @@ export default function RegisterPage() {
         password,
       });
       toast({ title: "Account created" });
-      setLocation("/dashboard");
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Registration failed";
-      setSubmitError(message);
-      toast({
-        variant: "destructive",
-        title: message,
-      });
+      setSubmitError(err instanceof Error ? err.message : "Registration failed");
     } finally {
       setPending(false);
     }
@@ -61,14 +57,7 @@ export default function RegisterPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            {submitError ? (
-              <p
-                role="alert"
-                className="text-sm font-medium text-destructive rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2"
-              >
-                {submitError}
-              </p>
-            ) : null}
+            <AuthError message={submitError} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="firstName">First name</Label>
@@ -125,7 +114,7 @@ export default function RegisterPage() {
             </Button>
             <p className="text-sm text-muted-foreground text-center">
               Already have an account?{" "}
-              <Link href="/login" className="text-primary underline">
+              <Link href="/login" replace state={returnState} className="text-primary underline">
                 Sign in
               </Link>
             </p>

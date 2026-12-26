@@ -154,6 +154,70 @@
   }
 }
 
+/*
+ * iPhones zoom in by themselves when someone taps a field with text under 16px. On touch screens every
+ * field gets at least that, so nobody's own zoom has to be blocked. Outside a layer, so it wins over text-xs.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"]),
+  textarea,
+  select,
+  [role="combobox"] {
+    font-size: max(16px, 1rem);
+
+    &.text-xs {
+      font-size: max(16px, 0.75rem);
+    }
+  }
+
+  /* Some fields have a set height. With larger system text they grow instead of cutting the words off. */
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  select,
+  [role="combobox"] {
+    min-height: fit-content;
+  }
+}
+
+/*
+ * The dashboard fills the window and its two halves scroll. Zoomed in, or with large text, there may be no
+ * room left for them, so each half keeps a height it can be used at and the dashboard itself scrolls.
+ */
+.h-screen.overflow-hidden:has(> header) {
+  overflow: auto;
+
+  > div {
+    flex-shrink: 0;
+
+    > section {
+      min-height: 13rem;
+    }
+
+    > aside {
+      min-height: 15rem;
+    }
+  }
+}
+
+/* Pulling down on the interview's chat shouldn't reload the page, also where older browsers skip this on a part that has nothing to scroll. */
+html:has(#root > .h-dvh) {
+  overscroll-behavior-y: contain;
+}
+
+/* The tabs move below the name when the two no longer fit side by side. */
+@media (width < 40rem) {
+  .h-screen.overflow-hidden > header {
+    flex-wrap: wrap;
+
+    > :first-child {
+      flex: 1 1 min-content;
+    }
+
+    > :last-child {
+      flex: 1000 1 min-content;
+    }
+  }
+}
+
 @keyframes sr-fade-in {
   from {
     opacity: 0;
@@ -178,6 +242,20 @@
   }
 }
 
+/* While someone is signed out in the middle of something: see SignInAgain. */
+body[data-signed-out] > :not([data-sign-in-again]) {
+  display: none !important;
+}
+
+/* It scrolls by itself, because an open dialog or menu underneath keeps the page from scrolling. */
+body > [data-sign-in-again] {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+
 @layer utilities {
   .animate-sr-fade-in {
     animation: sr-fade-in 0.45s ease-out forwards;
@@ -185,6 +263,13 @@
 
   .typing-dot {
     animation: typing-dot-bounce 1.15s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-sr-fade-in,
+    .typing-dot {
+      animation: none;
+    }
   }
 
   .custom-scrollbar::-webkit-scrollbar {

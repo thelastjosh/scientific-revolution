@@ -1,4 +1,8 @@
+import type { NextFunction, Request, Response } from "express";
 import type { User } from "@shared/schema";
+
+export const USER_ROLES = ["member", "reviewer", "admin"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
 
 const ADMIN_EMAIL_ALLOWLIST = new Set<string>(["joshua.z.tan@gmail.com"]);
 
@@ -40,5 +44,36 @@ export function isAdminUser(user: Pick<User, "role" | "email">): boolean {
 }
 
 export function isFellowshipReviewer(user: Pick<User, "role" | "email">): boolean {
-  return isAdminUser(user) || reviewerEmails().has(normalizeEmail(user.email));
+  return isAdminUser(user) || user.role === "reviewer" || reviewerEmails().has(normalizeEmail(user.email));
+}
+
+/** What an account's own role is. Anything that isn't a role we know opens nothing, so it counts as "member". */
+export function roleOf(user: Pick<User, "role">): UserRole {
+  return USER_ROLES.find((role) => role === user.role) ?? "member";
+}
+
+/** The access someone has through the address lists above. Changing their role doesn't take it away. */
+export function listedAccess(user: Pick<User, "email">): "admin" | "reviewer" | null {
+  const e = normalizeEmail(user.email);
+  if (ADMIN_EMAIL_ALLOWLIST.has(e)) return "admin";
+  return reviewerEmails().has(e) ? "reviewer" : null;
+}
+
+/** What `users.role` can open. Everyone else is a "member". Admins can do what reviewers can. */
+const ROLES = {
+  admin: { has: isAdminUser, refusal: "Admin role required" },
+  reviewer: { has: isFellowshipReviewer, refusal: "Reviewer access required" },
+};
+
+/** Put this first on every route that is for admins or reviewers. */
+export function requireRole(role: keyof typeof ROLES) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ message: "Sign in required" });
+    } else if (!ROLES[role].has(req.user)) {
+      res.status(403).json({ message: ROLES[role].refusal });
+    } else {
+      next();
+    }
+  };
 }

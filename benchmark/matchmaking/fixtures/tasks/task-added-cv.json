@@ -1,0 +1,10 @@
+{
+  "id": "task-added-cv",
+  "title": "Translate the getting-online guide into Portuguese",
+  "description": "Twelve pages about email, passwords and staying safe.",
+  "organizationId": null,
+  "ownerUserId": "owner-1",
+  "declinedUserIds": [
+    "user-portuguese"
+  ]
+}

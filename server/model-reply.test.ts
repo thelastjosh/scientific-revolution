@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, afterEach, before, test } from "node:test";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
 assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local database only.");
@@ -36,6 +36,8 @@ const logged: string[] = [];
 type Answer = { status: number; body: unknown; wait?: string } | { stall: string } | "hang up";
 let answer: Answer;
 let asked = 0;
+/** The conversation the stand-in was last sent. */
+let heard: { role: string; content: string }[] = [];
 let provider: Server;
 let site: Server;
 let base: string;
@@ -94,7 +96,9 @@ before(async () => {
     void logged.push(args.map((a) => (a instanceof Error ? a.stack : typeof a === "string" ? a : JSON.stringify(a))).join(" "));
   provider = createServer((req, res) => {
     asked++;
-    req.resume();
+    let sent = "";
+    req.on("data", (chunk) => (sent += chunk));
+    req.on("end", () => (heard = JSON.parse(sent).messages));
     if (answer === "hang up") return void req.socket.destroy();
     if ("stall" in answer) return void (answer.stall && res.write(answer.stall));
     res.writeHead(answer.status, {
@@ -103,7 +107,7 @@ before(async () => {
     res.end(JSON.stringify(answer.body));
   });
   process.env.ANTHROPIC_BASE_URL = await listen(provider);
-  // The link lookup also runs a public search. Let only this machine through.
+  // Let only this machine through.
   globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.hostname === "127.0.0.1") return realFetch(input, init);
@@ -112,7 +116,7 @@ before(async () => {
 
   site = createServer(await createApp());
   base = await listen(site);
-  const joined = await post("/api/auth/register", { email, password, firstName: "Sam", lastName: run });
+  const joined = await post("/api/auth/register", { email, password, firstName: "Sam", lastName: "Writer" });
   assert.equal(joined.status, 201);
   cookie = joined.cookie;
   userId = joined.data.user.id;
@@ -209,6 +213,43 @@ test("a normal answer still comes through", async () => {
   assert.deepEqual(logged, []);
 });
 
+test("trying again after a failed reply keeps the message once", async () => {
+  const [session] = await db.insert(chatSessions).values({ userId, type: "workspace", title: "Workspace" }).returning();
+  const say = (content: string) => post("/api/workspace/chat", { sessionId: session!.id, content });
+  const saved = async () =>
+    (
+      await db
+        .select()
+        .from(chatMessages)
+        .where(eq(chatMessages.sessionId, session!.id))
+        .orderBy(asc(chatMessages.createdAt))
+    ).map((m) => [m.role, m.content]);
+
+  answer = noCredit;
+  for (let i = 0; i < 2; i++) assertKind(await say(said), /still in the box/, "a failed reply");
+
+  answer = reply("Which age group?");
+  const second = await say(said);
+  assert.equal(second.status, 200);
+  assert.equal(second.data.userMessage.content, said);
+  const once = [["user", said], ["assistant", "Which age group?"]];
+  assert.deepEqual(await saved(), once);
+  assert.deepEqual(heard, [{ role: "user", content: said }], "the reply is written from the message once");
+
+  // The same words again, after an answer, are a new message.
+  answer = reply("You told me. Which age group?");
+  assert.equal((await say(said)).status, 200);
+  assert.deepEqual(await saved(), [...once, ["user", said], ["assistant", "You told me. Which age group?"]]);
+  assert.deepEqual(heard.map((m) => m.role), ["user", "assistant", "user"]);
+
+  // Changing the words before trying again keeps only the ones that were answered.
+  answer = noCredit;
+  await say("I teech maths");
+  answer = reply("Lovely.");
+  await say("I teach maths");
+  assert.deepEqual((await saved()).slice(4), [["user", "I teach maths"], ["assistant", "Lovely."]]);
+});
+
 test("a link still gives a simple profile when the model can't help", async () => {
   answer = noCredit;
   const profile = await buildProfileFromPublicUrl(pageUrl, async () => ({
@@ -219,4 +260,22 @@ test("a link still gives a simple profile when the model can't help", async () =
   assert.match(profile.summary, /school garden/);
   assert.doesNotMatch(JSON.stringify(profile), /credit|anthropic/i);
   assert.match(logged.join("\n"), /\[link profile\].*out of credit/);
+});
+
+test("the model describes a linked CV or page from its words and the name of the site", async () => {
+  answer = reply('{"displayName":"Sam Example","title":"Gardener","summary":"Sam runs a school garden."}');
+  const link = `${pageUrl}/cv.pdf?page=1#top`;
+  const profile = await buildProfileFromPublicUrl(link, async () => ({
+    body: "Sam Example\n\nRuns a <b> garden", finalUrl: link, cv: "text",
+  }));
+  assert.deepEqual(profile, {
+    displayName: "Sam Example", title: "Gardener", summary: "Sam runs a school garden.", sourceUrl: link, fromSearch: false,
+  });
+  const site = "site: people.example.org";
+  assert.equal(heard[0]!.content, `${site}\npageTitle: \ncvText:\nSam Example Runs a <b> garden`);
+
+  await buildProfileFromPublicUrl(`${pageUrl}?page=1`, async () => ({
+    body: "<title>Sam Example</title><p>Runs a garden</p>", finalUrl: `${pageUrl}?page=1`,
+  }));
+  assert.equal(heard[0]!.content, `${site}\npageTitle: Sam Example\npageText:\nSam Example Runs a garden`);
 });

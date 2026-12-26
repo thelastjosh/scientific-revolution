@@ -10,18 +10,12 @@ export type OnboardingBootstrap = {
   inviteFirstName: string | null;
   inviteProfile: {
     token: string;
-    creatorUserId?: string | null;
-    organizationId?: string | null;
-    inviterRelationshipLabel?: string | null;
-    inviterContextSummary?: string | null;
-    maxUses?: number | null;
-    useCount?: number;
-    expiresAt?: string | null;
-    revokedAt?: string | null;
     firstName: string | null;
     email: string | null;
     description: string | null;
     researchSummary: string | null;
+    /** Who can read their profile once they join through this invite, when we have to tell them first. */
+    whoWillRead: string | null;
   } | null;
 };
 
@@ -205,6 +199,7 @@ export async function revokeInvite(token: string): Promise<void> {
   if (!r.ok) throw new Error(data.message ?? `Revoke invite failed (${r.status})`);
 }
 
+/** Look at `applied`: an invite that doesn't work isn't an error here. */
 export async function applyInvite(input: {
   inviteToken: string;
   onboardingStep?: string;
@@ -216,7 +211,7 @@ export async function applyInvite(input: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  const data = (await r.json().catch(() => ({}))) as { message?: string };
+  const data = (await r.json().catch(() => ({}))) as { message?: string; applied?: boolean };
   if (!r.ok) throw new Error(data.message ?? `Invite apply failed (${r.status})`);
   return data;
 }

@@ -18,6 +18,12 @@ node reference-agent/stub-server.mjs
 
 If `AGENT_SIGNING_SECRET` is unset, the stub accepts any signature (dev convenience only).
 
+## Offer it a task
+
+As the owner of a task in that organization, select the task in the dashboard and press **Offer to the agent**. The stub accepts, sends a progress note and then a made-up result, which waits for you. Send it back with a note and it answers with a new result. Sail tells the agent where to answer from `APP_BASE_URL` (default `http://localhost:5000`), so set that if Sail runs elsewhere. The stub only does this when `AGENT_SIGNING_SECRET` is set, since every answer has to be signed.
+
+The messages are described in [ARCHITECTURE-AGENT-GATEWAY.md](../ARCHITECTURE-AGENT-GATEWAY.md#hiring-an-agent-for-one-task).
+
 ## Simulate Telegram-style event (via Sail API)
 
 With the server running and the org agent registered, use `curl` to call Sail’s **append-event** (replace `BASE`, `ORG`, body fields, and signatures—generate signature with the same rule as [server/network-agent/hmac.ts](../server/network-agent/hmac.ts)):

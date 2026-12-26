@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpCircle, Copy, Plus } from "lucide-react";
+import { ArrowUpCircle, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  createTask,
   extractTaskDraft,
   fetchDashboard,
   fetchTaskMatchmaking,
@@ -24,18 +23,31 @@ import {
   listMyInvites,
   revokeInvite,
 } from "@/lib/onboarding-api";
+import { AgentOfferPanel } from "./AgentOfferPanel";
 import { ConnectorsPane } from "./ConnectorsPane";
+import { TaskChoicesList } from "./TaskChoicesList";
+import { NO_CHOICES, hasWorkToLose, startingOrganization, taskChoices } from "./task-choices";
+import { confirmedReplyText, replyLine, unconfirmedReplyText } from "./unconfirmed-reply";
+import { waitingText } from "./waiting-text";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
 
-/** Shared motion for dashboard controls: lift on hover, press on click. */
+/**
+ * Shared motion for dashboard controls: lift on hover, press on click.
+ * High contrast mode drops rings, and `outline-hidden` draws a real outline there instead.
+ */
 const DASH_PRESS =
-  "transition-all duration-200 ease-out motion-safe:hover:scale-[1.02] motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] motion-safe:active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:hover:scale-100 disabled:hover:translate-y-0";
+  "transition-all duration-200 ease-out motion-safe:hover:scale-[1.02] motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] motion-safe:active:translate-y-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:hover:scale-100 disabled:hover:translate-y-0";
 
 const DASH_BTN = cn(
   "inline-flex items-center justify-center border border-border bg-transparent",
   DASH_PRESS,
   "hover:bg-secondary/70 hover:border-foreground/25 hover:shadow-sm",
 );
+
+/** High contrast mode drops background colors too, so what is chosen gets a thicker border there. */
+const CHOSEN = "forced-colors:border-4";
+
+const FIELD_LABEL = "text-[10px] uppercase tracking-widest text-muted-foreground";
 
 type Pane = "profile" | "people" | "tasks" | "invites" | "connectors";
 
@@ -48,7 +60,15 @@ export default function DashboardPage() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [rawDoc, setRawDoc] = useState("");
   const [newTaskNotifyEmail, setNewTaskNotifyEmail] = useState("");
-  const [newTaskOrgId, setNewTaskOrgId] = useState<string>("");
+  const [newTaskOrgId, setNewTaskOrgId] = useState<string | null>(null);
+  const [choices, dispatchChoices] = useReducer(taskChoices, NO_CHOICES);
+  const [askingToReplace, setAskingToReplace] = useState(false);
+  const canReplaceQuietly = choices.creating || !hasWorkToLose(choices);
+  // The question goes away for good once there's nothing to ask, so it can't come back while someone types.
+  useEffect(() => {
+    if (canReplaceQuietly) setAskingToReplace(false);
+  }, [canReplaceQuietly]);
+  const findTasksRef = useRef<HTMLButtonElement>(null);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteOrgId, setInviteOrgId] = useState("");
@@ -64,12 +84,6 @@ export default function DashboardPage() {
   const people = dashboardQuery.data?.people ?? [];
   const organizations = dashboardQuery.data?.organizations ?? [];
   const invitableOrganizations = organizations.filter((o) => o.canInvite);
-
-  useEffect(() => {
-    if (organizations.length > 0 && !newTaskOrgId) {
-      setNewTaskOrgId(organizations[0]!.id);
-    }
-  }, [organizations, newTaskOrgId]);
 
   useEffect(() => {
     if (activePane === "invites" && invitableOrganizations.length > 0 && !inviteOrgId) {
@@ -145,10 +159,13 @@ export default function DashboardPage() {
 
   const extractMutation = useMutation({
     mutationFn: extractTaskDraft,
-    onSuccess: () => {
-      toast({ title: "Draft ready", description: "Review the extracted title and description below." });
+    onMutate: () => {
+      setAskingToReplace(false);
+      dispatchChoices({ type: "say", news: "Reading your document…" });
     },
+    onSuccess: (found, doc) => dispatchChoices({ type: "found", draft: found, doc }),
     onError: (e: Error) => {
+      dispatchChoices({ type: "say", news: "" });
       toast({
         title: "Extract failed",
         description: e.message,
@@ -157,27 +174,21 @@ export default function DashboardPage() {
     },
   });
 
-  const createTaskMutation = useMutation({
-    mutationFn: createTask,
-    onSuccess: (created) => {
-      queryClient.setQueryData(
-        ["dashboard"],
-        (prev: Awaited<ReturnType<typeof fetchDashboard>> | undefined) => {
-          if (!prev) return prev;
-          return { ...prev, tasks: [created, ...prev.tasks] };
-        },
-      );
-      setSelectedTaskId(created.id);
-      toast({ title: "Task created", description: created.title });
-    },
-    onError: (e: Error) => {
-      toast({
-        title: "Could not create task",
-        description: e.message,
-        variant: "destructive",
-      });
-    },
-  });
+  const addCreatedTask = (created: Task) =>
+    queryClient.setQueryData(
+      ["dashboard"],
+      (prev: Awaited<ReturnType<typeof fetchDashboard>> | undefined) => {
+        if (!prev) return prev;
+        return { ...prev, tasks: [created, ...prev.tasks.filter((t) => t.id !== created.id)] };
+      },
+    );
+
+  // Not a refetch: if that failed, it would swap the whole page for the error.
+  const refreshTasks = () =>
+    fetchDashboard().then(
+      (fresh) => queryClient.setQueryData(["dashboard"], fresh),
+      () => undefined,
+    );
 
   const updateTaskMutation = useMutation({
     mutationFn: ({
@@ -314,7 +325,10 @@ export default function DashboardPage() {
       DASH_BTN,
       "px-3 py-1.5 text-xs uppercase tracking-wider",
       activePane === pane &&
-        "border-foreground bg-foreground text-background hover:bg-foreground hover:border-foreground shadow-sm scale-100",
+        cn(
+          "border-foreground bg-foreground text-background hover:bg-foreground hover:border-foreground shadow-sm scale-100",
+          CHOSEN,
+        ),
       activePane === pane && "motion-safe:hover:scale-100 motion-safe:hover:translate-y-0",
     );
 
@@ -386,7 +400,7 @@ export default function DashboardPage() {
                 )}
               >
                 <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">
-                  {m.role}
+                  {m.role === "user" ? "You" : "Sourceful"}
                 </p>
                 <p className="text-sm whitespace-pre-wrap">{m.content}</p>
               </div>
@@ -407,6 +421,7 @@ export default function DashboardPage() {
                     }
                   }
                 }}
+                aria-label="Message to Sourceful"
                 placeholder="Tell the workspace agent what you need..."
                 className="w-full bg-transparent border border-border px-3 py-2 pr-12 text-xs"
               />
@@ -448,6 +463,7 @@ export default function DashboardPage() {
               <input
                 value={peopleQuery}
                 onChange={(e) => setPeopleQuery(e.target.value)}
+                aria-label="Search people"
                 placeholder="Search people"
                 className="w-full border border-border bg-transparent px-3 py-2 text-xs"
               />
@@ -466,10 +482,14 @@ export default function DashboardPage() {
           {activePane === "tasks" ? (
             <div className="p-4 space-y-4">
               <div className="border border-border p-3 space-y-2">
-                <p className="text-xs uppercase tracking-widest text-muted-foreground">
+                <label
+                  htmlFor="source-document"
+                  className="block text-xs uppercase tracking-widest text-muted-foreground"
+                >
                   Paste source document
-                </p>
+                </label>
                 <textarea
+                  id="source-document"
                   rows={6}
                   value={rawDoc}
                   onChange={(e) => setRawDoc(e.target.value)}
@@ -477,72 +497,57 @@ export default function DashboardPage() {
                   placeholder="Paste transcript, email thread, or raw notes..."
                 />
                 <button
+                  ref={findTasksRef}
                   type="button"
-                  onClick={() => extractMutation.mutate(rawDoc)}
-                  disabled={!rawDoc.trim() || extractMutation.isPending}
+                  onClick={() => (hasWorkToLose(choices) ? setAskingToReplace(true) : extractMutation.mutate(rawDoc))}
+                  disabled={!rawDoc.trim() || extractMutation.isPending || choices.creating}
                   className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
                 >
-                  {extractMutation.isPending ? "Extracting…" : "Extract draft"}
+                  {extractMutation.isPending ? "Reading…" : "Find the tasks"}
                 </button>
-                {extractMutation.data ? (
-                  <div className="space-y-2 border-t border-border pt-2">
-                    <p className="text-xs uppercase tracking-widest text-muted-foreground">Draft</p>
-                    <p className="text-sm">{extractMutation.data.title}</p>
-                    <p className="text-xs whitespace-pre-wrap">
-                      {extractMutation.data.description}
+                {askingToReplace && !canReplaceQuietly ? (
+                  <div role="group" aria-labelledby="replace-tasks" className="border border-foreground/40 p-3 space-y-2">
+                    <p id="replace-tasks" className="text-xs">
+                      Finding tasks again starts a new list. You'd lose what you changed or couldn't create yet on this one. Go ahead?
                     </p>
-                    {organizations.length > 0 ? (
-                      <label className="block space-y-1">
-                        <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                          Organization (for comms timeline)
-                        </span>
-                        <select
-                          value={newTaskOrgId}
-                          onChange={(e) => setNewTaskOrgId(e.target.value)}
-                          className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                        >
-                          {organizations.map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : null}
-                    <label className="block space-y-1">
-                      <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                        Notify email (optional)
-                      </span>
-                      <input
-                        type="email"
-                        value={newTaskNotifyEmail}
-                        onChange={(e) => setNewTaskNotifyEmail(e.target.value)}
-                        placeholder="partner@example.com"
-                        className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        createTaskMutation.mutate({
-                          title: extractMutation.data!.title,
-                          description: extractMutation.data!.description,
-                          rawSourceDoc: rawDoc,
-                          organizationId: newTaskOrgId || null,
-                          deliveryChannels:
-                            newTaskNotifyEmail.trim().length > 0
-                              ? [{ kind: "email", address: newTaskNotifyEmail.trim() }]
-                              : undefined,
-                        })
-                      }
-                      disabled={createTaskMutation.isPending}
-                      className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
-                    >
-                      <Plus className="w-3 h-3 inline mr-1" />
-                      {createTaskMutation.isPending ? "Creating…" : "Create task"}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={() => {
+                          setAskingToReplace(false);
+                          findTasksRef.current?.focus();
+                        }}
+                        className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
+                      >
+                        Keep my list
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => extractMutation.mutate(rawDoc)}
+                        disabled={!rawDoc.trim()}
+                        className={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
+                      >
+                        Start a new list
+                      </button>
+                    </div>
                   </div>
                 ) : null}
+                <TaskChoicesList
+                  choices={choices}
+                  dispatch={dispatchChoices}
+                  busy={extractMutation.isPending}
+                  organizations={organizations}
+                  organizationId={newTaskOrgId ?? startingOrganization(organizations, isAdmin)}
+                  onOrganizationChange={setNewTaskOrgId}
+                  notifyEmail={newTaskNotifyEmail}
+                  onNotifyEmailChange={setNewTaskNotifyEmail}
+                  knownTaskIds={tasks.map((t) => t.id)}
+                  onCreated={addCreatedTask}
+                  onOnlyOneCreated={(created) => setSelectedTaskId(created.id)}
+                  onRefreshTasks={() => void refreshTasks()}
+                  actionButtonClass={cn(DASH_BTN, "px-3 py-1.5 text-xs uppercase tracking-wider")}
+                />
               </div>
 
               <div className="space-y-2">
@@ -555,8 +560,9 @@ export default function DashboardPage() {
                     className={cn(
                       DASH_BTN,
                       "w-full text-left border p-3 justify-start rounded-none",
+                      replyLine(t.history) && "flex-col items-start",
                       selectedTaskId === t.id
-                        ? "border-foreground bg-secondary/40 shadow-sm"
+                        ? cn("border-foreground bg-secondary/40 shadow-sm", CHOSEN)
                         : "border-border",
                     )}
                   >
@@ -564,10 +570,16 @@ export default function DashboardPage() {
                     <p className="text-xs text-muted-foreground uppercase tracking-widest mt-1">
                       {t.status}
                     </p>
+                    {replyLine(t.history) ? (
+                      <p className="text-xs mt-1">{replyLine(t.history)}</p>
+                    ) : null}
                   </button>
                 ))}
               </div>
 
+              {selectedTask ? (
+                <AgentOfferPanel key={selectedTask.id} task={selectedTask} actionButtonClass={DASH_BTN} />
+              ) : null}
               {selectedTask ? (
                 <TaskEditor
                   task={selectedTask}
@@ -601,13 +613,15 @@ export default function DashboardPage() {
 
               <div className="space-y-2 border border-border p-3 shrink-0">
                 <p className="text-[10px] uppercase tracking-widest text-muted-foreground">New invite</p>
-                <input
-                  type="email"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="Invitee email (optional)"
-                  className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                />
+                <label className="block space-y-1">
+                  <span className={FIELD_LABEL}>Invitee email (optional)</span>
+                  <input
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    className="w-full border border-border bg-transparent px-2 py-2 text-xs"
+                  />
+                </label>
                 {invitableOrganizations.length > 0 ? (
                   <label className="block space-y-1">
                     <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -627,12 +641,14 @@ export default function DashboardPage() {
                     </select>
                   </label>
                 ) : null}
-                <input
-                  value={inviteMaxUses}
-                  onChange={(e) => setInviteMaxUses(e.target.value)}
-                  placeholder="Max uses"
-                  className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-                />
+                <label className="block space-y-1">
+                  <span className={FIELD_LABEL}>Max uses</span>
+                  <input
+                    value={inviteMaxUses}
+                    onChange={(e) => setInviteMaxUses(e.target.value)}
+                    className="w-full border border-border bg-transparent px-2 py-2 text-xs"
+                  />
+                </label>
                 <button
                   type="button"
                   disabled={createInviteMutation.isPending}
@@ -788,18 +804,22 @@ function ProfilePane({
   return (
     <div className="p-4 space-y-4 min-h-0 overflow-y-auto">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <input
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
-          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-          placeholder="First name"
-        />
-        <input
-          value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
-          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-          placeholder="Last name"
-        />
+        <label className="block space-y-1">
+          <span className={FIELD_LABEL}>First name</span>
+          <input
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className={FIELD_LABEL}>Last name</span>
+          <input
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+          />
+        </label>
       </div>
       <ManifestEditorBlock
         title="profile.md"
@@ -891,19 +911,21 @@ function ManifestEditorBlock({
   saveButtonClass: string;
   onSave: () => Promise<void>;
 }) {
+  const fieldId = useId();
   return (
     <div className="border border-border bg-card">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border text-xs">
         <span className="inline-flex items-center gap-1.5 border border-border px-2.5 py-1 uppercase tracking-wider">
-          {title}
+          <label htmlFor={fieldId}>{title}</label>
           {helpField ? <ManifestFieldHelpTooltip field={helpField} /> : null}
         </span>
       </div>
       <textarea
+        id={fieldId}
         rows={12}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-transparent px-3 py-3 text-xs resize-none focus:outline-none"
+        className="w-full bg-transparent px-3 py-3 text-xs resize-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground"
       />
       <div className="px-3 pb-3">
         <button
@@ -922,6 +944,13 @@ function ManifestEditorBlock({
     </div>
   );
 }
+
+/** What an owner reads when their newest offer is over. */
+const LAST_OFFER_TEXT = {
+  expired: "The last offer ran out before we got an answer.",
+  declined: "The last offer was turned down.",
+  accepted: "Someone said yes to the last offer.",
+};
 
 function TaskEditor({
   task,
@@ -1000,6 +1029,7 @@ function TaskEditor({
   const deliveryChannels =
     notifyEmail.trim().length > 0 ? [{ kind: "email" as const, address: notifyEmail.trim() }] : [];
 
+  const replyNotes = [confirmedReplyText(task.history), unconfirmedReplyText(task.history)].filter(Boolean);
   const matchmaking = matchmakingQuery.data;
   const canSubmitForMatching =
     task.status === "draft" &&
@@ -1029,20 +1059,29 @@ function TaskEditor({
           </>
         ) : null}
       </p>
+      {replyNotes.map((note) => (
+        <p key={note} className="border border-border bg-secondary/20 px-3 py-2 text-[10px] text-foreground">{note}</p>
+      ))}
       {task.status === "draft" && matchmaking ? (
         <div className="border border-border bg-secondary/20 px-3 py-2 text-[10px] space-y-1">
+          {matchmaking.lastOffer ? (
+            <p className="text-foreground">
+              {LAST_OFFER_TEXT[matchmaking.lastOffer]}
+              {/* While it waits, the line below says what to do next. */}
+              {matchmaking.lastOffer !== "accepted" && !matchmaking.waitingForMatch
+                ? " You can ask for a match again."
+                : null}
+            </p>
+          ) : null}
           {matchmaking.pendingProposal ? (
             <p className="text-foreground">Match offer pending — waiting for candidate response.</p>
           ) : matchmaking.waitingForMatch ? (
             <p className="text-muted-foreground">
-              Waiting for a match
-              {matchmaking.latestRun?.reasons?.[0]
-                ? `: ${matchmaking.latestRun.reasons[0]}`
-                : ""}
+              {waitingText(matchmaking.latestRun?.reasons[0], matchmaking.lastOffer)}
             </p>
-          ) : matchmaking.latestRun ? (
+          ) : matchmaking.lastOffer ? null : matchmaking.latestRun ? (
             <p className="text-muted-foreground">
-              Last run: {matchmaking.latestRun.decision} (module {matchmaking.latestRun.moduleId})
+              We looked for a match, but no offer went out. You can ask again.
             </p>
           ) : (
             <p className="text-muted-foreground">Not yet submitted for matching.</p>
@@ -1063,27 +1102,36 @@ function TaskEditor({
               : "Submit for matching"}
         </button>
       ) : null}
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-      />
-      <textarea
-        rows={6}
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-      />
-      <select
-        value={status}
-        onChange={(e) => setStatus(e.target.value as Task["status"])}
-        className="w-full border border-border bg-transparent px-3 py-2 text-xs"
-      >
-        <option value="draft">draft</option>
-        <option value="open">open</option>
-        <option value="completed">completed</option>
-        <option value="archived">archived</option>
-      </select>
+      <label className="block space-y-1">
+        <span className={FIELD_LABEL}>Title</span>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className={FIELD_LABEL}>Description</span>
+        <textarea
+          rows={6}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className={FIELD_LABEL}>Status</span>
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value as Task["status"])}
+          className="w-full border border-border bg-transparent px-3 py-2 text-xs"
+        >
+          <option value="draft">draft</option>
+          <option value="open">open</option>
+          <option value="completed">completed</option>
+          <option value="archived">archived</option>
+        </select>
+      </label>
       {organizations.length > 0 ? (
         <label className="block space-y-1">
           <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
