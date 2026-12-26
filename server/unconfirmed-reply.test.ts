@@ -309,6 +309,51 @@ test("replies, then a yes: the list shows the yes, and the task shows both in th
   assert.equal(replyLine([confirmed(first), yes(middle), reply(last)]), "A reply came that we couldn't confirm");
 });
 
+const who = "This page doesn't show who it was.";
+const maybeNot = "may not be from the person who said yes.";
+
+test("a yes, then a filed reply without a name: the note doesn't pass it off as the volunteer's", () => {
+  assert.equal(
+    confirmedReplyText([yes(first), confirmed(last)]),
+    `Someone we offered this task to said yes on ${shown(first)}. ${who} ${ifAsked} An email reply to this task came on ${shown(last)}. It ${maybeNot} The words aren't shown on this page. If you're in touch with the person who wrote, you can ask them.`,
+  );
+  const more = confirmedReplyText([yes(first), confirmed(middle, { name: "Maya Writer" }), confirmed(last)])!;
+  assert.ok(more.includes(`${who} ${ifAsked} More than one email reply to this task came. The latest came on ${shown(last)}, and ${maybeNot}`), more);
+  assert.ok(confirmedReplyText([yes(undefined), confirmed(undefined), confirmed(undefined)])!.includes(` came. The latest ${maybeNot}`));
+});
+
+test("in every order of yes, replies and new match, the note is true and says nothing twice", () => {
+  const kinds = {
+    yes, named: (at: string) => confirmed(at, { name: "Maya Writer" }), nameless: confirmed, unsure: reply,
+    released: (at: string) => ({ kind: "match_released", at }),
+  };
+  type Kind = keyof typeof kinds;
+  let orders: Kind[][] = [[]];
+  for (let length = 1; length <= 5; length++) {
+    orders = orders.flatMap((o) => (Object.keys(kinds) as Kind[]).map((k) => [...o, k]));
+    for (const order of orders) {
+      const history = order.map((k, i) => kinds[k](`2026-12-2${i}T09:00:00.000Z`));
+      const notes = [confirmedReplyText(history), unconfirmedReplyText(history)].filter((n) => n !== null);
+      const text = notes.join(" ");
+      const lastYes = order.lastIndexOf("yes");
+      const lastFiled = Math.max(order.lastIndexOf("named"), order.lastIndexOf("nameless"));
+      const nameless = order[lastFiled] === "nameless";
+      const label = `${order.join(", ")}: ${text}`;
+
+      assert.equal(text.includes("said yes on"), lastYes >= 0, label);
+      assert.equal(text.includes(who), lastYes >= 0 && (lastFiled < lastYes || nameless), label);
+      assert.equal(text.includes(maybeNot), lastYes >= 0 && lastFiled > lastYes && nameless, label);
+      assert.equal(text.includes("Maya Writer"), order[lastFiled] === "named", label);
+      assert.equal(text.includes("Since then you asked for a new match"), lastYes >= 0 && order.lastIndexOf("released") > lastYes, label);
+      assert.equal(text.includes("couldn't confirm"), order.lastIndexOf("unsure") > lastFiled, label);
+      for (const note of notes) {
+        const sentences = note.split(/(?<=\.) (?=[A-Z])/);
+        assert.equal(new Set(sentences).size, sentences.length, label);
+      }
+    }
+  }
+});
+
 test("a yes: nothing else in the entry reaches the note, and a missing time is left out", () => {
   assert.equal(
     confirmedReplyText([yes(undefined, { candidateUserId: "someone-id", name: "Maya Writer", proposalId: "p" })]),

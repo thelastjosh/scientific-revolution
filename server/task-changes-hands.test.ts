@@ -361,6 +361,10 @@ test("a task sent to a notify address goes there once, and to a volunteer who ta
   assert.deepEqual(mails.map((m) => m.to), [address("contact"), address("ada")]);
   assert.deepEqual(await reply(id, "ada"), confirmed("ada"));
   assert.deepEqual(await reply(id, "contact"), ["email_reply_received", undefined], "they didn't drop out");
+  const { history } = (await call("GET", "/api/tasks")).json.tasks.find((t: { id: string }) => t.id === id);
+  const note = confirmedReplyText(history)!;
+  assert.match(note, /This page doesn't show who it was\..* and may not be from the person who said yes\./);
+  assert.doesNotMatch(note, /ada|contact|@/, "nobody is named");
 
   // Let go again with nobody new, the owner opens it for the contact, who has it already.
   await save(id, { status: "draft" });
