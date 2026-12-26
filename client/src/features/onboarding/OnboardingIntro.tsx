@@ -80,6 +80,8 @@ export function OnboardingIntro({
     // Arriving at the box reads the problem out. Someone who is there already doesn't arrive.
     if (document.activeElement === linkRef.current) announce?.(linkProblem.text);
     else linkRef.current?.focus();
+    // On a small screen, the words under the box can end up below the edge.
+    linkRef.current?.parentElement?.scrollIntoView({ block: "nearest" });
   }, [linkProblem, announce]);
 
   return (
@@ -123,7 +125,7 @@ export function OnboardingIntro({
                 aria-describedby={linkProblem ? `${cardId}-link-problem` : undefined}
                 // Disabling it, or the button, would drop the keyboard's place while we read the link.
                 readOnly={linkBusy}
-                className="w-full border border-border bg-background px-2.5 py-1.5 text-xs font-mono focus:outline-hidden focus:border-foreground aria-invalid:border-destructive read-only:opacity-50"
+                className="w-full border border-border bg-background px-2.5 py-1.5 text-xs font-mono focus:outline-hidden focus:border-foreground focus:shadow-[inset_0_-1px_0_hsl(var(--foreground))] aria-invalid:border-destructive read-only:opacity-50"
               />
               {linkProblem ? (
                 <p
