@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import type { UiExperimentVariant } from "@shared/schema";
 import MatchmakingTab from "@/features/admin/MatchmakingTab";
 import RecordTab from "@/features/admin/RecordTab";
@@ -118,8 +119,12 @@ export default function AdminPage() {
   });
 
   const summary = summaryQuery.data;
+  // High contrast mode drops rings, and `outline-hidden` draws a real outline there instead.
   const actionButtonClass =
-    "inline-flex items-center border border-border px-3 py-1.5 text-xs uppercase tracking-wider transition-colors hover:bg-secondary/50 active:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground";
+    "inline-flex items-center border border-border px-3 py-1.5 text-xs uppercase tracking-wider transition-colors hover:bg-secondary/50 active:bg-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground";
+  // The open tab keeps its colors under the mouse. High contrast mode drops them, so it gets a thicker border there.
+  const openTabClass =
+    "bg-foreground text-background border-foreground hover:bg-foreground active:bg-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background forced-colors:border-4";
 
   return (
     <div className="min-h-screen bg-background text-foreground font-mono p-6 md:p-10">
@@ -145,7 +150,7 @@ export default function AdminPage() {
           </Link>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Admin sections" className="flex flex-wrap gap-2">
           {(
             [
               "accounts",
@@ -163,7 +168,8 @@ export default function AdminPage() {
               key={k}
               type="button"
               onClick={() => setTab(k)}
-              className={`${actionButtonClass} ${tab === k ? "bg-foreground text-background border-foreground" : ""}`}
+              aria-current={tab === k ? "true" : undefined}
+              className={cn(actionButtonClass, tab === k && openTabClass)}
             >
               {k}
             </button>

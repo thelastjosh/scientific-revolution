@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · The open tab on the admin page stays readable
+
+**Where it came from.** Looking over the new Record tab, just below. The open tab on the admin page is white on black, but with the mouse over it, it turned nearly white and its name disappeared. Every tab did it, and it was there before the Record tab.
+
+**What we weighed.**
+
+- *A new hover color, or none.* The open tab could have had a hover color of its own. But clicking it again does nothing, so now it keeps its colors, as the open tab on the dashboard does.
+- *High contrast mode.* We checked there too, and found that nothing showed which tab was open, and that only a thin change of border color showed where the keyboard was. That mode leaves out background colors, so the open tab gets a thicker border there, and the tab you've reached with the keyboard gets an outline.
+
+**What changed.**
+
+- You can read the name of the open tab with the mouse over it, while you press it, and when you reach it with the keyboard, in light and dark colors.
+- In high contrast mode, you can see which tab is open, and more clearly which one the keyboard is on.
+- Screen readers now say which tab is the current one.
+
 ## December 26, 2026 · Admins can read their own record
 
 **Where it came from.** "Show the record on the admin page" was the next line on our list for admin roles. We already keep a record of what admins change and when someone reads people's details, but seeing it meant looking in the database. A record nobody looks at doesn't keep anyone honest.
