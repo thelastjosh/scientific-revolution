@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A task's email isn't sent twice when our note about it is lost
+
+**Where it came from.** The review of "If our own record of an email can't be saved, the server log says so", below. When a task's email goes out, the task keeps a note of it. If that note couldn't be saved, putting the task back to draft and opening it again sent the volunteer the same email a second time.
+
+**What we weighed.**
+
+- *What else shows that it went out.* We write it down in two more places: our list of emails and the organization's message log. Either one is enough now. A line that says the email was refused isn't.
+- *Whose email it was.* A task can move from one volunteer to the next, and the next one needs their own copy. So both places now say whom the email was for, not only where it went.
+- *When nothing could be saved.* Then we can't know, and it goes out again if the task is opened again. A second copy is a small nuisance. A volunteer who never hears about the task is worse.
+
+**What changed.**
+
+- Opening a task again doesn't repeat its email, or the Telegram message to the person who posted it, as long as one of our records has it.
+- If the volunteer writes back, their reply still finds the task, also when the note is missing.
+- If nothing could be saved, the server log says that a second copy may go out, and for which task. It doesn't say to whom.
+
 ## December 26, 2026 · If your invite link doesn't work, we say so
 
 **Where it came from.** Trying invite links on a copy of the site. Someone who opened one that had expired, was used up or was cancelled saw the ordinary home page. Only after "Help me onboard" did a line such as "INVITE STATUS: EXPIRED TIME" turn up, and a link with a piece missing said nothing at all.

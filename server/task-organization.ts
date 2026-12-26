@@ -1,8 +1,12 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, like, sql } from "drizzle-orm";
 import type { Task } from "@shared/network-feed";
-import { networkTasks, organizationMembers, organizations, type NetworkTask, type User } from "@shared/schema";
+import {
+  communicationEvents, emailEvents, networkTasks, organizationMembers, organizations, users, type NetworkTask, type User,
+} from "@shared/schema";
 import { isAdminUser } from "./admin-access";
 import { getDb } from "./db";
+import { senderAddress } from "./email/sender";
+import { HANDOFF_LINE } from "./network-communication-service";
 
 export async function isOrganizationMember(userId: string, organizationId: string): Promise<boolean> {
   const db = getDb();
@@ -114,6 +118,74 @@ export async function noteHandoff(
     .where(eq(networkTasks.id, taskId))
     .returning({ history: networkTasks.history, externalRefs: networkTasks.externalRefs });
   return saved;
+}
+
+/** The task's notify address. */
+export function parseFirstEmailChannel(task: NetworkTask): string | null {
+  const ch = task.deliveryChannels ?? [];
+  const email = ch.find((c) => c.kind === "email" && typeof c.address === "string" && c.address.includes("@"));
+  return email?.address.trim() ?? null;
+}
+
+/** Nothing says that it went out, so opening the task again sends a second copy. That beats nobody getting the task. */
+export function warnUnrecordedHandoff(taskId: string, channel: HandoffChannel): void {
+  console.warn(
+    `[task-handoff/${channel}-unrecorded] task ${taskId}: the message went out, but nothing about it could be saved. ` +
+      "If the task is opened again, that may send a second copy.",
+  );
+}
+
+/**
+ * The task, with a note in its history for each handoff that went out but whose own note couldn't be saved.
+ * Two other records tell us: our list of emails (`email_events`), and the lines the server wrote about its own
+ * handoffs in the message log. For asking who has had the task. Never save this copy.
+ */
+export async function withMissedHandoffs(task: NetworkTask): Promise<NetworkTask> {
+  const db = getDb();
+  if (!db) return task;
+  const [recorded, logged] = await Promise.all([
+    db.select().from(emailEvents).where(and(
+      eq(emailEvents.emailType, "task_handoff"),
+      eq(emailEvents.status, "sent"),
+      sql`${emailEvents.payload}->>'taskId' = ${task.id}`,
+    )).orderBy(asc(emailEvents.createdAt)),
+    db.select().from(communicationEvents).where(and(
+      eq(communicationEvents.taskId, task.id),
+      like(communicationEvents.id, `${HANDOFF_LINE}%`),
+    )).orderBy(asc(communicationEvents.createdAt)),
+  ]);
+
+  const known = new Set((task.externalRefs ?? []).map((r) => `${r.system}:${r.id}`));
+  const isNew = (key: string) => !known.has(key) && !!known.add(key);
+  const missed = [
+    ...recorded.map((e) => ({
+      key: `${e.payload?.provider}:handoff:${e.payload?.outboundId}`, at: e.createdAt, channel: "email",
+      to: e.recipient, assigneeUserId: e.payload?.assigneeUserId,
+    })),
+    ...logged.map((e) => ({
+      key: e.dedupeKey, at: e.occurredAt, channel: e.channel,
+      to: e.actorExternalHandle ?? "", assigneeUserId: e.payload.assigneeUserId,
+    })),
+  ].filter((m) => isNew(m.key));
+  if (missed.length === 0) return task;
+
+  const [volunteer] = task.assigneeUserId
+    ? await db.select({ email: users.email }).from(users).where(eq(users.id, task.assigneeUserId)).limit(1)
+    : [];
+  const theirs = senderAddress(volunteer?.email ?? "");
+  const contact = senderAddress(parseFirstEmailChannel(task) ?? "");
+
+  const notes = missed.flatMap(({ at, channel, to, assigneeUserId }) => {
+    const entry = { kind: `handoff_${channel}_sent`, at: at.toISOString() };
+    if (channel !== "email") return [entry];
+    if (assigneeUserId !== undefined) return [{ ...entry, assigneeUserId, to }];
+    // Older records don't say whom it was for, only where it went.
+    const address = senderAddress(to);
+    if (address && address === theirs) return [{ ...entry, assigneeUserId: task.assigneeUserId, to }];
+    if (address && address === contact) return [{ ...entry, assigneeUserId: null, to }];
+    return [];
+  });
+  return { ...task, history: [...notes, ...(task.history ?? [])] };
 }
 
 export type HandoffChannel = "email" | import("@shared/connectors/types").ConnectorId;
