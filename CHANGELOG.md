@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 25, 2026 · Connect Telegram with a tap
+
+**Where it came from.** After we added email interviews, the organizers wanted people to be able to start in a direct message too. Telegram could already send a task, but first we asked each person to look up their chat ID.
+
+**What we weighed.** We tried keeping the box for that number alongside a link. A mistyped number could send a task to someone else. When you tap Start, the bot can tell which chat is yours, so we took the box out. We kept sign-up on the web so you can read over the conversation before you join.
+
+**What changed.** Choose **Connect Telegram** in Connectors and tap **Start**. The dashboard lets you know when you're connected. If the organizers turn on interviews, you can also tell the bot about yourself in a private chat, share a CV and follow a private link to finish on Sourceful within seven days.
+
 ## December 26, 2026 · The dashboard, by ear and in high contrast
 
 **Where it came from.** The review of "Every field on the dashboard has a name" found three small things left over for people who use a screen reader or high contrast mode.

@@ -1,3 +1,5 @@
+import { resumeDmInterview } from "./dm/store";
+import { registerTelegramRoutes } from "./dm/telegram";
 import { resumeInterview } from "./email/interview-store";
 import type { Express, Request, Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
@@ -269,9 +271,10 @@ export async function registerRoutes(app: Express): Promise<void> {
       const inviteValidity = evaluateInviteValidity(invite);
       // Must not cache: openingMessage is A/B random; cached responses always repeat one line.
       res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate");
+      const resumeHeader = req.get("X-Interview-Token");
       res.json({
         interview: !token || inviteValidity === "valid"
-          ? await resumeInterview(req.get("X-Interview-Token"), token)
+          ? (await resumeInterview(resumeHeader, token)) ?? (await resumeDmInterview(resumeHeader, token))
           : undefined,
         openingMessage: openingMessageFromInvite(invite),
         inviteValidity,
@@ -876,6 +879,7 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   registerRoleRoutes(app);
   registerConnectorRoutes(app);
+  registerTelegramRoutes(app);
   registerNetworkRoutes(app);
   registerAgentOfferRoutes(app);
   registerMatchmakingRoutes(app);

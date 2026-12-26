@@ -42,7 +42,7 @@ const TELEGRAM_CATALOG: ConnectorCatalogEntry = {
   },
   status: "available",
   setupHint:
-    "Message your organization's Sail bot once in Telegram, then paste your numeric chat ID here (from @userinfobot or Bot API getUpdates).",
+    "Open the bot and tap Start to get task handoffs here. Keep the link private.",
 };
 
 type RegistryEntry = {
