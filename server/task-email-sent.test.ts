@@ -283,7 +283,7 @@ test("without an organization we never write to a notify address, and the owner 
 
 for (const [when, settings, says, expected] of outcomes) {
   test(`when ${when}, the owner ${expected === false ? "hears that the email didn't go out" : "reads no such thing"}`, async () => {
-      useMail(settings);
+    useMail(settings);
     for (const holder of ["volunteer", "contact"]) {
       answers = [...says];
       const id = await newTask(holder === "contact"
