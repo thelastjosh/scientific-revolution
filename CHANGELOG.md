@@ -2,6 +2,17 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · PDF CVs can be read on the live site
+
+**Where it came from.** After putting the latest version live, we tried a made-up CV on sourceful.org. The Word file was read. The PDF wasn't, although the same PDF worked on our own machines.
+
+**What we weighed.** The PDF library loads one of its files only while it's reading. Our host packs the files it sees being used, so it left that one out. We could switch to another library, but this one reads PDFs well. So we name the missing file in the host's settings.
+
+**What changed.**
+
+- You can upload a PDF CV on the live site.
+- A test checks that the file we name is still there, in case the library moves it.
+
 ## December 26, 2026 · On the reviewers' list once you know who reads it
 
 **Where it came from.** Josh Tan looked at who would be on the fellowship reviewers' list, and asked us to tell people first. Someone an AI agent introduced earlier joined before our page said that reviewers read about them.
