@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Answer an offer without signing in again
+
+**Where it came from.** The review of "A fresh page when you sign in or out", below. You don't need an account to answer an offer of a task. But if you were signed in with an offer open and your sign-in ran out, "Sign in again" covered the page, and you had to do that before you could say yes or no.
+
+**What we weighed.**
+
+- *Which pages stay open.* Only the offer. Every other page is about your account, so it still asks you to sign in again.
+- *How long the offer stays.* As long as you're on it. When you leave it, the link in your email is the way back, and the back button isn't. That can cost you a click, and it keeps an offer with the person it was opened for.
+- *Loading the page again.* Our first version kept the offer. Now that counts as leaving too, so there is one rule.
+
+**What changed.**
+
+- If your sign-in runs out while you're reading an offer, the offer stays, and you can answer it.
+- If you sign out, or someone else signs in, a page with an offer open goes to the home page.
+
 ## December 26, 2026 · Tidier task references from agents
 
 **Where it came from.** Reading how an organization's software agent and Sourceful both write about the same task, after "A task's email isn't sent twice when our note about it is lost", below.
@@ -18,6 +33,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Messages an agent sent earlier are still recognized when it sends them again.
 - If a line of our own can't be added to the message log because its key is in use, the server log says so.
 - The [gateway guide](ARCHITECTURE-AGENT-GATEWAY.md) explains this for people who build agents.
+
 ## December 26, 2026 · After a yes, the page says whether the email went out
 
 **Where it came from.** When someone says yes to a task, we send them an email with it. The page they said yes on could only say that an email "may" come, because the server didn't tell it what became of the email. A volunteer couldn't know whether to look for it, or whether there was nothing to find.

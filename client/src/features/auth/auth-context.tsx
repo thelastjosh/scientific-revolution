@@ -3,11 +3,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   fetchMe,
@@ -18,7 +20,7 @@ import {
 } from "@/lib/auth-api";
 import { claimSavedInterviews, clearSavedInterviews } from "@/features/onboarding/saved-interview";
 import { MoreAccess } from "./MoreAccess";
-import { createPageOwner } from "./page-owner";
+import { asksToSignIn, createPageOwner, opensByLink } from "./page-owner";
 import { SignInAgain } from "./SignInAgain";
 
 type AuthContextValue = {
@@ -26,7 +28,10 @@ type AuthContextValue = {
   loading: boolean;
   /** False when we could not reach the server to ask who is here, so `user` may be wrong. */
   known: boolean;
-  /** Their session ended, and the page is hidden until someone signs in. `user` is still them. */
+  /**
+   * Their session ended, and the page is hidden until someone signs in, unless it's an offer they can
+   * answer without that. `user` is still them.
+   */
   away: boolean;
   refresh: () => Promise<void>;
   login: (email: string, password: string, inviteToken?: string | null) => Promise<void>;
@@ -45,6 +50,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 /** Holds back what a page does after signing in, when the page is about to start fresh. */
 const never = () => new Promise<never>(() => {});
 
+/** Where someone else starts: this page, or the home page if this is an offer, which opens by its link. */
+const startForSomeoneElse = () => (opensByLink(window.location.pathname) ? "/" : undefined);
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,6 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [pageOwner] = useState(createPageOwner);
   const [away, setAway] = useState(false);
+  const [path] = useLocation();
+  /** They've been elsewhere since, so whoever is on this page now may be someone else. */
+  const [comingBack, setComingBack] = useState(false);
+  const askToSignIn = away && asksToSignIn(path, comingBack);
   /** The role that opened more while this page was open. */
   const [newRole, setNewRole] = useState<string | null>(null);
   const [startingFresh, setStartingFresh] = useState(false);
@@ -74,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser((user) => (user && me && user.id === me.id ? user : me));
       setKnown(true);
       setAway(false);
+      setComingBack(false);
       if (me && opensMore) setNewRole(me.role);
     },
     [],
@@ -84,7 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const settle = pageOwner.ask();
     const me = await fetchMe();
     const settled = settle(me);
-    if (settled === "start fresh") startFresh();
+    const owner = pageOwner.current();
+    const samePerson = owner !== "unknown" && owner?.id === me?.id;
+    if (settled === "start fresh") startFresh(samePerson ? undefined : startForSomeoneElse());
     else if (settled === "session ended") setAway(true);
     else if (settled !== "too late") settleIn(me, settled === "more access");
   }, [pageOwner, settleIn, startFresh]);
@@ -127,8 +142,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const checkIfBroughtBack = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       // The back button can bring back a page as it was left, in the middle of starting fresh.
-      if (startingFreshRef.current) window.location.reload();
-      else check();
+      if (startingFreshRef.current) return window.location.reload();
+      setComingBack(true);
+      check();
     };
     const checkAfterError = (event: { type: string; action?: { type: string } }) => {
       if (event.type === "updated" && event.action?.type === "error") check();
@@ -138,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (news === "ask") check();
       if (news !== "start fresh") return;
       if (e.data === null) clearSavedInterviews();
-      startFresh();
+      startFresh(startForSomeoneElse());
     };
     window.addEventListener("focus", check);
     window.addEventListener("pageshow", checkIfBroughtBack);
@@ -158,6 +174,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       tabs?.close();
     };
   }, [checkWhoIsHere, pageOwner, queryClient, startFresh]);
+
+  // Once a page has asked for the sign-in, going back to an offer doesn't get around it.
+  useLayoutEffect(() => {
+    if (askToSignIn) setComingBack(true);
+  }, [askToSignIn]);
 
   // Back again: anything that failed to load in between gets another try.
   const wasAway = useRef(false);
@@ -244,11 +265,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {newRole && !startingFresh ? (
+      {newRole && !away && !startingFresh ? (
         <MoreAccess role={newRole} onOpen={startFresh} onClose={() => setNewRole(null)} />
       ) : null}
       {startingFresh ? null : children}
-      {away && !startingFresh ? (
+      {askToSignIn && !startingFresh ? (
         <SignInAgain onSignIn={signInAgain} onLeave={() => startFresh("/")} />
       ) : null}
     </AuthContext.Provider>
