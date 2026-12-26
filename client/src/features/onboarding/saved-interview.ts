@@ -109,8 +109,8 @@ export function loadInterview(
     const { savedAt: _savedAt, ...interview } = parsed.data;
     const { linkProfile, cv } = interview;
     const waiting = interview.waiting ?? [
-      ...(linkProfile ? [linkAddition(linkProfile)] : []),
-      ...(cv ? [cvAddition(cv.fileName, cv.summary)] : []),
+      ...(linkProfile ? [linkAddition(linkProfile, null)] : []),
+      ...(cv ? [cvAddition(cv.fileName, cv.summary, null)] : []),
     ];
     return putUnansweredBack({ ...interview, waiting });
   } catch {
@@ -140,19 +140,16 @@ export function claimSavedInterviews(userId: string, storage = tabStorage()): vo
 }
 
 /** It's on their profile now. Goes straight to the saved copy, because the chat may have closed since. */
-export function forgetWaiting(
-  inviteToken: string | null,
-  addition: ProfileAddition,
-  storage = tabStorage(),
-): void {
-  const key = PREFIX + (inviteToken ?? "");
-  try {
-    const parsed = recordSchema.safeParse(JSON.parse(storage?.getItem(key) ?? ""));
-    if (!parsed.success || !parsed.data.waiting) return;
-    const waiting = withoutAddition(parsed.data.waiting, addition);
-    storage?.setItem(key, JSON.stringify({ ...parsed.data, waiting }));
-  } catch {
-    /* nothing saved, or storage is blocked */
+export function forgetWaiting(addition: ProfileAddition, storage = tabStorage()): void {
+  for (const key of savedKeys(storage)) {
+    try {
+      const parsed = recordSchema.safeParse(JSON.parse(storage?.getItem(key) ?? ""));
+      if (!parsed.success || !parsed.data.waiting) continue;
+      const waiting = withoutAddition(parsed.data.waiting, addition);
+      storage?.setItem(key, JSON.stringify({ ...parsed.data, waiting }));
+    } catch {
+      /* unreadable, or storage is blocked */
+    }
   }
 }
 

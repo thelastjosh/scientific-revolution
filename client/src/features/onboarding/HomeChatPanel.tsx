@@ -57,6 +57,7 @@ import { PREVIEW_TITLE_FONT_REM } from "./home-chat-font";
 import { OnboardingIntro } from "./OnboardingIntro";
 import { HumanCheckNote } from "./HumanCheckNote";
 import { useAuth } from "@/features/auth/auth-context";
+import { fetchMe } from "@/lib/auth-api";
 import {
   applyInvite,
   extractCvFromUpload,
@@ -178,6 +179,9 @@ export function HomeChatPanel({
   const waitingRef = useRef(waiting);
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
+  /** The account made in this conversation: what was added before it is theirs. */
+  const newAccountRef = useRef<string | null>(null);
+  const [creatingAccount, setCreatingAccount] = useState(false);
   const stillReadingRef = useRef(false);
   stillReadingRef.current = linkProfileLoading || cvUploadState === "uploading";
   const mountedRef = useRef(false);
@@ -218,6 +222,7 @@ export function HomeChatPanel({
     setCvUploadState("idle");
     setCvUploadError(null);
     changeWaiting([]);
+    newAccountRef.current = null;
     inChatProfilePreviewShownRef.current = false;
     setPreviewSession((n) => n + 1);
     onResetHome?.();
@@ -300,7 +305,7 @@ export function HomeChatPanel({
     setCvFileName(saved?.cv?.fileName ?? null);
     setCvUploadState(saved?.cv ? "parsed" : "idle");
     setCvUploadError(null);
-    changeWaiting(saved?.waiting ?? []);
+    changeWaiting((saved?.waiting ?? []).filter((a) => a.addedBy === null || a.addedBy === userId));
     setReadyFor(inviteKey);
   }, [authLoading, ready, bootstrapped, inviteKey, inviteToken, userId, authKnown, changeWaiting]);
 
@@ -374,9 +379,12 @@ export function HomeChatPanel({
     ]);
   };
 
-  /** Puts what is waiting on their profile, one by one. True when nothing is left waiting. */
+  /**
+   * Puts what is waiting on their profile, one by one. Skips what was added while signed out, until
+   * they say yes. True when nothing is left waiting.
+   */
   const saveWaiting = async (): Promise<boolean> => {
-    savingRef.current ??= (async () => {
+    const save = async () => {
       const conversation = conversationRef.current;
       const say = (text: string) => {
         if (mountedRef.current) setMessages((prev) => [...prev, { id: id(), role: "assistant", text }]);
@@ -386,12 +394,12 @@ export function HomeChatPanel({
       setSaveProblem(null);
       let next: ProfileAddition | undefined;
       try {
-        while ((next = waitingRef.current[0])) {
-          const outcome = await addToProfile(next, userIdRef.current);
+        while ((next = waitingRef.current.find((a) => a.addedBy))) {
+          const outcome = await addToProfile(next, next.addedBy!);
           // Otherwise the dashboard would open with the older profile, and save that.
           queryClient.removeQueries({ queryKey: ["dashboard"], type: "inactive" });
           void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-          forgetWaiting(inviteToken, next);
+          forgetWaiting(next);
           if (conversation !== conversationRef.current) return;
           changeWaiting(withoutAddition(waitingRef.current, next));
           const name = nameOf(next);
@@ -413,24 +421,69 @@ export function HomeChatPanel({
           toast({ title: `We couldn't add ${name}`, description: text, variant: "destructive" });
         }
       } finally {
-        savingRef.current = null;
         setSaving(false);
       }
-    })();
+    };
+    // Whoever asks while we're saving waits for the same round.
+    savingRef.current ??= save().finally(() => {
+      savingRef.current = null;
+    });
     await savingRef.current;
     return waitingRef.current.length === 0;
   };
 
-  /** Goes on their profile now if they're signed in, and otherwise once they are. */
   const addWaiting = (addition: ProfileAddition) => {
     changeWaiting(withAddition(waitingRef.current, addition));
-    if (userIdRef.current) void saveWaiting();
+    void saveWaiting();
   };
 
-  // Signed in on another page, or the page was reloaded before everything was saved.
+  /** Reading it took a while, and they may have made an account in the meantime. */
+  const addedBy = (whenStarted: string | null) =>
+    whenStarted ?? (userIdRef.current === newAccountRef.current ? newAccountRef.current : null);
+
+  /** Added before signing in to an account that was there already, so we ask. */
+  const toAskAbout =
+    ready && userId && !creatingAccount ? waiting.find((a) => a.addedBy === null) : undefined;
+
+  const sayYes = (addition: ProfileAddition) => {
+    changeWaiting(waitingRef.current.map((a) => (a === addition ? { ...a, addedBy: userId } : a)));
+    void saveWaiting();
+  };
+
+  const sayNo = (addition: ProfileAddition) => {
+    forgetWaiting(addition);
+    changeWaiting(withoutAddition(waitingRef.current, addition));
+    if (addition.kind === "cv" && cvSummary && cvAddition(null, cvSummary, null).summary === addition.summary) {
+      setCvSummary(null);
+      setCvManifestPreview(null);
+      setCvFileName(null);
+      setCvUploadState("idle");
+    }
+    if (addition.kind === "link" && linkDerivedProfile?.sourceUrl === addition.source) {
+      setLinkDerivedProfile(null);
+      setMessages((prev) => prev.filter((m) => !m.linkProfileResult));
+    }
+  };
+
+  // The page was reloaded before everything was saved.
   useEffect(() => {
-    if (ready && userId && waiting.length > 0 && !saving && !saveProblem) void saveWaiting();
+    if (!ready || !userId || saving || saveProblem) return;
+    if (waiting.some((a) => a.addedBy)) void saveWaiting();
   });
+
+  const createAccount = async (payload: Parameters<typeof register>[0]) => {
+    setCreatingAccount(true);
+    try {
+      await register({ ...payload, inviteToken: inviteProfile?.token ?? null });
+      // If we can't tell which account it is, we ask instead.
+      const me = await fetchMe().catch(() => null);
+      newAccountRef.current = me?.id ?? null;
+      if (me) changeWaiting(waitingRef.current.map((a) => ({ ...a, addedBy: a.addedBy ?? me.id })));
+      await finishAuthFlow();
+    } finally {
+      setCreatingAccount(false);
+    }
+  };
 
   const finishAuthFlow = async () => {
     const saved = await saveWaiting();
@@ -441,7 +494,7 @@ export function HomeChatPanel({
         role: "assistant",
         text: saved
           ? "You're in. You can safely leave and we'll email you with a task later."
-          : "You're in. One thing you added isn't on your profile yet. You can try again below.",
+          : "You're in. One thing you added isn't on your profile yet. See below.",
       },
       { id: id(), role: "assistant", text: "", postAuthActions: true },
     ]);
@@ -472,12 +525,12 @@ export function HomeChatPanel({
         {
           id: id(),
           role: "assistant",
-          text: "You're signed in. We're still reading what you added, and then it goes on your profile.",
+          text: "You're signed in. We're still reading what you added. After that, we'll ask if it goes on your profile.",
         },
       ]);
       return;
     }
-    // If something couldn't be saved, stay here, where they can try again.
+    // Stay here if there is something to ask or to try again.
     if (await saveWaiting()) navigate("/dashboard");
   };
 
@@ -569,11 +622,14 @@ export function HomeChatPanel({
   };
 
   const whenSaved = () =>
-    userIdRef.current ? "" : " We'll add it to your profile once you create an account or sign in.";
+    userIdRef.current
+      ? ""
+      : " Once you create an account, we'll add it to your profile. If you sign in to one you have, we'll ask you first.";
 
   const handleAddLink = async (url: string) => {
     if (!ready || linkProfileLoading) return;
     const conversation = conversationRef.current;
+    const startedBy = userIdRef.current;
     setLinkProfileLoading(true);
     setChatError(null);
     try {
@@ -590,7 +646,7 @@ export function HomeChatPanel({
           linkProfileResult: true,
         },
       ]);
-      addWaiting(linkAddition(profile));
+      addWaiting(linkAddition(profile, addedBy(startedBy)));
     } catch (e) {
       if (conversation !== conversationRef.current) return;
       const msg = (e as Error).message;
@@ -611,6 +667,7 @@ export function HomeChatPanel({
 
   const uploadCvFromFile = async (file: File) => {
     const conversation = conversationRef.current;
+    const startedBy = userIdRef.current;
     const showProblem = (message: string) => {
       setCvUploadState("error");
       setCvUploadError(`${file.name}: ${message}`);
@@ -652,7 +709,7 @@ export function HomeChatPanel({
           text: `We've read your CV.${whenSaved()}`,
         },
       ]);
-      addWaiting(cvAddition(file.name, out.summary));
+      addWaiting(cvAddition(file.name, out.summary, addedBy(startedBy)));
     } catch (e) {
       if (conversation !== conversationRef.current) return;
       showProblem((e as Error).message);
@@ -700,6 +757,13 @@ export function HomeChatPanel({
     if (graduating) return;
     setGraduating(true);
     try {
+      if (!(await saveWaiting())) {
+        toast({
+          title: "Something you added isn't on your profile yet",
+          description: "Decide what happens to it below the chat, then continue.",
+        });
+        return;
+      }
       await graduateOnboardingToWorkspace({
         messages: messages
           .filter((m) => m.role === "assistant" || m.role === "user")
@@ -866,13 +930,7 @@ export function HomeChatPanel({
                     onLogin={async (email, password) => {
                       await completeLoginToDashboard(email, password);
                     }}
-                    onRegister={async (payload) => {
-                      await register({
-                        ...payload,
-                        inviteToken: inviteProfile?.token ?? null,
-                      });
-                      await finishAuthFlow();
-                    }}
+                    onRegister={createAccount}
                   />
                 </div>
               );
@@ -1010,6 +1068,21 @@ export function HomeChatPanel({
             </div>
           </div>
         )}
+        {toAskAbout && !saving && !saveProblem && (
+          <div role="status" className="text-xs mb-2 border border-border px-2 py-1.5 space-y-2">
+            <p className="break-words">
+              Add {nameOf(toAskAbout)} to your profile? It was added before you signed in.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => sayYes(toAskAbout)} className={navButtonClass}>
+                Yes, add it
+              </button>
+              <button type="button" onClick={() => sayNo(toAskAbout)} className={navButtonClass}>
+                No, forget it
+              </button>
+            </div>
+          </div>
+        )}
         {saving && (
           <p role="status" className="text-xs text-muted-foreground mb-2">
             Adding to your profile…
@@ -1113,13 +1186,7 @@ export function HomeChatPanel({
             inviteProfile={inviteProfile}
             registerNamePrefill={null}
             onLogin={completeLoginToDashboard}
-            onRegister={async (payload) => {
-              await register({
-                ...payload,
-                inviteToken: inviteProfile?.token ?? null,
-              });
-              await finishAuthFlow();
-            }}
+            onRegister={createAccount}
           />
         </DialogContent>
       </Dialog>

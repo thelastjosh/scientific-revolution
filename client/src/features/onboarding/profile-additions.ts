@@ -13,6 +13,8 @@ export const profileAdditionSchema = z.object({
   /** The page's address, or the file's name. */
   source: z.string(),
   summary: z.string(),
+  /** The account it was added in. Null when nobody was signed in: then we ask before it goes on a profile. */
+  addedBy: z.string().nullable(),
 });
 
 export type ProfileAddition = z.infer<typeof profileAdditionSchema>;
@@ -39,12 +41,16 @@ function storable(text: string): string {
   return text.replace(/\0/g, "").replace(/[\uD800-\uDBFF]$/, "").trim();
 }
 
-export function linkAddition(profile: LinkDerivedProfile): ProfileAddition {
-  return { kind: "link", source: profile.sourceUrl, summary: storable(profile.summary) };
+export function linkAddition(profile: LinkDerivedProfile, addedBy: string | null): ProfileAddition {
+  return { kind: "link", source: profile.sourceUrl, summary: storable(profile.summary), addedBy };
 }
 
-export function cvAddition(fileName: string | null, summary: string): ProfileAddition {
-  return { kind: "cv", source: fileName ?? "cv", summary: storable(summary) };
+export function cvAddition(
+  fileName: string | null,
+  summary: string,
+  addedBy: string | null,
+): ProfileAddition {
+  return { kind: "cv", source: fileName ?? "cv", summary: storable(summary), addedBy };
 }
 
 /** The same page, or a CV that says the same. A page's summary can come out differently each time. */
@@ -63,9 +69,9 @@ export function withoutAddition(waiting: ProfileAddition[], addition: ProfileAdd
 }
 
 function toMarkdown({ kind, source, summary }: ProfileAddition): string {
-  return kind === "link"
-    ? `## Link-Derived Profile\nSource: ${source}\n\n${summary}`
-    : `## CV Import\nSource file: ${source}\n\n${summary}`;
+  const heading =
+    kind === "link" ? `## Link-Derived Profile\nSource: ${source}` : `## CV Import\nSource file: ${source}`;
+  return summary ? `${heading}\n\n${summary}` : heading;
 }
 
 /** Looks for the line we would add, so it still counts if they moved it or wrote around it. */
@@ -104,15 +110,15 @@ export function nameOf(addition: ProfileAddition): string {
   return addition.kind === "link" ? `the link ${addition.source}` : `your CV (${addition.source})`;
 }
 
-async function readProfile(expectedUserId: string | null): Promise<CurrentProfile> {
+async function readProfile(userId: string): Promise<CurrentProfile> {
   const r = await fetch("/api/auth/me", { credentials: "include", cache: "no-store" });
   if (r.status === 401) {
-    throw new ProfileAdditionError("You're signed out. Sign in again, and we'll add it to your profile.");
+    throw new ProfileAdditionError('You\'re signed out, so we couldn\'t add this to your profile yet. Once you\'re signed in again, press "Try again".');
   }
   if (!r.ok) throw new Error(`Reading the profile failed (${r.status})`);
   // A profile with a part missing must not pass for an empty one.
   const { user } = z.object({ user: profileSchema }).parse(await r.json());
-  if (expectedUserId && user.id !== expectedUserId) {
+  if (user.id !== userId) {
     throw new ProfileAdditionError(
       "Someone else is signed in to this browser now, so we didn't add it. Reload the page to carry on.",
     );
@@ -132,13 +138,16 @@ function takeTurns<T>(work: () => Promise<T>): Promise<T> {
   return turn;
 }
 
-/** Throws when nothing was saved, or when we can't tell. Trying again never adds it twice. */
+/**
+ * Only for the person it belongs to, who may have been signed out since. Throws when nothing was
+ * saved, or when we can't tell. Trying again never adds it twice.
+ */
 export function addToProfile(
   addition: ProfileAddition,
-  expectedUserId: string | null,
+  userId: string,
 ): Promise<"added" | "already there"> {
   return takeTurns(async () => {
-    const update = mergeAddition(await readProfile(expectedUserId), addition);
+    const update = mergeAddition(await readProfile(userId), addition);
     if (!update) return "already there";
     await saveProfileDraft(update);
     return "added";

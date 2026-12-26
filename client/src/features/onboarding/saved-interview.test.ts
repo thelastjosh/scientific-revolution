@@ -37,7 +37,7 @@ const interview: SavedInterview = {
   draft: "Welsh and",
   linkProfile: { displayName: "Ada Example", title: null, summary: "Translator", sourceUrl: "https://example.org", fromSearch: false },
   cv: { fileName: "cv.pdf", summary: "Ten years of translation", preview: "## CV" },
-  waiting: [{ kind: "link", source: "https://example.org", summary: "Translator" }],
+  waiting: [{ kind: "link", source: "https://example.org", summary: "Translator", addedBy: null }],
 };
 
 let storage: Storage;
@@ -153,14 +153,15 @@ test("a copy from before links and CVs waited still has them saved", () => {
   const { waiting: _waiting, ...older } = interview;
   storage.setItem("sr_interview:", JSON.stringify({ ...older, savedAt: Date.now() }));
   assert.deepEqual(loadInterview(null, null, storage)?.waiting, [
-    { kind: "link", source: "https://example.org", summary: "Translator" },
-    { kind: "cv", source: "cv.pdf", summary: "Ten years of translation" },
+    { kind: "link", source: "https://example.org", summary: "Translator", addedBy: null },
+    { kind: "cv", source: "cv.pdf", summary: "Ten years of translation", addedBy: null },
   ]);
 });
 
 test("what is on the profile no longer waits, and the rest of the copy stays", () => {
   saveInterview(null, interview, storage);
-  forgetWaiting(null, interview.waiting[0]!, storage);
+  forgetWaiting(interview.waiting[0]!, storage);
   assert.deepEqual(loadInterview(null, null, storage), { ...interview, waiting: [] });
-  assert.doesNotThrow(() => forgetWaiting("invite-a", interview.waiting[0]!, storage));
+  storage.setItem("sr_interview:broken", "{oops");
+  assert.doesNotThrow(() => forgetWaiting(interview.waiting[0]!, storage));
 });

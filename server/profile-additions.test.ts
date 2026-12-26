@@ -36,10 +36,10 @@ const own = {
   skillMarkdown: "- My skills",
 };
 const page = (url: string, summary = `About ${url}`) =>
-  linkAddition({ displayName: "Ana", title: null, summary, sourceUrl: url, fromSearch: false });
+  linkAddition({ displayName: "Ana", title: null, summary, sourceUrl: url, fromSearch: false }, null);
 const site = page("https://ana.example.org/");
 const siteText = "## Link-Derived Profile\nSource: https://ana.example.org/\n\nAbout https://ana.example.org/";
-const cv = cvAddition("cv.pdf", "Ten years of translation");
+const cv = cvAddition("cv.pdf", "Ten years of translation", null);
 const cvText = "## CV Import\nSource file: cv.pdf\n\nTen years of translation";
 
 async function write(values: Partial<Record<keyof typeof own, string | null>>) {
@@ -107,7 +107,7 @@ test("the same link or CV again isn't added twice, even when it reads a little d
   const once = await saved();
   writes = 0;
   assert.equal(await addToProfile(page(site.source, "Another summary"), userId), "already there");
-  assert.equal(await addToProfile(cvAddition("renamed.pdf", cv.summary), userId), "already there");
+  assert.equal(await addToProfile(cvAddition("renamed.pdf", cv.summary, null), userId), "already there");
   assert.equal(writes, 0);
   assert.deepEqual(await saved(), once);
   assert.equal(await addToProfile(page("https://ana.example.org/work"), userId), "added");
@@ -147,6 +147,8 @@ test("if the profile can't be read, nothing is written", async () => {
   }
   assert.equal(writes, 0);
   assert.deepEqual(await saved(), own);
+  await assert.rejects(addToProfile(site, "bo"), /Someone else is signed in/);
+  assert.equal(writes, 0);
 });
 
 test("a failed save can be tried again, also when only the answer got lost", async () => {
@@ -195,7 +197,7 @@ test("someone can still empty a field on purpose", async () => {
 });
 
 test("text a database can't keep doesn't get in the way", async () => {
-  const odd = cvAddition("odd.pdf", "Trans\0lation 🌍".slice(0, -1));
+  const odd = cvAddition("odd.pdf", "Trans\0lation 🌍".slice(0, -1), null);
   assert.equal(await addToProfile(odd, userId), "added");
   assert.equal(await addToProfile(odd, userId), "already there");
 });
