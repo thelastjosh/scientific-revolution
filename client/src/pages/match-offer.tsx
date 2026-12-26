@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useRoute, useSearch } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useAuth } from "@/features/auth/auth-context";
+import { offerMayShow } from "@/features/auth/page-owner";
 import {
   answerErrorText,
   closedText,
@@ -45,7 +48,42 @@ async function postOfferAction(token: string, action: Answer): Promise<boolean |
   throw new Error(answerErrorText(r?.status, data?.message));
 }
 
+const wasReloaded = () => {
+  const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  return visit?.type === "reload";
+};
+
+function LoadingOffer() {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6 font-mono text-sm">
+      Loading offer…
+    </div>
+  );
+}
+
+/**
+ * An offer can be answered without signing in. If someone was signed in when they opened it, this
+ * visit in the browser's history remembers who, and the back button returns only them to it.
+ */
 export default function MatchOfferPage() {
+  const { user, known } = useAuth();
+  const [, setLocation] = useLocation();
+  const state = useHistoryState() as { openedBy?: string } | null;
+  const openedBy = state?.openedBy ?? null;
+  const mayShow = offerMayShow(openedBy, user?.id ?? (known ? null : "unknown"), wasReloaded());
+
+  useEffect(() => {
+    if (user && !openedBy) window.history.replaceState({ ...state, openedBy: user.id }, "");
+  }, [user, openedBy, state]);
+
+  useEffect(() => {
+    if (mayShow === false) setLocation("/", { replace: true });
+  }, [mayShow, setLocation]);
+
+  return mayShow === true ? <OfferToAnswer /> : <LoadingOffer />;
+}
+
+function OfferToAnswer() {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const [, params] = useRoute("/match/offer/:token");
@@ -101,13 +139,7 @@ export default function MatchOfferPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-6 font-mono text-sm">
-        Loading offer…
-      </div>
-    );
-  }
+  if (loading) return <LoadingOffer />;
 
   const status =
     offer?.proposal.status === "pending" && Date.parse(offer.proposal.expiresAt) < Date.now()
@@ -193,7 +225,8 @@ export default function MatchOfferPage() {
 
       <button
         type="button"
-        onClick={() => setLocation("/")}
+        // In place of this page: once they leave an offer, the link opens it again, not the back button.
+        onClick={() => setLocation("/", { replace: true })}
         className="mt-6 text-xs uppercase tracking-widest underline text-muted-foreground"
       >
         Back to home

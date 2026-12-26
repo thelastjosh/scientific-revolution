@@ -64,3 +64,27 @@ export function createPageOwner() {
     },
   };
 }
+
+/** Pages that a link opens for whoever has it, signed in or not: an offer of a task. */
+export const opensByLink = (path: string) => /^\/match\/offer\/[^/]+\/?$/i.test(path);
+
+/**
+ * Whether to ask for the sign-in again, once a session has ended. Not on a page they can use without
+ * one, unless someone could be coming back to it: then it may not be the same person.
+ */
+export const asksToSignIn = (path: string, comingBack: boolean) => comingBack || !opensByLink(path);
+
+/**
+ * Whether an offer may show, when the browser may be returning to it. `openedBy` is who was signed in
+ * when it was opened, if anyone. "wait" until we know who is here.
+ */
+export function offerMayShow(
+  openedBy: string | null,
+  here: string | null | "unknown",
+  reloaded: boolean,
+): boolean | "wait" {
+  if (!openedBy || here === openedBy) return true;
+  if (here === "unknown") return "wait";
+  // Loading the page again keeps what was on the screen. The back button could be anyone's.
+  return here === null && reloaded;
+}
