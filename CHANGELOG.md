@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Forgetting one link leaves the others alone
+
+**Where it came from.** The review of "Adding a link keeps what you wrote", below, noticed it. Someone adds two links in the interview, signs in, says yes to one and "No, forget it" to the other. The preview cards of both disappeared. The link they kept was safe on their profile, but it looked gone.
+
+**What we weighed.**
+
+- *Whose details a card shows.* All cards showed the newest link, so with two links the first card had the second one's details. A card can only stay by itself if it knows what it is about. Now each keeps its own.
+- *Taking the card away, or leaving a line.* When nothing came after the forgotten link, a reload put "I'm adding a link" back in the message box, as if it had never been sent. So a short line takes the card's place: "We've left out the link …".
+
+**What changed.**
+
+- "No, forget it" takes away the cards of that link only. A reload shows the same ones.
+- Each card shows its own link's details, and "Create account" on a card starts with the name on that card.
+- Nothing changes in what is saved to a profile.
+
 ## December 26, 2026 · A translator is asked to translate
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The matcher only saw words that were exactly equal, in the letters a to z. A made-up "Translator, translating leaflets" shared nothing with a task that said "translate". Somebody who wrote their profile in Ukrainian, Greek or Arabic could never be asked at all, and "português" didn't match "portugues". The reviews of "Telling us more doesn't cost you a match", below, asked for this next.

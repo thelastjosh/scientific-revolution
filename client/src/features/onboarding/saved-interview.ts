@@ -28,6 +28,9 @@ const messageSchema = z.object({
   authCardMode: z.enum(["login", "register"]).optional(),
   postAuthActions: z.boolean().optional(),
   inlineProfilePreview: z.boolean().optional(),
+  link: linkDerivedProfileSchema.optional(),
+  linkSaved: z.boolean().optional(),
+  /** Only in copies saved before each card kept its own link: they all show `linkProfile`. */
   linkProfileResult: z.boolean().optional(),
   authRegisterNamePrefill: z
     .object({ firstName: z.string(), lastName: z.string() })
@@ -41,6 +44,7 @@ const interviewSchema = z.object({
   openingLine: z.string(),
   messages: z.array(messageSchema),
   draft: z.string(),
+  /** The newest link's. */
   linkProfile: linkDerivedProfileSchema.nullable(),
   cv: z
     .object({ fileName: z.string().nullable(), summary: z.string(), preview: z.string().nullable() })
@@ -127,7 +131,10 @@ function read(
       ...(linkProfile ? [linkAddition(linkProfile, null)] : []),
       ...(cv ? [cvAddition(cv.fileName, cv.summary, null)] : []),
     ];
-    return putUnansweredBack({ ...interview, waiting });
+    const messages = interview.messages.map(({ linkProfileResult, ...m }) =>
+      linkProfileResult && linkProfile ? { ...m, link: linkProfile } : m,
+    );
+    return putUnansweredBack({ ...interview, messages, waiting });
   } catch {
     return null;
   }
