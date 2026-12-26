@@ -1,6 +1,6 @@
 import { modelReply } from "./model-reply";
 import { getAnthropicModel, toAnthropicMessages } from "./onboarding-chat";
-import { assembleWorkspaceSystemPrompt } from "./prompts/workspace";
+import { assembleWorkspaceSystemPrompt, type WorkspaceContext } from "./prompts/workspace";
 
 const MAX_HISTORY_TURNS = 48;
 
@@ -11,11 +11,7 @@ type ChatTurn = { role: "user" | "assistant"; content: string };
 
 export async function completeWorkspaceReply(
   messages: ChatTurn[],
-  context: {
-    userName: string;
-    activeIntent?: string | null;
-    taskTitles: string[];
-  },
+  context: WorkspaceContext,
 ): Promise<string> {
   const recent = messages.slice(-MAX_HISTORY_TURNS);
   const anthropicMessages = toAnthropicMessages(recent);

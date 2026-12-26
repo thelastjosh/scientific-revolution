@@ -1,9 +1,17 @@
-import { and, asc, eq, sql } from "drizzle-orm";
-import { chatMessages, chatSessions, networkTasks, users } from "@shared/schema";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import type { TaskMatchmakingStatus } from "@shared/matchmaking";
+import { chatMessages, chatSessions, matchmakingRuns, networkTasks, users } from "@shared/schema";
 import type { WorkspaceChatMessage } from "@shared/network-feed";
+import { replyLine } from "../client/src/features/dashboard/unconfirmed-reply";
+import { isAdminUser } from "./admin-access";
 import { getDb } from "./db";
-import { assertUserOrganizationMember } from "./task-organization";
+import { getTaskMatchmakingStatus } from "./matchmaking/runner";
+import type { AssistantTask, WorkspaceContext } from "./prompts/workspace";
+import { assertUserOrganizationMember, visibleTaskHistory } from "./task-organization";
 import { completeWorkspaceReply } from "./workspace-chat-reply";
+
+/** How many tasks the assistant hears about, so that what we send stays small however many there are. */
+export const TASKS_FOR_ASSISTANT = 20;
 
 export async function graduateOnboardingToWorkspace(input: {
   userId: string;
@@ -70,6 +78,69 @@ export async function graduateOnboardingToWorkspace(input: {
   };
 }
 
+/** How matching goes for a draft, in the words of DashboardPage.tsx. */
+export function matchNotes({ latestRun, pendingProposal, waitingForMatch, lastOffer }: TaskMatchmakingStatus): string[] {
+  const last = {
+    expired: "The last offer ran out before we got an answer.",
+    declined: "The last offer was turned down.",
+    accepted: "Someone said yes to the last offer.",
+  };
+  const notes = lastOffer ? [last[lastOffer]] : [];
+  if (pendingProposal) return [...notes, "Match offer pending"];
+  if (waitingForMatch) return [...notes, "Waiting for a match."];
+  if (lastOffer) return notes;
+  return [latestRun ? "We looked for a match, but no offer went out." : "Not yet submitted for matching."];
+}
+
+/** The person's own newest tasks and how many they have, with no more about each than their page shows. */
+async function tasksForAssistant(userId: string): Promise<Pick<WorkspaceContext, "tasks" | "taskCounts">> {
+  const db = getDb()!;
+  const [rows, counts] = await Promise.all([
+    db
+      .select({
+        id: networkTasks.id,
+        title: networkTasks.title,
+        status: networkTasks.status,
+        history: networkTasks.history,
+        createdAt: networkTasks.createdAt,
+      })
+      .from(networkTasks)
+      .where(eq(networkTasks.ownerUserId, userId))
+      .orderBy(desc(networkTasks.createdAt), desc(networkTasks.id))
+      .limit(TASKS_FOR_ASSISTANT),
+    db
+      .select({ status: networkTasks.status, n: count() })
+      .from(networkTasks)
+      .where(eq(networkTasks.ownerUserId, userId))
+      .groupBy(networkTasks.status)
+      .orderBy(networkTasks.status),
+  ]);
+
+  // Most drafts were never submitted, so ask once which ones were.
+  const drafts = rows.filter((t) => t.status === "draft").map((t) => t.id);
+  const submitted = drafts.length
+    ? await db
+        .selectDistinct({ id: matchmakingRuns.taskId })
+        .from(matchmakingRuns)
+        .where(inArray(matchmakingRuns.taskId, drafts))
+    : [];
+  const matching = new Map(
+    await Promise.all(submitted.map(async ({ id }) => [id, await getTaskMatchmakingStatus(id)] as const)),
+  );
+  const never: TaskMatchmakingStatus = { latestRun: null, pendingProposal: null, waitingForMatch: false, lastOffer: null };
+
+  const tasks = rows.map(({ id, title, status, history, createdAt }): AssistantTask => {
+    const reply = replyLine(visibleTaskHistory(history));
+    return {
+      title,
+      status,
+      createdAt,
+      notes: [...(reply ? [reply] : []), ...(status === "draft" ? matchNotes(matching.get(id) ?? never) : [])],
+    };
+  });
+  return { tasks, taskCounts: Object.fromEntries(counts.map(({ status, n }) => [status, n])) };
+}
+
 export async function sendWorkspaceMessage(input: {
   userId: string;
   sessionId: string;
@@ -88,16 +159,9 @@ export async function sendWorkspaceMessage(input: {
     throw err;
   }
 
-  const session = rows[0]!;
-
-  const [userRows, taskRows] = await Promise.all([
+  const [userRows, tasks] = await Promise.all([
     db.select().from(users).where(eq(users.id, input.userId)).limit(1),
-    db
-      .select({ title: networkTasks.title })
-      .from(networkTasks)
-      .where(eq(networkTasks.ownerUserId, input.userId))
-      .orderBy(asc(networkTasks.createdAt))
-      .limit(20),
+    tasksForAssistant(input.userId),
   ]);
   const user = userRows[0];
   const userName = user ? `${user.firstName} ${user.lastName}`.trim() : "the user";
@@ -118,8 +182,9 @@ export async function sendWorkspaceMessage(input: {
     ],
     {
       userName,
-      activeIntent: session.activeIntent,
-      taskTitles: taskRows.map((t) => t.title),
+      isAdmin: !!user && isAdminUser(user),
+      now: new Date(),
+      ...tasks,
     },
   );
 
