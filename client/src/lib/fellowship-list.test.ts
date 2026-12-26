@@ -15,7 +15,7 @@ test("a bio that repeats profile.md is there once, and nothing is left out", () 
   assert.deepEqual(profileTexts("Hello\n\nthere ", "Hello\n\nthere"), ["Hello\n\nthere"]);
   assert.deepEqual(profileTexts("Hello", "# Profile: Ana\n\n## Summary\nHello"), ["# Profile: Ana\n\n## Summary\nHello"]);
   // The bio stops where the start of profile.md goes on, and the reader sees that it was cut.
-  assert.deepEqual(profileTexts("Hello", startOf(`Hello ${long}`)), [startOf(`Hello ${long}`)]);
+  assert.deepEqual(profileTexts("Hello", startOf(`Hello\n${long}`)), [startOf(`Hello\n${long}`)]);
 });
 
 test("whatever the interview adds, no part is there twice or missing", () => {
@@ -58,6 +58,22 @@ test("texts that differ both stay, and someone without any gets none", () => {
   assert.deepEqual(profileTexts(" \n", undefined), []);
 });
 
+test("a few of the same words don't make two texts one", () => {
+  const long = words("word", 900);
+  for (const [bio, profile] of [
+    ["Researcher", "I am not a Researcher any more."],
+    ["I am not a Researcher any more.", "Researcher"],
+    ["Anna is a nurse.", "Grades\nA"],
+    ["Policy analyst in Lagos.", "Skills\nPolicy"],
+    ["Ana", "Anabel wrote this…"],
+    ["Policy analyst in Lagos, Nigeria.", "Skills\nPolicy analyst in Lagos"],
+    // Cut by the server in a line that starts the same by chance.
+    ["Anna is a nurse.", `${long.slice(0, 598)}\nA…`],
+  ] as const) assert.deepEqual(profileTexts(bio, profile), [bio, profile]);
+  // Whole lines do count, whatever spaces they end with.
+  assert.deepEqual(profileTexts("Researcher", "Ana  \r\nResearcher \r\nLagos"), ["Ana\nResearcher\nLagos"]);
+});
+
 test("a long text folds between words, and keeps its line breaks", () => {
   const long = words("word", 900);
   assert.ok(folded(long).length <= 502 && folded(long).endsWith(" …"));
@@ -78,6 +94,7 @@ test("finds people by name or email address, whatever the accents and the order"
   assert.deepEqual(found("example.com"), ["Ana Silva"]);
   assert.deepEqual(found("  "), ["José Álvarez", "Ana Silva"]);
   assert.deepEqual(found("ana alvarez"), []);
+  assert.equal(findPeople([person("Łukasz Sørensen", "l@example.org")], "lukasz sorensen").length, 1);
 });
 
 test("the day is the reader's own", () => {

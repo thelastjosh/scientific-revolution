@@ -8,7 +8,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What we weighed.**
 
-- *Once, with nothing left out.* The two texts we have about someone usually overlap, but not always from the first word: a CV has a heading and a file name above it in one of them. So we put them together where they overlap. When they really differ, both stay.
+- *Once, with nothing left out.* The two texts we have about someone usually overlap, but not always from the first word: a CV has a heading and a file name above it in one of them. So we put them together where whole lines are the same. When they differ, or we can't be sure, both stay.
 - *Folding.* You see the start of a long text and open the rest. The button is above the text, so it stays where it is when the text opens, and a screen reader goes on into the text.
 - *Whose day it is.* Someone who joins in the evening in Washington used to be listed under the next day. The page now uses the reader's own time zone and names it. The page still gives only the day. The exact time is in the CSV, as before.
 - *No more than before.* The page gets the same details about people as it did.
