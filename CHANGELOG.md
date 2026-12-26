@@ -2,6 +2,27 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · The admin page on matching says what its numbers mean
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the admin page on matching again, we saw two numbers that didn't go together. With two people who said yes, two who said no and four who hadn't answered yet, it showed 25% accepted and 50% declined. Everything else on the page was in the matcher's own words, such as "Propose", "Avg conf." and "Top score 0.05 below threshold 0.12".
+
+**What we weighed.**
+
+- *A share of what.* Yes, no and "ran out without an answer" are now shares of the offers that are over, so they add up to 100%. Someone who is still thinking about it hasn't said anything yet, so those offers stand beside the shares, as a number.
+- *When someone drops out later.* Their yes still counts. These numbers are about how people answer, and not about who has the task today.
+- *When our email couldn't be sent.* Nobody was asked, so that isn't an offer. The page says how often it happened, and not to whom.
+- *No numbers yet.* 0% would look like everyone said no. When there is nothing to count, the page says that instead.
+- *Keeping the scores.* Admins need them, so they stay, inside a sentence that says what they mean.
+
+**What changed.**
+
+- The page explains what a run, an offer and a score are, and each share says what it's a share of.
+- Each run says why it chose someone or nobody, in a sentence.
+- Times and days are the ones where you are. They were UTC, without saying so.
+- The numbers in the chart are in a table too, for screen readers and anyone who prefers to read them.
+- The box for test runs shows only where the made-up people for testing are.
+- If the latest runs can't be loaded, the page says so. Before, it said "No runs yet".
+
 ## December 26, 2026 · Your name, spelled your way
 
 **Where it came from.** Building and reviewing "Link to your CV and we'll read it", below. We tried made-up pages like the ones many universities still have, and Zoë Müller from Köln came out as "Zo� M�ller, Universit�t K�ln". That name is also what we fill in on the sign-up card, so it was a poor hello.

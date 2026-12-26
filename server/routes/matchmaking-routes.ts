@@ -7,7 +7,7 @@ import {
   runMatchmakingDemo,
   submitTaskForMatching,
 } from "../matchmaking/runner";
-import { getMatchmakingMetrics, listMatchmakingRuns } from "../matchmaking/metrics-service";
+import { DEMO_OWNER_EMAIL, DEMO_TASK_ID, getMatchmakingMetrics, listMatchmakingRuns } from "../matchmaking/metrics-service";
 import { requireRole } from "../admin-access";
 import { recordChange } from "../admin-events";
 import { safe } from "../auth-middleware";
@@ -71,7 +71,8 @@ export function registerMatchmakingRoutes(app: Express): void {
   });
 
   app.get("/api/admin/matchmaking/metrics", requireRole("admin"), async (req: Request, res: Response) => {
-    const metrics = await getMatchmakingMetrics();
+    const { timeZone } = req.query;
+    const metrics = await getMatchmakingMetrics({ timeZone: typeof timeZone === "string" ? timeZone : undefined });
     res.json({ metrics });
   });
 
@@ -87,7 +88,7 @@ export function registerMatchmakingRoutes(app: Express): void {
     const taskId =
       typeof req.body?.taskId === "string" && req.body.taskId.trim()
         ? req.body.taskId.trim()
-        : "T-500103";
+        : DEMO_TASK_ID;
     // No task has a longer one, and this goes into the record.
     if (taskId.length > 32) return res.status(400).json({ message: "Task ID is too long" });
     const reset = req.body?.reset !== false;
@@ -98,7 +99,7 @@ export function registerMatchmakingRoutes(app: Express): void {
     const ownerRows = await db
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.email, "demo@scientific-revolution.test"))
+      .where(eq(users.email, DEMO_OWNER_EMAIL))
       .limit(1);
     const owner = ownerRows[0];
     if (!owner) {
