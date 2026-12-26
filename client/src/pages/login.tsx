@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
 import { useAuth } from "@/features/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,8 @@ import {
 import { toast } from "@/hooks/use-toast";
 
 export default function LoginPage() {
-  const [, setLocation] = useLocation();
+  // Which page to open afterwards. SignedOutOnly goes there once they are signed in.
+  const returnState: unknown = useHistoryState();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,7 +30,6 @@ export default function LoginPage() {
     try {
       await login(email, password);
       toast({ title: "Signed in" });
-      setLocation("/dashboard");
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Sign in failed";
@@ -90,7 +91,7 @@ export default function LoginPage() {
             </Button>
             <p className="text-sm text-muted-foreground text-center">
               No account?{" "}
-              <Link href="/register" className="text-primary underline">
+              <Link href="/register" replace state={returnState} className="text-primary underline">
                 Create one
               </Link>
             </p>

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useRoute } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-context";
+import { returnHere } from "@/features/auth/return-to";
 import { fetchMe } from "@/lib/auth-api";
 import { fetchDashboard } from "@/lib/dashboard-api";
 import type { FellowshipPerson } from "@shared/fellowship-pilot";
@@ -133,10 +134,10 @@ export default function PublicProfile() {
     return (
       <Notice
         title="Sign in to see this profile"
-        text="Profiles are only for people with an account. Once you're signed in, open this link again."
+        text="Profiles are only for people with an account. Once you're signed in, we'll bring you back here."
       >
         <Button asChild className={btnCls}>
-          <Link href="/login">Sign in</Link>
+          <Link href="/login" state={returnHere()}>Sign in</Link>
         </Button>
       </Notice>
     );
