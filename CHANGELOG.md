@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · If our own record of an email can't be saved, the server log says so
+
+**Where it came from.** The review of the change that made tasks remember the emails that went out. We keep a list of which emails were sent, skipped or failed. When a line in it couldn't be saved, nothing said so, and the list could have gaps that nobody would notice.
+
+**What we weighed.**
+
+- *Stopping the email.* No. The email matters more than our list, so it goes out either way, and nobody gets it twice because a line is missing.
+- *Telling the person who sent it.* There is nothing for them to do about it, and "something went wrong" could make them send it again. So it only goes to the server log.
+- *What the log may say.* Which kind of email it was, whether it went out, and which task it was for. Never the address, the subject, a link or anything from the message.
+
+**What changed.**
+
+- This covers the email with a task, the offer of a task, and an admin's test email to a member. They now share one piece of code instead of three copies.
+- We found one more slip on the way. If an offer went out but the organization's message log couldn't be written, we noted the offer as failed. Now it counts as sent.
+
 ## December 26, 2026 · A reply without a name isn't taken for the volunteer's
 
 **Where it came from.** Reviewing "When a volunteer drops out, someone else can take the task". If you posted a task, its page tells you when someone says yes, and that it doesn't show who it was. Once an email reply came, that last part went away, even when we had no name for the writer. The note then read as if your volunteer had written, and it may have been the task's own contact.
