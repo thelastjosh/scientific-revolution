@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · After you say yes, you know what happens next
+
+**Where it came from.** Reading the offer page the way a volunteer would. If you said yes, it answered "You've accepted this task." and stopped there. Until then it said "Status: pending · expires 2026-01-02", which is how computers talk to each other.
+
+**What we weighed.**
+
+- *Promising the email.* A yes sends the volunteer an email with the task, but not always: email may be switched off, sending may fail, or the task's email may have gone out before. The page isn't told which it was. So it says an email may come, and that nobody has to wait for it.
+- *Telling the page whether it went out.* That would be clearer still, and needs a change behind the page. We left it for later, so this one stays small.
+- *What the person who posted the task sees.* Our first version said they could see that someone said yes. The review signed in as them and found only that the task was now open. So we took it out, and say what is true today.
+
+**What changed.**
+
+- After a yes, the page thanks you, says what may land in your inbox, and that you can start from the description if nothing does. It also says we don't message the person who posted the task, so it helps to tell them if you know them.
+- After a no, it thanks you, and you're done.
+- After either, the page moves to that message, so it isn't out of sight above a long task.
+- The last moment to answer is written out, like "January 2, 2027 at 1:40 AM", in your own time zone.
+- If the link is wrong, the connection drops or something breaks on our side, you read a plain sentence about what to do. If your yes came in and only our reply got lost, the page notices and shows your yes.
+
 ## December 26, 2026 · Back to the page you came for
 
 **Where it came from.** Reading through how signing in works. If someone sent you a link to a person's profile and you had to sign in first, you always ended up on your dashboard, and had to go and find the link again. The profile page even said so: "Once you're signed in, open this link again."
