@@ -7,7 +7,7 @@ const past = "2026-01-02T15:00:00.000Z";
 const future = new Date(Date.now() + 86_400_000).toISOString();
 const read = (status: string, at = future) => closedText(status, at).join(" ");
 
-test("after a yes, the email is a maybe and nobody is asked to wait for it", () => {
+test("after a yes, when the server can't tell, the email is a maybe and nobody is asked to wait for it", () => {
   // Word for word, because a promise can be made in too many ways to look for. Before you change this, check in
   // `acceptMatchProposal` and `sendTaskHandoffEmailIfNeeded` that the new words hold when no email goes out, and
   // on the dashboard that they hold for what the person who posted the task sees.
@@ -16,6 +16,23 @@ test("after a yes, the email is a maybe and nobody is asked to wait for it", () 
     "What happens next: you may get an email from us with the task in it. It goes out as soon as you say yes, but we can't always send one.",
     "If it isn't in your inbox or spam folder after a few minutes, you don't need to wait for it. The task is described below, so you can start from there. The link you used opens this page again.",
     "We don't send a message to the person who posted the task. If you know who that is, it helps to tell them you said yes.",
+  ]);
+});
+
+test("after a yes, it says so when the email went out, and when it didn't", () => {
+  // Also word for word. `taskEmailWentOut` decides which one someone reads.
+  const [thanks, , , poster] = closedText("accepted", future);
+  assert.deepEqual(closedText("accepted", future, true), [
+    thanks,
+    "What happens next: we've sent you an email with the task in it. We send it only once, so if you had this task before, look for the one from then.",
+    "If it isn't in your inbox or spam folder after a few minutes, you don't need to wait for it. The task is described below, so you can start from there. The link you used opens this page again.",
+    poster,
+  ]);
+  assert.deepEqual(closedText("accepted", future, false), [
+    thanks,
+    "We meant to email you the task, but the email didn't go out. Your yes still counts, and you don't need to wait for an email.",
+    "The task is described below, so you can start from there. Keep the link you used: it opens this page again.",
+    poster,
   ]);
 });
 

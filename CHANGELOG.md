@@ -2,6 +2,25 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · After a yes, the page says whether the email went out
+
+**Where it came from.** When someone says yes to a task, we send them an email with it. The page they said yes on could only say that an email "may" come, because the server didn't tell it what became of the email. A volunteer couldn't know whether to look for it, or whether there was nothing to find.
+
+**What we weighed.**
+
+- *Three answers instead of two.* Sometimes nobody can tell: the email is still on its way, or the mail service gave no clear answer. Then the page keeps the careful words it had.
+- *When we may say that it didn't go out.* Only when every try was refused, or when we never tried because email isn't set up. AgentMail's own software tries again when the service has trouble, without saying so. We do those tries ourselves now, up to three as before, so we know what each one came to.
+- *Remembering it.* The answer comes from the notes we already keep about emails, so it's the same right after the yes and days later. It also changes if the task is opened again and the email goes out after all.
+- *Someone who had the task before.* We send a task's email to each person once. So the page says to look for the earlier one.
+- *What the page may give away.* Whoever has the link can read it. It hears yes, no or nothing, and never an address or a reason.
+
+**What changed.**
+
+- If the email went out, the page says so.
+- If it didn't, the page says that too, and that the yes still counts. The task is on the page, and the link opens it again.
+- If we can't tell, the words are as before.
+- For emails from before this change, the page can say that one went out, but not that one didn't.
+
 ## December 26, 2026 · The email with a task says what's true
 
 **Where it came from.** Reading the emails a volunteer gets, one after the other. Someone says yes on Sourceful, and the email with their task opens with the name of a product they have never heard of. It ends with "Replies are reviewed by your contact", but the person who posted the task only sees that a reply came. A volunteer could wait for an answer to a question nobody had read.

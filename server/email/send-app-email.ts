@@ -11,7 +11,7 @@ export type SendAppEmailInput = {
   text?: string;
   replyTo?: string | string[];
   headers?: Record<string, string>;
-  /** Try once. After a second try, a refusal says nothing about whether the first one went out. */
+  /** Try once. Otherwise AgentMail gets up to three tries when it's busy or in trouble. */
   once?: boolean;
 };
 
@@ -76,20 +76,32 @@ async function sendViaAgentMail(input: SendAppEmailInput): Promise<SendAppEmailR
     return { ok: false, provider: "agentmail", reason: "AGENTMAIL_INBOX_ID not configured", neverSent: "our side" };
   }
 
-  try {
-    const response = await client.inboxes.messages.send(inboxId, {
-      to: input.to,
-      subject: input.subject,
-      html: input.html,
-      text: input.text,
-      replyTo: input.replyTo ?? inboxId,
-      headers: input.headers,
-    }, input.once ? { maxRetries: 0 } : undefined);
-    return { ok: true, provider: "agentmail", messageId: response.messageId };
-  } catch (e) {
-    const err = e as { body?: { message?: string }; message?: string; statusCode?: number };
-    const reason = err.body?.message ?? err.message ?? "agentmail_send_failed";
-    return { ok: false, provider: "agentmail", reason, ...refused(err.statusCode) };
+  // We try again ourselves, because their client doesn't say what the earlier tries came to. A refusal
+  // means nothing went out only when every try was refused.
+  let allRefused = true;
+  for (let tryNumber = 1; ; tryNumber++) {
+    try {
+      const response = await client.inboxes.messages.send(inboxId, {
+        to: input.to,
+        subject: input.subject,
+        html: input.html,
+        text: input.text,
+        replyTo: input.replyTo ?? inboxId,
+        headers: input.headers,
+      }, { maxRetries: 0 });
+      return { ok: true, provider: "agentmail", messageId: response.messageId };
+    } catch (e) {
+      const err = e as { body?: { message?: string }; message?: string; statusCode?: number };
+      const status = err.statusCode ?? 0;
+      const refusal = refused(err.statusCode);
+      allRefused &&= !!refusal.neverSent;
+      if (!input.once && tryNumber < 3 && (status === 408 || status === 429 || status >= 500)) {
+        await new Promise((resolve) => setTimeout(resolve, tryNumber * 1000));
+        continue;
+      }
+      const reason = err.body?.message ?? err.message ?? "agentmail_send_failed";
+      return { ok: false, provider: "agentmail", reason, ...(allRefused && refusal) };
+    }
   }
 }
 
