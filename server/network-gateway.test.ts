@@ -450,6 +450,10 @@ test("each organization's agent has its own event keys", async () => {
   }).returning();
   const again = await send(route, ours, { body });
   assert.deepEqual([again.status, again.json], [200, { id: earlier!.id, duplicate: true }]);
+  // Another organization's agent that picks the same key gets a line of its own.
+  const separate = await send(route, theirs, { body: { ...event(theirs), dedupeKey: body.dedupeKey } });
+  assert.deepEqual([separate.status, separate.json.duplicate], [201, false]);
+  assert.notEqual(separate.json.id, earlier!.id);
   await assert.rejects(appendCommunicationEvent({
     ...line, dedupeKey: body.dedupeKey, threadKey: body.threadKey,
   }), { code: "line_key_taken" });
@@ -691,6 +695,19 @@ test("a test message for an organization we don't have says so", async () => {
     organizationId: `nobody-${run}`, traceId: unique(), dedupeKey: unique(), channel: "email", threadKey: "thread",
   });
   assert.deepEqual([r.status, JSON.parse(r.body)], [404, { message: "Organization not found" }]);
+});
+
+test("a test message is saved the way an agent's own is", async () => {
+  const [ours, theirs] = [await newOrg(), await newOrg()];
+  const body = { ...event(ours), taskId: theirs.taskId };
+  const r = await call("POST", "/api/admin/network/test-append-event", admin, body);
+  assert.equal(r.status, 201);
+  const { id } = JSON.parse(r.body);
+  const [line] = await eventsOf(ours);
+  assert.deepEqual([line!.id, line!.taskId], [id, null]);
+  const again = await send("POST /internal/network/append-event", ours, { body });
+  assert.deepEqual([again.status, again.json], [200, { id, duplicate: true }]);
+  assert.notEqual(line!.dedupeKey, body.dedupeKey);
 });
 
 test("logs hold no signing secrets", async () => {
