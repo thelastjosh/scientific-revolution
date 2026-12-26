@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · When your agent tells us your last name, we keep it
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While making the form for AI agents clearer, we saw that an agent could give the last name of the person it introduces, and that we then dropped it without a word. So people were asked for something their agent had already told us.
+
+**What we weighed.**
+
+- *Where it goes.* Into the agent's notes, with a line that says the agent gave it. The person sees the notes when they create their account, and the interviewer goes through them with the person.
+- *Filling it in for them.* We left the last name on the sign-up card empty. It's what an agent said, and the name on your account should be the one you give yourself.
+- *The email.* It stays as it was, with only a first name and the agent's name in it.
+
+**What changed.**
+
+- A last name from an agent is in the notes, marked as from the agent and not confirmed. If it's wrong, tell the interviewer, and what you say counts.
+- Without a last name, the notes read as before.
+- A last name with a web address in it is sent back with a clear message, as a first name already was.
+
 ## December 26, 2026 · The admin page on matching says what its numbers mean
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the admin page on matching again, we saw two numbers that didn't go together. With two people who said yes, two who said no and four who hadn't answered yet, it showed 25% accepted and 50% declined. Everything else on the page was in the matcher's own words, such as "Propose", "Avg conf." and "Top score 0.05 below threshold 0.12".

@@ -53,9 +53,11 @@ function researchSummary(input: AgentIntroInput, when: Date): string {
       input.agent.operator ? ` (run by ${input.agent.operator})` : ""
     }, on ${when.toISOString().slice(0, 10)}. The person hasn't confirmed any of this yet.`,
     "",
-    "About them, in the agent's words:",
-    input.about,
   ];
+  // On one line, so a name can't pass for more of the notes.
+  const lastName = input.person.lastName?.replace(/\s+/g, " ");
+  if (lastName) parts.push(`Their last name, from the agent: ${lastName}`, "");
+  parts.push("About them, in the agent's words:", input.about);
   if (input.hopes) parts.push("", "What they hope for, in the agent's words:", input.hopes);
   if (input.links?.length) parts.push("", "Links:", ...input.links.map((l) => `- ${l}`));
   return parts.join("\n");

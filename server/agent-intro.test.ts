@@ -25,6 +25,7 @@ Object.assign(process.env, {
 });
 
 const { createApp } = await import("./app");
+const { formatInviteContextBlock } = await import("./prompts/onboarding/format-invite-block");
 const { getDb } = await import("./db");
 const { emailEvents, onboardingInvites } = await import("@shared/schema");
 
@@ -181,6 +182,45 @@ test("links go through with or without https://, and as they were written", asyn
     invite!.researchSummary!,
   );
   assert.equal(emails.length, 1);
+});
+
+test("a last name goes into the notes to check, for the interviewer and the person, and not into the email", async () => {
+  const send = async (name: string, lastName?: string) => {
+    const sent = { ...body(name), person: { ...body(name).person, lastName }, proofOfWork: await proof() };
+    const r = await post(sent);
+    assert.equal(r.status, 202, JSON.stringify(r.json));
+    assert.ok(!JSON.stringify(r.json).includes("Silva"));
+    return (await invitesFor(name))[0]!;
+  };
+  const top = `Shared by an AI agent, "Maya's assistant", on ${new Date().toISOString().slice(0, 10)}. The person hasn't confirmed any of this yet.`;
+  const rest = `About them, in the agent's words:\n${about}`;
+  const before = emails.length;
+
+  const named = await send("named", " da\n\nSilva ");
+  assert.equal(named.researchSummary, `${top}\n\nTheir last name, from the agent: da Silva\n\n${rest}`);
+  assert.equal(named.firstName, "Ana");
+  assert.ok(formatInviteContextBlock(named).includes(named.researchSummary!));
+  const page = await realFetch(`${base}/api/onboarding/bootstrap?invite=${named.token}`);
+  assert.equal(((await page.json()) as Record<string, any>).inviteProfile.researchSummary, named.researchSummary);
+
+  assert.equal((await send("no-last-name")).researchSummary, `${top}\n\n${rest}`);
+  assert.equal((await send("blank-last-name", " ")).researchSummary, `${top}\n\n${rest}`);
+  assert.equal(emails.length, before + 3);
+  for (const email of emails.slice(before)) assert.ok(email.includes("Hi Ana,") && !email.includes("Silva"), email);
+});
+
+test("a name with a web address in it is refused, first or last", async () => {
+  const before = emails.length;
+  const message = "Please leave links out of the name.";
+  for (const link of ["https://example.org", "Silva www.example.org"]) {
+    const person = { firstName: link, lastName: link, email: address("link-name") };
+    const r = await post({ ...body("link-name"), person, proofOfWork: await proof() });
+    assert.equal(r.status, 400);
+    assert.deepEqual(r.json.fields, [{ field: "person.firstName", message }, { field: "person.lastName", message }]);
+    assert.deepEqual(checkIntroduction(form("link-name", { lastName: link }))!.fields, { lastName: message });
+  }
+  assert.equal(emails.length, before);
+  assert.equal((await invitesFor("link-name")).length, 0);
 });
 
 test("the form says what to fix before it sends anything", () => {
