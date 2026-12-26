@@ -107,7 +107,7 @@ before(async () => {
     res.end(JSON.stringify(answer.body));
   });
   process.env.ANTHROPIC_BASE_URL = await listen(provider);
-  // The link lookup also runs a public search. Let only this machine through.
+  // Let only this machine through.
   globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.hostname === "127.0.0.1") return realFetch(input, init);
@@ -260,4 +260,16 @@ test("a link still gives a simple profile when the model can't help", async () =
   assert.match(profile.summary, /school garden/);
   assert.doesNotMatch(JSON.stringify(profile), /credit|anthropic/i);
   assert.match(logged.join("\n"), /\[link profile\].*out of credit/);
+});
+
+test("the model describes a linked CV from its words and the plain address", async () => {
+  answer = reply('{"displayName":"Sam Example","title":"Gardener","summary":"Sam runs a school garden."}');
+  const link = `${pageUrl}/cv.pdf?page=1#top`;
+  const profile = await buildProfileFromPublicUrl(link, async () => ({
+    body: "Sam Example\n\nRuns a <b> garden", finalUrl: link, cv: true,
+  }));
+  assert.deepEqual(profile, {
+    displayName: "Sam Example", title: "Gardener", summary: "Sam runs a school garden.", sourceUrl: link, fromSearch: false,
+  });
+  assert.equal(heard[0]!.content, `sourceUrl: ${pageUrl}/cv.pdf\npageTitle: \ncvText:\nSam Example Runs a <b> garden`);
 });
