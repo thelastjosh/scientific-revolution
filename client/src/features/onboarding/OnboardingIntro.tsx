@@ -136,7 +136,8 @@ export function OnboardingIntro({
             </p>
           ) : null}
           {cvUploadState === "error" && cvUploadError ? (
-            <p role="alert" className="max-w-md break-words text-xs leading-relaxed text-destructive">
+            // The toast that comes with it is read out, so this isn't.
+            <p className="max-w-md break-words text-xs leading-relaxed text-destructive">
               {cvUploadError}
             </p>
           ) : null}

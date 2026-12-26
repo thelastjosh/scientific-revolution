@@ -50,7 +50,11 @@ export const agentIntroSchema = z.object({
       .min(1)
       .max(50)
       .refine(noLinks, "Please leave links out of the name"),
-    lastName: text().max(50).optional(),
+    /** Kept in the notes that the person gets to check, and not in the email. */
+    lastName: text()
+      .max(50)
+      .refine(noLinks, "Please leave links out of the name")
+      .optional(),
     /** Where we send the private link. Only the person can continue from it. */
     email: z.string().trim().email().max(254),
   }),

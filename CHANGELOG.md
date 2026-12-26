@@ -10,8 +10,8 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - *Change the words, or change who can read.* Only the words. Who can read what is the same as before.
 - *How much to say.* Every "?" answers the same questions: what the text is for, who can read it, whether it counts for matching, and what we add to it. The one for profile.md is longer, because more happens to that text.
-- *Your CV.* We copy the start of it into your profile word for word, and people often put an address or a phone number there. So the help suggests that you check.
-- *A tooltip, or a window you open.* The help was a tooltip, which doesn't open on a touchscreen and can't be scrolled. Now it opens with a click, a tap or the keyboard, and scrolls when it doesn't fit.
+- *Your CV.* We copy the start of it into your profile word for word, and people often put an address or a phone number there. That can happen with a CV you share as a link too. So the help suggests that you check.
+- *A tooltip, or a window you open.* The help was a tooltip, which doesn't open on a touchscreen and can't be scrolled. Now it opens with a click, a tap or the keyboard, and scrolls when it doesn't fit. The "?" is as small as before, but the space around it opens the help too.
 
 **What changed.**
 
@@ -19,6 +19,42 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - It says how each text is used for matching. relationship.md isn't.
 - It says what we add from the interview, and that this may only count for matching after you save.
 - The examples are made up, and it says Sourceful instead of Sail.
+
+## December 26, 2026 · Follow the interview with a screen reader
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the interview's code, we saw that someone who uses a screen reader heard "Assistant is typing", and then nothing. The answer was on the page, typed out letter by letter, and they had to go and look for it. Nothing said who had written what.
+
+**What we weighed.**
+
+- *When to read an answer out.* Following the typing would mean hearing it in pieces. So a screen reader gets the whole answer as soon as it comes in, once, while everyone else sees it typed out as before.
+- *Where the keyboard is.* The message box used to switch off while you waited, and then you had to find it again. Now it keeps its place and doesn't take new text until the answer is there. On a touch screen it still switches off, so the keyboard makes room.
+- *Saying things once.* Some problems were already read out from the note in the corner. Those aren't repeated.
+- *Less motion.* If your device is set to reduce motion, an answer now appears at once, and the three dots stand still.
+
+**What changed.**
+
+- A screen reader reads each answer once, in full, and says when we start on a link or a CV, and when it's done or didn't work.
+- Each message says who wrote it, "You said" or "Sourceful said", for screen readers only. After a reload, the old conversation stays quiet.
+- The Tab key no longer stops at a hidden field next to the message box. The box has a thin line under it while you're in it.
+- When a question opens below the chat, the newest message stays in view, unless you had scrolled up to read.
+
+We checked this in a browser, by what it hands to a screen reader. We haven't tried it with a real one yet. If you use one, we'd love to hear how it goes.
+
+## December 26, 2026 · When your agent tells us your last name, we keep it
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While making the form for AI agents clearer, we saw that an agent could give the last name of the person it introduces, and that we then dropped it without a word. So people were asked for something their agent had already told us.
+
+**What we weighed.**
+
+- *Where it goes.* Into the agent's notes, with a line that says the agent gave it. The person sees the notes when they create their account, and the interviewer goes through them with the person.
+- *Filling it in for them.* We left the last name on the sign-up card empty. It's what an agent said, and the name on your account should be the one you give yourself.
+- *The email.* It stays as it was, with only a first name and the agent's name in it.
+
+**What changed.**
+
+- A last name from an agent is in the notes, marked as from the agent and not confirmed. If it's wrong, tell the interviewer, and what you say counts.
+- Without a last name, the notes read as before.
+- A last name with a web address in it is sent back with a clear message, as a first name already was.
 
 ## December 26, 2026 · Every page has a name in your browser
 
