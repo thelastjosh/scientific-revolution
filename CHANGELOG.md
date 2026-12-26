@@ -2,6 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Keep typing when you get a new role
+
+**Where it came from.** Reviewing "A fresh page when you sign in or out", below. When an admin gave you a role, your open page loaded again by itself, and anything half-written was gone.
+
+**What we weighed.**
+
+- *Asking first, or keeping the text.* Carrying text over to a new page means knowing about every box you can type in. Leaving the page as it is keeps all of them, so you choose when to load it again.
+- *When a role is taken away.* The page still starts fresh at once, and what you were typing goes with it. We thought about keeping that text too, but it can sit next to things you may no longer see, and those have to go first.
+
+**What changed.**
+
+- If your new role opens more, the page stays as it is. A note at the top offers to load it again when you're ready.
+- If it opens less, or someone else signs in, the page starts fresh right away, as before.
+
 ## December 26, 2026 · A reply without a name isn't taken for the volunteer's
 
 **Where it came from.** Reviewing "When a volunteer drops out, someone else can take the task". If you posted a task, its page tells you when someone says yes, and that it doesn't show who it was. Once an email reply came, that last part went away, even when we had no name for the writer. The note then read as if your volunteer had written, and it may have been the task's own contact.
