@@ -16,7 +16,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - The page starts fresh when you sign out, when you sign in with another account, and when your role changes.
 - Other tabs you have open follow along.
-- If your sign-in runs out, the page asks you to sign in again right where you are. Then you carry on, with what you were typing still there.
+- If your sign-in runs out, the page asks you to sign in again right where you are. Then you carry on, with what you were typing still there, and a link or CV that was waiting is added.
 - The fellowship review page asks you to sign in first, as the admin page does, and brings you back.
 - If we can't reach the server to check, the page stays as it is, and so does what you were typing.
 

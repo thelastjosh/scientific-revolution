@@ -22,7 +22,7 @@ const run = randomBytes(4).toString("hex");
 const password = randomBytes(12).toString("hex");
 const amara = { email: `amara-${run}@example.org`, firstName: "Amara", lastName: "Okoye", password };
 const SIGNED_OUT =
-  "You've been signed out, so that didn't go through. Keep this page open, sign in again in another tab, then try again here.";
+  "You've been signed out, so that didn't go through. Sign in again, then try again here.";
 
 const db = getDb()!;
 const realFetch = globalThis.fetch;

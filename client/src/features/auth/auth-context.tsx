@@ -25,6 +25,8 @@ type AuthContextValue = {
   loading: boolean;
   /** False when we could not reach the server to ask who is here, so `user` may be wrong. */
   known: boolean;
+  /** Their session ended, and the page is hidden until someone signs in. `user` is still them. */
+  away: boolean;
   refresh: () => Promise<void>;
   login: (email: string, password: string, inviteToken?: string | null) => Promise<void>;
   register: (payload: {
@@ -48,7 +50,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [known, setKnown] = useState(false);
   const queryClient = useQueryClient();
   const [pageOwner] = useState(createPageOwner);
-  /** Their session ended. The page is hidden, not closed, until someone signs in. */
   const [away, setAway] = useState(false);
   const [startingFresh, setStartingFresh] = useState(false);
   const startingFreshRef = useRef(false);
@@ -85,7 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [pageOwner, settleIn, startFresh]);
 
   const refresh = useCallback(async () => {
-    setLoading(true);
+    // Once we know, asking again is no reason to take the page away.
+    if (pageOwner.current() === "unknown") setLoading(true);
     try {
       await checkWhoIsHere();
     } catch {
@@ -93,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [checkWhoIsHere]);
+  }, [checkWhoIsHere, pageOwner]);
 
   useEffect(() => {
     void refresh();
@@ -169,11 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const findOutFirst = useCallback(async () => {
     if (pageOwner.current() !== "unknown") return;
     const settle = pageOwner.ask();
-    try {
-      settle(await fetchMe());
-    } catch {
-      throw new Error("We couldn't reach Sourceful just now. Please try again in a moment.");
-    }
+    settle(await fetchMe());
     queryClient.removeQueries({ type: "inactive" });
   }, [pageOwner, queryClient]);
 
@@ -230,12 +228,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       known,
+      away,
       refresh,
       login,
       register,
       logout,
     }),
-    [user, loading, known, refresh, login, register, logout],
+    [user, loading, known, away, refresh, login, register, logout],
   );
 
   return (

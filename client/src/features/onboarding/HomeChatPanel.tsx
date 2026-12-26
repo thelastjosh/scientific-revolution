@@ -108,7 +108,7 @@ export function HomeChatPanel({
 }: HomeChatPanelProps) {
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
-  const { user, loading: authLoading, known: authKnown, login, register, logout } = useAuth();
+  const { user, loading: authLoading, known: authKnown, away, refresh, login, register, logout } = useAuth();
   const userId = user?.id ?? null;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const inviteKey = inviteToken ?? "";
@@ -422,6 +422,8 @@ export function HomeChatPanel({
         const name = nameOf(next);
         const text = `We couldn't add ${name} to your profile. Everything you wrote is still there. ${(e as Error).message}`;
         setSaveProblem({ addition: next, text });
+        // They may have been signed out. Then the page asks them to sign in again.
+        void refresh();
         if (!mountedRef.current) {
           toast({ title: `We couldn't add ${name}`, description: text, variant: "destructive" });
         }
@@ -469,6 +471,11 @@ export function HomeChatPanel({
       setMessages((prev) => prev.filter((m) => !m.linkProfileResult));
     }
   };
+
+  // Back after signing in again: try once more what we couldn't save.
+  useEffect(() => {
+    if (!away) setSaveProblem(null);
+  }, [away]);
 
   // The page was reloaded before everything was saved.
   useEffect(() => {
