@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Admins can read their own record
+
+**Where it came from.** "Show the record on the admin page" was the next line on our list for admin roles. We already keep a record of what admins change and when someone reads people's details, but seeing it meant looking in the database. A record nobody looks at doesn't keep anyone honest.
+
+**What we weighed.**
+
+- *Words or data.* We could have shown each row as it's stored. But then you'd have to know our codes, and anything that ever slipped into a row would be on the page. So we write a sentence for each kind of entry, and only what the sentence needs leaves the database.
+- *Names.* The record keeps account numbers, which say little to a person. The page looks up the names, and nothing else about anyone. Anyone can sign up under any name, so when two accounts share one, it also says which account it was.
+- *How much at once.* Fifty entries, then fifty older ones when you ask. The admin page used to fetch the last 200 every time without showing them, and that has stopped.
+
+**What changed.**
+
+- The admin page has a Record tab: who did what, to whom or to which one, and when, with the newest first.
+- If something was recorded and then didn't go through, it says so.
+- Only admins can open it, and nothing on the page changes or removes an entry.
+
 ## December 26, 2026 · Your time off isn't a task
 
 **Where it came from.** The review of "you need to" and "Ana said she will" (how we find tasks in notes you paste) turned up two lines that still came back as tasks: "Ana said she will take some time off to rest" and "start work on the 3rd of May". The same list of gaps had "you must ...", which we didn't read at all.
