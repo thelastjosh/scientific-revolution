@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type Dispatch } from "react";
 import { Plus } from "lucide-react";
 import type { Task } from "@shared/network-feed";
 import { createTask, fetchDashboard, type DashboardOrganization } from "@/lib/dashboard-api";
+import { useAuth } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils";
 import {
   CONFIDENCE_WORDS,
@@ -42,6 +43,7 @@ type TaskChoicesListProps = {
 /** Every task found in a document: keep it, leave it out or change it, then create the kept ones together. */
 export function TaskChoicesList(props: TaskChoicesListProps) {
   const { choices, dispatch, organizationId, actionButtonClass } = props;
+  const { refresh } = useAuth();
   const newsRef = useRef<HTMLParagraphElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const shownNews = useRef(choices.news);
@@ -68,7 +70,12 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
       notifyEmail,
       organizations: props.organizations,
       knownTaskIds: props.knownTaskIds,
-      create: createTask,
+      create: (input) =>
+        createTask(input).catch((e: unknown) => {
+          // They may have been signed out. Then the page asks them to sign in again.
+          void refresh();
+          throw e;
+        }),
       loadTasks: async () => (await fetchDashboard()).tasks,
       dispatch,
       onCreated: props.onCreated,

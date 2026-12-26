@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A fresh page when you sign in or out
+
+**Where it came from.** Going over what happens on the page around signing in and out.
+
+**What we weighed.**
+
+- *Resetting each part, or loading the page again.* We could have reset every part of the page by itself, but each new part would have to be added to that list. Loading the page again needs no list. It takes a moment, and only when someone signs out or changes accounts.
+- *What you were typing.* Our first version loaded the page again when your sign-in ran out too, and that threw away anything half-written. Now the page waits for you instead.
+- *Your conversation.* If you start a conversation and then create an account or sign in, it stays with you, as before.
+
+**What changed.**
+
+- The page starts fresh when you sign out, when you sign in with another account, and when your role changes.
+- Other tabs you have open follow along.
+- If your sign-in runs out, the page asks you to sign in again right where you are. Then you carry on, with what you were typing still there, and a link or CV that was waiting is added.
+- The fellowship review page asks you to sign in first, as the admin page does, and brings you back.
+- If we can't reach the server to check, the page stays as it is, and so does what you were typing.
+
 ## December 26, 2026 · When a volunteer drops out, someone else can take the task
 
 **Where it came from.** Trying out what happens after "If you posted a task, you can see that someone said yes", below. We put a task back to draft and offered it to a second volunteer. They said yes, and read that the task had already found someone. The first volunteer still had it, and nobody could change that.

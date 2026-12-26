@@ -1,52 +1,25 @@
-import { useEffect, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useAuth } from "@/features/auth/auth-context";
-import { returnHere } from "@/features/auth/return-to";
 import { csvCell } from "@/lib/csv";
 import type { FellowshipPerson } from "@shared/fellowship-pilot";
 
 const btnCls = "rounded-none uppercase tracking-wider text-[10px] h-7 px-2";
 
+async function fetchPeople(): Promise<FellowshipPerson[]> {
+  const r = await fetch("/api/fellowship/people", { credentials: "include", cache: "no-store" });
+  const data = (await r.json().catch(() => ({}))) as { message?: string; people?: FellowshipPerson[] };
+  if (!r.ok) throw new Error(data.message ?? `Error ${r.status}`);
+  return data.people ?? [];
+}
+
 export default function FellowshipReviewPage() {
-  const [, setLocation] = useLocation();
-  const { refresh } = useAuth();
-  const [people, setPeople] = useState<FellowshipPerson[] | null>(null);
-  const [error, setError] = useState<{ status: number; message: string } | null>(null);
-
-  useEffect(() => {
-    fetch("/api/fellowship/people", { credentials: "include" })
-      .then(async (r) => {
-        const data = (await r.json().catch(() => ({}))) as {
-          message?: string;
-          people?: FellowshipPerson[];
-        };
-        if (!r.ok) {
-          setError({ status: r.status, message: data.message ?? `Error ${r.status}` });
-          return;
-        }
-        setPeople(data.people ?? []);
-      })
-      .catch((e: Error) => setError({ status: 0, message: e.message }));
-  }, []);
-
-  const [signingIn, setSigningIn] = useState(false);
-  const open = useRef(false);
-  useEffect(() => {
-    open.current = true;
-    return () => void (open.current = false);
-  }, []);
-
-  const signIn = async () => {
-    const state = returnHere();
-    setSigningIn(true);
-    // If their session ended while this tab was open, we still think they're signed in, and the
-    // sign-in page would send them straight back here. So ask again first.
-    await refresh();
-    // They may have gone elsewhere while we asked.
-    if (open.current) setLocation("/login", { state });
-  };
+  const { data: people, error } = useQuery({
+    queryKey: ["fellowship-people"],
+    queryFn: fetchPeople,
+    // Read it again on every visit.
+    gcTime: 0,
+  });
 
   const exportCsv = () => {
     const header = ["name", "email", "joined", "bio", "profile_url"];
@@ -67,19 +40,10 @@ export default function FellowshipReviewPage() {
   if (error) {
     return (
       <div className="min-h-screen p-6 max-w-2xl mx-auto font-mono space-y-4">
-        <Alert variant={error.status === 401 ? "default" : "destructive"}>
-          <AlertTitle>{error.status === 401 ? "Sign in to see this page" : "Can't open this page"}</AlertTitle>
+        <Alert variant="destructive">
+          <AlertTitle>Can't open this page</AlertTitle>
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
-        {error.status === 401 ? (
-          <Button
-            onClick={() => void signIn()}
-            disabled={signingIn}
-            className="rounded-none uppercase tracking-wider text-xs"
-          >
-            Sign in
-          </Button>
-        ) : null}
       </div>
     );
   }
