@@ -4,7 +4,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 ## December 26, 2026 · Your links stay in your email
 
-**Where it came from.** Reviewing "Whose reply is it?", just below. We asked what our own notes about an email need to say, once it has gone out or a reply has come in.
+**Where it came from.** Reviewing "Whose reply is it?", a few entries below. We asked what our own notes about an email need to say, once it has gone out or a reply has come in.
 
 **What we weighed.**
 
@@ -17,6 +17,31 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - In a reply, a quoted reply address reads "[reply address]" and an offer link ends in "[removed]". An organization's own agent gets the same text.
 - With Resend, one of our mail services, a reply is filed under someone's name when its full "From" line names them and nobody else.
 - Replies are tidied into characters our database can hold before we save them.
+
+## December 25, 2026 · We say when an organization already has an agent
+
+**Where it came from.** The review of "Error messages on the admin side" (the network pages) tried to register a second agent for an organization. The answer was "Please try again in a moment", which would never have worked.
+
+**What we weighed.** We could have let the second registration replace the first. But then an agent that's hard at work would lose its secret without anyone meaning it to. So the first one stays as it is, and we say what you can do with it.
+
+**What changed.**
+
+- Registering a second agent now tells you that the organization already has one, and that you can switch it off, give it a new secret, or ask the organization's coordinator to change its other settings.
+- If two people register an agent at the same moment, one agent is made. The other person gets that same answer.
+- If two coordinators save their agent's first settings at the same moment, both saves go through and they share one agent.
+- A test message for an organization we don't have now says "Organization not found".
+
+## December 25, 2026 · Every field on the dashboard has a name
+
+**Where it came from.** Reading the dashboard's code the way a screen reader would. A task's title, description and status had no name, so all you'd hear was "edit text". The same went for the three large boxes on your profile, which also showed nothing when the keyboard reached them.
+
+**What we weighed.** We could have added names only a screen reader hears. But a box that already has your words in it doesn't tell anyone what it's for, so we show the name above it wherever there's room. The chat box and the people search still explain themselves on screen, so their names are only spoken.
+
+**What changed.**
+
+- A task's title, description and status now say so above the box. So do your first and last name, and the email and number of uses on a new invite.
+- Your profile boxes are named after their headings, and get a clear outline when you're in them.
+- In the chat, messages are from "You" and "Sourceful". They used to say "user" and "assistant", which are our words, not yours.
 
 ## December 25, 2026 · Whose reply is it?
 

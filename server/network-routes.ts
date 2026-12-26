@@ -369,6 +369,9 @@ export function registerNetworkRoutes(app: Express): void {
         actorExternalHandle: b.actorExternalHandle ?? null,
         body: b.body,
         payload: { source: "admin_test_append" },
+      }).catch((e) => {
+        if (e?.constraint !== "communication_events_organization_id_fkey") throw e;
+        throw Object.assign(new Error("Organization not found"), { status: 404 });
       }),
     );
     return res.status(out.duplicate ? 200 : 201).json({
