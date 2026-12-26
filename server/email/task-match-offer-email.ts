@@ -33,13 +33,14 @@ export function shouldSkipMatchOfferEmail(): boolean {
   return false;
 }
 
+/** When this fails, `neverSent` says that the offer certainly didn't go out. Without it, someone may have it. */
 export async function sendTaskMatchOfferEmail(input: {
   task: NetworkTask;
   proposal: MatchmakingProposal;
   candidate: User;
   reasons: string[];
   organizationDisplayName: string | null;
-}): Promise<{ ok: true; skipped?: boolean } | { ok: false; reason: string }> {
+}): Promise<{ ok: true; skipped?: boolean } | { ok: false; reason: string; neverSent?: true }> {
   const { task, proposal, candidate, reasons, organizationDisplayName } = input;
   const to = candidate.email.trim();
   const subject = `[Match] ${task.title}`;
@@ -68,7 +69,7 @@ export async function sendTaskMatchOfferEmail(input: {
       errorMessage: "EMAIL_PROVIDER not configured",
       payload: { taskId: task.id, proposalId: proposal.id },
     });
-    return { ok: false, reason: "email_not_configured" };
+    return { ok: false, reason: "email_not_configured", neverSent: true };
   }
 
   const orgLine = organizationDisplayName
@@ -101,14 +102,14 @@ export async function sendTaskMatchOfferEmail(input: {
   const about = { taskId: task.id, proposalId: proposal.id };
   let sendResult: SendAppEmailResult;
   try {
-    sendResult = await sendAppEmail({ to, subject, html });
+    sendResult = await sendAppEmail({ to, subject, html, once: true });
   } catch (e) {
     sendResult = { ok: false, provider: null, reason: (e as Error).message ?? "send_failed" };
   }
   if (!sendResult.ok) {
-    const { reason } = sendResult;
+    const { reason, neverSent } = sendResult;
     await recordEmail({ ...logged, status: "failed", errorMessage: reason, payload: about });
-    return { ok: false, reason };
+    return { ok: false, reason, ...(neverSent && { neverSent }) };
   }
 
   // It went out, whatever fails from here on.

@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · If an offer never went out, you hear about it and can ask again
+
+**Where it came from.** The review of the change just below, about our record of emails. When you ask for a match, we email an offer to a volunteer. If the mail service refused that email, nobody had been asked, but your task still said that an offer was waiting for an answer. You couldn't ask again until it ran out a week later.
+
+**What we weighed.**
+
+- *When we can't be sure.* If the connection drops while we're sending, the volunteer may have the email. Then the offer stays open, so that their yes still counts. We only take an offer back when the mail service said no, or when email isn't set up.
+- *Closing the offer or removing it.* A closed offer would have to be called "ran out" or "turned down", and neither happened. So we remove it. We still keep a note that we tried.
+- *Asking the next volunteer right away by ourselves.* If the trouble is with our email and not with one address, that would try one person after another for nothing. For now you decide when to ask again.
+- *Who gets asked next.* Someone we couldn't reach goes to the back of the line for that task, so one bad address can't hold it up. If nobody else fits, we try them again.
+
+**What changed.**
+
+- If the email didn't go out, you read that nobody has been asked, and you can ask for a match again right away. It doesn't say who it would have been.
+- Someone who never got the email doesn't count as asked, or as having said no.
+- If a volunteer says no and the email to the next one is refused, their no is still saved, and they don't see an error.
+- Pressing the button twice at the same moment sends one offer, not two.
+
 ## December 26, 2026 · If our own record of an email can't be saved, the server log says so
 
 **Where it came from.** The review of the change that made tasks remember the emails that went out. We keep a list of which emails were sent, skipped or failed. When a line in it couldn't be saved, nothing said so, and the list could have gaps that nobody would notice.
