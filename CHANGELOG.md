@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Who reads what you write on your profile
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the dashboard again, we checked the "?" beside each of the three profile texts against what Sourceful really does. It said that others see your profile when they browse People. They see only your name. It didn't say that Sourceful's admins can read all three texts, or that the fellowship's reviewers can read one of them.
+
+**What we weighed.**
+
+- *Change the words, or change who can read.* Only the words. Who can read what is the same as before.
+- *How much to say.* Every "?" answers the same questions: what the text is for, who can read it, whether it counts for matching, and what we add to it. The one for profile.md is longer, because more happens to that text.
+- *Your CV.* We copy the start of it into your profile word for word, and people often put an address or a phone number there. That can happen with a CV you share as a link too. So the help suggests that you check.
+- *A tooltip, or a window you open.* The help was a tooltip, which doesn't open on a touchscreen and can't be scrolled. Now it opens with a click, a tap or the keyboard, and scrolls when it doesn't fit. The "?" is as small as before, but the space around it opens the help too.
+
+**What changed.**
+
+- The help for profile.md, relationship.md and skill.md says who can read each text, and who can't.
+- It says how each text is used for matching. relationship.md isn't.
+- It says what we add from the interview, and that this may only count for matching after you save.
+- The examples are made up, and it says Sourceful instead of Sail.
+
 ## December 26, 2026 · Follow the interview with a screen reader
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the interview's code, we saw that someone who uses a screen reader heard "Assistant is typing", and then nothing. The answer was on the page, typed out letter by letter, and they had to go and look for it. Nothing said who had written what.
