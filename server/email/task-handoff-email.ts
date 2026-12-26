@@ -31,7 +31,8 @@ export function taskEmailDomain(): string {
   return addr.slice(at + 1);
 }
 
-function parseFirstEmailChannel(task: NetworkTask): string | null {
+/** The task's notify address. */
+export function parseFirstEmailChannel(task: NetworkTask): string | null {
   const ch = task.deliveryChannels ?? [];
   const email = ch.find((c) => c.kind === "email" && typeof c.address === "string" && c.address.includes("@"));
   return email?.address.trim() ?? null;
@@ -88,7 +89,7 @@ async function logEmailEvent(input: {
 }
 
 /**
- * Send task handoff email when task becomes open. Idempotent per taskHandoffAlreadySent.
+ * Send task handoff email when task becomes open, once to each person who has it (taskHandoffAlreadySent).
  * Returns skip reason or sent result.
  */
 export async function sendTaskHandoffEmailIfNeeded(input: {
@@ -204,6 +205,8 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       task.id,
       {
         kind: "handoff_email_sent",
+        // The task may have changed hands while this was on its way.
+        assigneeUserId: task.assigneeUserId,
         at: new Date().toISOString(),
         to,
         outboundId,

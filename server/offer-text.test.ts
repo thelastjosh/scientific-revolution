@@ -19,6 +19,12 @@ test("after a yes, the email is a maybe and nobody is asked to wait for it", () 
   ]);
 });
 
+test("after a yes to a task that has moved on, nobody is told to start or to wait for an email", () => {
+  const text = read("released");
+  assert.match(text, /isn't with you any more/);
+  assert.doesNotMatch(text, /start from there|spam|What happens next/);
+});
+
 test("after a no, or once it is over, there is nothing to do", () => {
   assert.match(read("declined"), /Thank you.*don't need to do anything/);
   assert.match(read("expired", past), /ran out on .*2026.*don't need to do anything/);
