@@ -1,11 +1,10 @@
 import type { MatchmakingProposal, NetworkTask, User } from "@shared/schema";
-import { emailEvents } from "@shared/schema";
-import { sendAppEmail } from "./send-app-email";
+import { sendAppEmail, type SendAppEmailResult } from "./send-app-email";
 import { escapeHtml, escapeLines } from "./html";
-import { withoutLinks } from "./stored-text";
+import { recordEmail } from "./email-record";
 import { getEmailProvider } from "./email-provider";
 import { appendCommunicationEvent } from "../network-communication-service";
-import { getDb } from "../db";
+import { logFailure } from "../errors";
 import { reasonsForCandidate } from "../matchmaking/why-you";
 import { resolveOrganizationIdForTask } from "../task-organization";
 
@@ -34,34 +33,6 @@ export function shouldSkipMatchOfferEmail(): boolean {
   return false;
 }
 
-async function logEmailEvent(input: {
-  userId?: string | null;
-  emailType: string;
-  recipient: string;
-  subject: string;
-  status: "sent" | "failed" | "skipped";
-  errorMessage?: string | null;
-  payload?: Record<string, unknown>;
-}) {
-  const db = getDb();
-  if (!db) return;
-  try {
-    await db.insert(emailEvents).values({
-      userId: input.userId ?? null,
-      inviteToken: null,
-      emailType: input.emailType,
-      recipient: input.recipient,
-      subject: input.subject,
-      status: input.status,
-      // The mail service words this, and may repeat what we sent.
-      errorMessage: input.errorMessage ? withoutLinks(input.errorMessage) : null,
-      payload: input.payload ?? null,
-    });
-  } catch {
-    /* ignore */
-  }
-}
-
 export async function sendTaskMatchOfferEmail(input: {
   task: NetworkTask;
   proposal: MatchmakingProposal;
@@ -75,7 +46,7 @@ export async function sendTaskMatchOfferEmail(input: {
   const urls = matchOfferUrls(proposal.token);
 
   if (shouldSkipMatchOfferEmail()) {
-    await logEmailEvent({
+    await recordEmail({
       userId: candidate.id,
       emailType: "task_match_offer",
       recipient: to,
@@ -88,7 +59,7 @@ export async function sendTaskMatchOfferEmail(input: {
   }
 
   if (!getEmailProvider()) {
-    await logEmailEvent({
+    await recordEmail({
       userId: candidate.id,
       emailType: "task_match_offer",
       recipient: to,
@@ -126,23 +97,23 @@ export async function sendTaskMatchOfferEmail(input: {
     <p style="font-size:12px;color:#666">This offer expires ${proposal.expiresAt.toISOString().slice(0, 10)}.</p>
   `;
 
+  const logged = { userId: candidate.id, emailType: "task_match_offer", recipient: to, subject };
+  const about = { taskId: task.id, proposalId: proposal.id };
+  let sendResult: SendAppEmailResult;
   try {
-    const sendResult = await sendAppEmail({ to, subject, html });
-    if (!sendResult.ok) {
-      await logEmailEvent({
-        userId: candidate.id,
-        emailType: "task_match_offer",
-        recipient: to,
-        subject,
-        status: "failed",
-        errorMessage: sendResult.reason,
-        payload: { taskId: task.id, proposalId: proposal.id },
-      });
-      return { ok: false, reason: sendResult.reason };
-    }
+    sendResult = await sendAppEmail({ to, subject, html });
+  } catch (e) {
+    sendResult = { ok: false, provider: null, reason: (e as Error).message ?? "send_failed" };
+  }
+  if (!sendResult.ok) {
+    const { reason } = sendResult;
+    await recordEmail({ ...logged, status: "failed", errorMessage: reason, payload: about });
+    return { ok: false, reason };
+  }
 
-    const outboundId = sendResult.messageId;
-    const provider = sendResult.provider;
+  // It went out, whatever fails from here on.
+  const { provider, messageId: outboundId } = sendResult;
+  try {
     const orgId = await resolveOrganizationIdForTask(task);
     if (orgId) {
       await appendCommunicationEvent({
@@ -158,27 +129,9 @@ export async function sendTaskMatchOfferEmail(input: {
         payload: { outboundId, provider, proposalId: proposal.id },
       });
     }
-
-    await logEmailEvent({
-      userId: candidate.id,
-      emailType: "task_match_offer",
-      recipient: to,
-      subject,
-      status: "sent",
-      payload: { taskId: task.id, proposalId: proposal.id, outboundId, provider },
-    });
-    return { ok: true };
   } catch (e) {
-    const msg = (e as Error).message ?? "send_failed";
-    await logEmailEvent({
-      userId: candidate.id,
-      emailType: "task_match_offer",
-      recipient: to,
-      subject,
-      status: "failed",
-      errorMessage: msg,
-      payload: { taskId: task.id, proposalId: proposal.id },
-    });
-    return { ok: false, reason: msg };
+    logFailure("match-offer/email-log", e);
   }
+  await recordEmail({ ...logged, status: "sent", payload: { ...about, outboundId, provider } });
+  return { ok: true };
 }
