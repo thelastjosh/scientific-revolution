@@ -60,6 +60,30 @@ function publicUser(u: Awaited<ReturnType<typeof storage.getUser>>) {
   return pub;
 }
 
+/** An invite that can't be applied never costs someone their account. They can use it again later. Returns what to tell them, if anything. */
+async function applyInvite(
+  user: { id: string; email: string },
+  came: { inviteToken?: string | null; toldWhoReads?: boolean },
+  onboardingStep: "authenticated_register" | "authenticated_login",
+): Promise<string | undefined> {
+  const inviteToken = normalizeInviteToken(came.inviteToken);
+  if (!inviteToken) return;
+  try {
+    const { message } = await applyInviteContextToUser({
+      inviteToken,
+      userId: user.id,
+      userEmail: user.email,
+      onboardingStep,
+      toldWhoReads: came.toldWhoReads,
+    });
+    return message;
+  } catch (e) {
+    // Only the code: a database error can quote the person's row.
+    const { code } = e as { code?: string };
+    console.error(`[auth] ${onboardingStep}: the invite wasn't applied`, code ?? "no code");
+  }
+}
+
 export function registerAuthRoutes(app: Express): void {
   app.post(
     "/api/auth/register",
@@ -88,17 +112,7 @@ export function registerAuthRoutes(app: Express): void {
         });
         const token = await signSessionToken(user.id);
         setSessionCookie(res, token);
-        const inviteToken = normalizeInviteToken(parsed.data.inviteToken ?? null);
-        let inviteNotice: string | undefined;
-        if (inviteToken) {
-          ({ message: inviteNotice } = await applyInviteContextToUser({
-            inviteToken,
-            userId: user.id,
-            userEmail: user.email,
-            onboardingStep: "authenticated_register",
-            toldWhoReads: parsed.data.toldWhoReads,
-          }));
-        }
+        const inviteNotice = await applyInvite(user, parsed.data, "authenticated_register");
         res.status(201).json({ user: publicUser(user), inviteNotice });
       } catch (e) {
         next(e);
@@ -131,17 +145,7 @@ export function registerAuthRoutes(app: Express): void {
         await tried.worked();
         const token = await signSessionToken(account.id);
         setSessionCookie(res, token);
-        const inviteToken = normalizeInviteToken(parsed.data.inviteToken ?? null);
-        let inviteNotice: string | undefined;
-        if (inviteToken) {
-          ({ message: inviteNotice } = await applyInviteContextToUser({
-            inviteToken,
-            userId: account.id,
-            userEmail: account.email,
-            onboardingStep: "authenticated_login",
-            toldWhoReads: parsed.data.toldWhoReads,
-          }));
-        }
+        const inviteNotice = await applyInvite(account, parsed.data, "authenticated_login");
         res.json({ user: publicUser(account), inviteNotice });
       } catch (e) {
         next(e);

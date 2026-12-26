@@ -13,6 +13,19 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - You can upload a PDF CV on the live site.
 - A test checks that the file we name is still there, in case the library moves it.
 
+## December 26, 2026 · A personal invite sees you all the way through
+
+**Where it came from.** While writing the tests for the way in, we read the code behind invites closely. An invite made for one person counted as used up the moment they signed up, so it had stopped working by the time they reached their workspace, and that last step was never written down.
+
+**What we weighed.** An invite you've already used is yours to finish with, even if it has since run out or expired. If the person who sent it withdraws it, though, it stops for everyone. What you already have stays, and nothing new is added. Finishing with an invite that has closed doesn't add you back to an organization you've left. We also asked what should happen when something goes wrong halfway. An account matters more than an invite, so the account always stays, and the invite is applied completely or not at all.
+
+**What changed.**
+
+- A one-person invite now goes with you from signing up to your workspace.
+- The last place on an invite goes to one person, even when two arrive together. Everyone using a shared invite at the same moment is counted, and nobody is counted twice.
+- If we can't apply your invite, you still get your account and stay signed in. Open your invite link and sign in again to pick it up later.
+- New tests check each of these on every change.
+
 ## December 26, 2026 · On the reviewers' list once you know who reads it
 
 **Where it came from.** Josh Tan looked at who would be on the fellowship reviewers' list, and asked us to tell people first. Someone an AI agent introduced earlier joined before our page said that reviewers read about them.
