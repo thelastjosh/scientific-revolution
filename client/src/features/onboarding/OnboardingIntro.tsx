@@ -142,7 +142,7 @@ export function OnboardingIntro({
           ) : null}
           {cvUploadState === "parsed" ? (
             <p className="text-[10px] uppercase tracking-widest text-foreground">
-              CV parsed, preview below will be applied to profile on account creation.
+              We've read your CV. Here is what it says.
             </p>
           ) : null}
           {cvUploadState === "error" && cvUploadError ? (

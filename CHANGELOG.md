@@ -2,6 +2,27 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Adding a link keeps what you wrote
+
+**Where it came from.** Trying out the interview as someone who already has an account. We wrote a profile by hand, added a link, and our own words were gone: the text from the page had taken the place of the bio, the profile and the relationship notes. A CV had the opposite problem. We said it would go on your profile, and it never did.
+
+**What we weighed.**
+
+- *Asking first.* We could have asked "Replace your profile?" each time. But nobody adds a link to lose what they wrote, so there's no good reason to offer that. New text now always goes below yours, under its own heading.
+- *Relationship notes.* A link used to write the name of the page there. That says nothing about the people you know, and the link is on your profile already, so your notes are left alone.
+- *Adding the same thing again.* A page's summary can come out a little differently each time, so we go by the page's address. For a CV, we go by what it says.
+- *Signing in to an account you already have.* We first added what was waiting right away. But your profile has a life of its own by then, so now we ask before we add anything to it. A new account starts empty, so there we don't.
+- *Emptying a field.* If you clear a field on your dashboard, it stays clear. The server can't tell a slip from a decision, so we made the part that adds things careful instead.
+
+**What changed.**
+
+- A link or a CV goes on your profile below what you wrote. Only an empty bio is filled in.
+- This works if you're signed in or make an account. If you add something first and then sign in to an account you already have, we ask about each thing, and "No" forgets it.
+- If you add several, all of them are kept, not only the last.
+- We read your profile right before saving. If we can't read it, we don't write anything. If saving fails, we say so, and you can try again or leave it out.
+- If your profile is full, we tell you, and it stays whole.
+- We only talk about making an account to people who aren't signed in.
+
 ## December 26, 2026 · When a form can't be saved, it says what to fix
 
 **Where it came from.** Trying the dashboard with the kind of slips people make. If you cleared your first name and pressed Save, the message was "[object Object]". Making an account with half an email address said "Invalid input". And without a connection, the button said "Saving..." and nothing else, for as long as you cared to wait.
