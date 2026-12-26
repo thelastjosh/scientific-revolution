@@ -12,7 +12,7 @@ export type PersonWithRole = {
   isYou: boolean;
 };
 
-async function answer<T>(r: Response): Promise<T> {
+export async function answer<T>(r: Response): Promise<T> {
   const data = (await r.json().catch(() => null)) as (T & { message?: unknown }) | null;
   if (!r.ok || !data) {
     throw new Error(

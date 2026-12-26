@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { networkTasks, organizationMembers, organizations, type User } from "@shared/schema";
 import { isAdminUser } from "./admin-access";
 import { getDb } from "./db";
@@ -68,6 +68,29 @@ export function visibleTaskHistory(history: unknown): Record<string, unknown>[] 
     }
     return rest.kind === "match_accepted" ? { ...rest, candidateUserId } : rest;
   });
+}
+
+/**
+ * Notes in the database that a handoff went out, and returns the task's lists as they are now. It adds to
+ * what is there: a copy read before sending may have missed something.
+ */
+export async function noteHandoff(
+  taskId: string,
+  entry: Record<string, unknown>,
+  ref: { system: string; id: string },
+) {
+  const db = getDb();
+  if (!db) return undefined;
+  const [saved] = await db
+    .update(networkTasks)
+    .set({
+      history: sql`${networkTasks.history} || ${JSON.stringify([entry])}::jsonb`,
+      externalRefs: sql`${networkTasks.externalRefs} || ${JSON.stringify([ref])}::jsonb`,
+      updatedAt: new Date(),
+    })
+    .where(eq(networkTasks.id, taskId))
+    .returning({ history: networkTasks.history, externalRefs: networkTasks.externalRefs });
+  return saved;
 }
 
 export type HandoffChannel = "email" | import("@shared/connectors/types").ConnectorId;

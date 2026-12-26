@@ -38,13 +38,14 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import type { UiExperimentVariant } from "@shared/schema";
 import MatchmakingTab from "@/features/admin/MatchmakingTab";
+import RecordTab from "@/features/admin/RecordTab";
 import RolesTab from "@/features/admin/RolesTab";
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [tab, setTab] = useState<
-    "accounts" | "roles" | "tasks" | "credentials" | "surveys" | "context" | "experiments" | "matchmaking"
+    "accounts" | "roles" | "tasks" | "credentials" | "surveys" | "context" | "experiments" | "matchmaking" | "record"
   >("accounts");
   const [phoneContactUser, setPhoneContactUser] = useState<AdminAccount | null>(null);
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -133,7 +134,8 @@ export default function AdminPage() {
             </h1>
             <p className="text-sm text-muted-foreground mt-2 max-w-xl">
               Manage accounts, roles, tasks, credentials, context, surveys, and experiments. Test
-              outbound email and workspace messages from the accounts tab.
+              outbound email and workspace messages from the accounts tab. The record shows what
+              admins and reviewers did.
             </p>
           </div>
           <Link href="/dashboard">
@@ -154,6 +156,7 @@ export default function AdminPage() {
               "context",
               "experiments",
               "matchmaking",
+              "record",
             ] as const
           ).map((k) => (
             <button
@@ -434,6 +437,8 @@ export default function AdminPage() {
         {tab === "roles" ? <RolesTab /> : null}
 
         {tab === "matchmaking" ? <MatchmakingTab /> : null}
+
+        {tab === "record" ? <RecordTab /> : null}
       </div>
 
       <Dialog open={!!phoneContactUser} onOpenChange={(open) => !open && setPhoneContactUser(null)}>

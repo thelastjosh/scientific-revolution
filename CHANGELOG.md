@@ -17,6 +17,37 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - The note about a reply we couldn't confirm goes away once a confirmed one comes after it.
 - The task's history, as your browser gets it, keeps to the same few things: that a reply came, when, the name we have and which mail service brought it.
 
+## December 26, 2026 · Admins can read their own record
+
+**Where it came from.** "Show the record on the admin page" was the next line on our list for admin roles. We already keep a record of what admins change and when someone reads people's details, but seeing it meant looking in the database. A record nobody looks at doesn't keep anyone honest.
+
+**What we weighed.**
+
+- *Words or data.* We could have shown each row as it's stored. But then you'd have to know our codes, and anything that ever slipped into a row would be on the page. So we write a sentence for each kind of entry, and only what the sentence needs leaves the database.
+- *Names.* The record keeps account numbers, which say little to a person. The page looks up the names, and nothing else about anyone. Two people can have the same name, or names that look the same, so each name comes with the first part of its account number.
+- *How much at once.* Fifty entries, then fifty older ones when you ask. The admin page used to fetch the last 200 every time without showing them, and that has stopped.
+
+**What changed.**
+
+- The admin page has a Record tab: who did what, to whom or to which one, and when, with the newest first.
+- If something was recorded and then didn't go through, it says so.
+- Only admins can open it, and nothing on the page changes or removes an entry.
+
+## December 26, 2026 · A task remembers every message we sent for it
+
+**Where it came from.** Reading the code behind "Your links stay in your email", just below. A task can go out by email and on Telegram at the same time. The Telegram step then saved an older copy of the task's history, and the note about the email was gone.
+
+**What we weighed.**
+
+- *Passing the newer copy along.* That would have fixed these two steps, but anything else noted while a message was on its way would still be lost. So each step now adds its own line to what is there, and never saves the whole list again.
+- *The same habit elsewhere.* We looked at everything that writes to a task's history or references. Two more places saved an old copy: references sent by an organization's agent, and starting the matching demo over. Both are fixed too.
+
+**What changed.**
+
+- A task that goes out by email and on Telegram keeps a note of both.
+- When someone answers the email, their answer joins the task.
+- Putting a task back to draft and opening it again doesn't send the same messages twice.
+
 ## December 26, 2026 · The dashboard, by ear and in high contrast
 
 **Where it came from.** The review of "Every field on the dashboard has a name" found three small things left over for people who use a screen reader or high contrast mode.

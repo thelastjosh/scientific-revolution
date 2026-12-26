@@ -87,32 +87,34 @@ export async function syncTaskExternalRefs(input: {
 }) {
   const db = getDb();
   if (!db) throw new Error("Database is not configured");
-  const rows = await db
-    .select()
-    .from(networkTasks)
-    .where(
-      and(eq(networkTasks.id, input.taskId), eq(networkTasks.organizationId, input.organizationId)),
-    )
-    .limit(1);
-  const task = rows[0];
-  if (!task) {
-    const err = new Error("Task not found for organization");
-    (err as { status?: number }).status = 404;
-    throw err;
-  }
-  if (input.externalRefs && input.externalRefs.length > 0) {
-    const merged = [...(task.externalRefs ?? []), ...input.externalRefs];
-    const seen = new Set<string>();
-    const deduped = merged.filter((r) => {
-      const k = `${r.system}:${r.id}`;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-    await db
-      .update(networkTasks)
-      .set({ externalRefs: deduped, updatedAt: new Date() })
-      .where(eq(networkTasks.id, input.taskId));
-  }
+  await db.transaction(async (tx) => {
+    // Held until we're done, so a reference added in the meantime isn't lost.
+    const [task] = await tx
+      .select()
+      .from(networkTasks)
+      .where(
+        and(eq(networkTasks.id, input.taskId), eq(networkTasks.organizationId, input.organizationId)),
+      )
+      .for("update");
+    if (!task) {
+      const err = new Error("Task not found for organization");
+      (err as { status?: number }).status = 404;
+      throw err;
+    }
+    if (input.externalRefs && input.externalRefs.length > 0) {
+      const merged = [...(task.externalRefs ?? []), ...input.externalRefs];
+      const seen = new Set<string>();
+      const deduped = merged.filter((r) => {
+        const k = `${r.system}:${r.id}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      await tx
+        .update(networkTasks)
+        .set({ externalRefs: deduped, updatedAt: new Date() })
+        .where(eq(networkTasks.id, input.taskId));
+    }
+  });
   return { ok: true as const, taskId: input.taskId };
 }
