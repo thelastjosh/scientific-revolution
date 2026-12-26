@@ -1,6 +1,6 @@
 # Sourceful
 
-> Sourceful (sourceful.org) is a small, community-run coordination platform for distributed, intrinsically motivated movements, such as the Public AI Network. People join through a short onboarding interview in which they tell their own story.
+> Sourceful is a small, community-run place for people who want to help with public-interest work: we match them with tasks that need a volunteer. People join through a short interview at https://sourceful.org, in which they tell their own story.
 
 ## For AI agents acting for a person
 
