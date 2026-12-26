@@ -241,14 +241,17 @@ export function HomeChatPanel({
   }, []);
 
   useEffect(() => {
-    const lastTops = new WeakMap<Element, number>();
+    const last = new WeakMap<Element, { top: number; width: number }>();
     const onScroll = ({ target }: Event) => {
       const chat = chatRef.current;
       const end = bottomRef.current;
       if (!chat || !end || !(target instanceof Element) || !target.contains(end)) return;
-      const top = target.scrollTop;
-      const before = lastTops.get(target) ?? 0;
-      lastTops.set(target, top);
+      const { scrollTop: top, clientWidth: width } = target;
+      const before = last.get(target)?.top ?? 0;
+      const turned = width !== (last.get(target)?.width ?? width);
+      last.set(target, { top, width });
+      // Turning a phone wraps the text anew, and the browser moves the chat to match. That isn't them.
+      if (turned) return;
       if (top < before) {
         // It also moves up when what's in it gets shorter, and then it's still at its end.
         if (target.scrollHeight - target.clientHeight - top > 2) followingRef.current = false;
