@@ -5,7 +5,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, test } from "node:test";
 import { APIError } from "@anthropic-ai/sdk";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import express, { type NextFunction, type Request, type Response } from "express";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
@@ -13,6 +13,8 @@ assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local d
 
 const run = randomBytes(4).toString("hex");
 const email = `errors-${run}@example.org`;
+const adminEmail = `admin-${email}`;
+const everyone = [email, `friend-${email}`, adminEmail];
 const password = randomBytes(12).toString("hex");
 const story = `Private story ${run}`;
 const sorry = { message: "Something went wrong on our side. Please try again in a moment." };
@@ -25,8 +27,8 @@ Object.assign(process.env, {
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
-const { answerError, catchFailures } = await import("./errors");
-const { networkTasks, users } = await import("@shared/schema");
+const { answerError, catchFailures, ForThePerson } = await import("./errors");
+const { adminEvents, networkTasks, users } = await import("@shared/schema");
 
 const db = getDb()!;
 const pool = db.$client as unknown as {
@@ -41,6 +43,7 @@ let logged: string[] = [];
 let site: string;
 let cookie: string;
 let friend: string;
+let admin: { id: string; cookie: string };
 
 async function serve(app: express.Express): Promise<string> {
   const server = app.listen(0, "127.0.0.1");
@@ -62,7 +65,7 @@ async function call(url: string, init: RequestInit = {}) {
   const r = await fetch(url, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(20_000), // Reading a PDF for the first time is slow on a busy machine.
   });
   const body = await r.text();
   return { status: r.status, body, json: () => JSON.parse(body), headers: r.headers };
@@ -94,14 +97,18 @@ before(async () => {
   console.error = (...args: unknown[]) =>
     void logged.push(args.map((a) => (typeof a === "string" ? a : JSON.stringify(a, Object.getOwnPropertyNames(a)))).join(" "));
   const passwordHash = await hashPassword(password);
-  const rows = await db.insert(users).values([email, `friend-${email}`].map((address) => ({
-    email: address, passwordHash, firstName: "Errors", lastName: run,
+  const rows = await db.insert(users).values(everyone.map((address) => ({
+    email: address, passwordHash, firstName: "Errors", lastName: run, role: address === adminEmail ? "admin" : "member",
   }))).returning();
   friend = rows[1]!.id;
   site = await serve(await createApp());
-  const r = await call(`${site}/api/auth/login`, { method: "POST", body: JSON.stringify({ email, password }) });
-  assert.equal(r.status, 200);
-  cookie = r.headers.get("set-cookie")!.split(";")[0]!;
+  const signIn = async (address: string) => {
+    const r = await call(`${site}/api/auth/login`, { method: "POST", body: JSON.stringify({ email: address, password }) });
+    assert.equal(r.status, 200);
+    return r.headers.get("set-cookie")!.split(";")[0]!;
+  };
+  cookie = await signIn(email);
+  admin = { id: rows[2]!.id, cookie: await signIn(adminEmail) };
 });
 
 beforeEach(() => {
@@ -116,7 +123,8 @@ after(async () => {
     server.close();
     server.closeAllConnections();
   }
-  await db.delete(users).where(inArray(users.email, [email, `friend-${email}`]));
+  if (admin) await db.delete(adminEvents).where(eq(adminEvents.actorUserId, admin.id));
+  await db.delete(users).where(inArray(users.email, everyone));
   await pool.end();
 });
 
@@ -198,6 +206,51 @@ test("signed-in and public routes answer their own failures the same way", async
   assert.deepEqual([own.status, own.json()], [400, { message: "Cannot connect a user to themselves" }]);
 });
 
+test("network admin pages use the shared error reply", async () => {
+  const none = `none-${run}`;
+  const agents = "/api/admin/network/agents";
+  const approvals = "/api/admin/network/approvals";
+  const cases: [string, string, string, unknown?][] = [
+    ["organization_agents", "GET", agents],
+    ["organizations", "POST", agents, { organizationId: none, runtimeKind: "test", baseUrl: "https://example.org" }],
+    ["organization_agents", "POST", `${agents}/${none}/rotate-secret`],
+    ["organization_agents", "POST", `${agents}/${none}/ping`],
+    ["organization_agents", "PATCH", `${agents}/${none}/status`, { status: "active" }],
+    ["network_sensitive_approvals", "GET", approvals],
+    ["network_sensitive_approvals", "POST", `${approvals}/${none}/resolve`, { status: "approved" }],
+    ["communication_events", "POST", "/api/admin/network/test-append-event", {
+      organizationId: none, traceId: none, dedupeKey: none, channel: "test", threadKey: none, body: story,
+    }],
+  ];
+  const send = (method: string, path: string, body: unknown) =>
+    call(site + path, { method, headers: { cookie: admin.cookie }, body: body && JSON.stringify(body) });
+  const answers: Record<string, unknown> = {};
+  for (const [table, method, path, body] of cases) {
+    logged = [];
+    failNextQuery(table);
+    const r = await send(method, path, body);
+    answers[`${method} ${path}`] = [r.status, r.json()];
+    assert.ok(!logged.some((l) => l.includes(story)), path);
+  }
+  assert.deepEqual(answers, Object.fromEntries(cases.map(([, method, path]) => [`${method} ${path}`, [500, sorry]])));
+
+  // Answers written for the person still reach them, and so does a change we couldn't record.
+  const missing = {
+    [cases[1]![2]]: "Organization not found",
+    [cases[2]![2]]: "Agent registration not found",
+    [cases[4]![2]]: "Agent not found",
+    [cases[6]![2]]: "Approval not found or already resolved",
+  };
+  for (const [, method, path, body] of cases.filter(([, method, path]) => method !== "GET" && path in missing)) {
+    const r = await send(method, path, body);
+    assert.deepEqual([r.status, r.json()], [404, { message: missing[path] }], path);
+  }
+  failNextQuery("admin_events");
+  const unrecorded = await send("POST", `${agents}/${none}/rotate-secret`, undefined);
+  assert.equal(unrecorded.status, 503);
+  assert.match(unrecorded.json().message, /^We couldn't record this change/);
+});
+
 test("trouble at the model provider reads as ours, and stays out of the answer", async () => {
   const asked: string[] = [];
   const provider = await serveSmall((app) => {
@@ -212,9 +265,10 @@ test("trouble at the model provider reads as ours, and stays out of the answer",
     const r = await call(`${site}/api/onboarding/chat`, {
       method: "POST", body: JSON.stringify({ messages: [{ role: "user", content: story }] }),
     });
-    assert.deepEqual([r.status, r.json()], [500, sorry]);
+    assert.equal(r.status, 503);
+    assert.match(r.json().message, /^Sorry, we can't reply just now\. The problem is on our side/);
     assert.deepEqual(asked, ["/v1/messages"]);
-    assertPrivate(...logged);
+    assertPrivate(r.body, ...logged);
   } finally {
     for (const [name, value] of Object.entries(before)) {
       if (value === undefined) delete process.env[name];
@@ -255,6 +309,7 @@ test("only errors written for the person asking reach them", async () => {
     [Object.assign(new Error("That task has moved"), { status: 404 }), 404, "That task has moved"],
     [Object.assign(new Error("That link has expired"), { statusCode: 410 }), 410, "That link has expired"],
     [Object.assign(new Error(story), { status: 503 }), 503, sorry.message],
+    [new ForThePerson("We can't do that just now"), 503, "We can't do that just now"],
     [Object.assign(new Error(story), { status: 200 }), 500, sorry.message],
     [new APIError(401, undefined, story, new Headers()), 500, sorry.message],
     [new Error(`${story}\n    at ${story} (x:1:1)`), 500, sorry.message],

@@ -1,0 +1,7 @@
+{
+  "id": "task-owner-is-best-fit",
+  "title": "Translate our library guide into Spanish",
+  "description": "Spanish translation of a short library guide, plus proofreading.",
+  "organizationId": "quorvane-library",
+  "ownerUserId": "user-translator"
+}

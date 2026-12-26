@@ -6,22 +6,24 @@ type ProfileSummaryDrawerProps = {
   profile: {
     name: string;
     email: string;
-    inviteToken: string | null;
     inviteDescription: string | null;
     inviteResearchSummary: string | null;
     headline?: string | null;
     sourcePageUrl?: string | null;
   };
+  /** The text from the interview, once it's on their profile. */
+  aboutYou?: string | null;
 };
 
 export function ProfileSummaryDrawer({
   open,
   onOpenChange,
   profile,
+  aboutYou,
 }: ProfileSummaryDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[360px] border-l border-border px-4 font-mono">
+      <SheetContent className="w-[360px] overflow-y-auto border-l border-border px-4 font-mono">
         <SheetHeader>
           <SheetTitle className="text-left text-sm uppercase tracking-widest">
             Profile so far
@@ -52,17 +54,26 @@ export function ProfileSummaryDrawer({
           <p>
             <span className="text-muted-foreground">Email:</span> {profile.email}
           </p>
-          <p>
-            <span className="text-muted-foreground">Invite token:</span>{" "}
-            {profile.inviteToken ?? "None"}
-          </p>
-          <p>
-            <span className="text-muted-foreground">Context:</span>{" "}
-            {profile.inviteDescription ?? "None"}
-          </p>
-          <p className="text-xs text-muted-foreground whitespace-pre-line">
-            {profile.inviteResearchSummary ?? "No research summary captured yet."}
-          </p>
+          {aboutYou ? (
+            <div className="space-y-1">
+              <p className="text-muted-foreground">About you:</p>
+              <p className="text-xs whitespace-pre-line break-words">{aboutYou}</p>
+            </div>
+          ) : null}
+          {profile.inviteDescription ? (
+            <p>
+              <span className="text-muted-foreground">About your invitation:</span>{" "}
+              {profile.inviteDescription}
+            </p>
+          ) : null}
+          {profile.inviteResearchSummary ? (
+            <div className="space-y-1">
+              <p className="text-muted-foreground">Notes about you:</p>
+              <p className="text-xs text-muted-foreground whitespace-pre-line">
+                {profile.inviteResearchSummary}
+              </p>
+            </div>
+          ) : null}
         </div>
       </SheetContent>
     </Sheet>

@@ -12,6 +12,8 @@ type TypewriterTextProps = {
   onProgress?: () => void;
   /** Blinking caret while typing */
   showCaret?: boolean;
+  /** Show the whole text straight away, for messages someone has already read */
+  instant?: boolean;
 };
 
 function jitterMs(base: number): number {
@@ -26,14 +28,18 @@ export function TypewriterText({
   msPerChar = 4,
   onProgress,
   showCaret = true,
+  instant: alreadyRead = false,
 }: TypewriterTextProps) {
-  const [shownLen, setShownLen] = useState(0);
+  // Looked up once: changing the setting shouldn't type out what is already there.
+  const [lessMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const instant = alreadyRead || lessMotion;
+  const [shownLen, setShownLen] = useState(instant ? text.length : 0);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
 
   useEffect(() => {
-    setShownLen(0);
-  }, [messageKey, text]);
+    setShownLen(instant ? text.length : 0);
+  }, [messageKey, text, instant]);
 
   useEffect(() => {
     if (shownLen >= text.length) return;
@@ -49,13 +55,16 @@ export function TypewriterText({
 
   return (
     <span className={className} style={style}>
-      {slice}
-      {showCaret && !done ? (
-        <span
-          className="inline-block h-[1em] w-px shrink-0 translate-y-[0.05em] bg-foreground align-middle opacity-70 animate-pulse ml-px"
-          aria-hidden
-        />
-      ) : null}
+      {/* A screen reader finds the whole text from the start. Once typed out, this same text is what everyone sees. */}
+      <span className={done ? undefined : "sr-only"}>{text}</span>
+      {done ? null : (
+        <span aria-hidden>
+          {slice}
+          {showCaret ? (
+            <span className="inline-block h-[1em] w-px shrink-0 translate-y-[0.05em] bg-foreground align-middle opacity-70 animate-pulse ml-px" />
+          ) : null}
+        </span>
+      )}
     </span>
   );
 }

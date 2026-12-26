@@ -1,26 +1,18 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { modelReply } from "./model-reply";
 import { getAnthropicModel, toAnthropicMessages } from "./onboarding-chat";
-import { assembleWorkspaceSystemPrompt } from "./prompts/workspace";
+import { assembleWorkspaceSystemPrompt, type WorkspaceContext } from "./prompts/workspace";
 
 const MAX_HISTORY_TURNS = 48;
+
+const WORKSPACE_SORRY =
+  "Sorry, we can't reply just now. The problem is on our side, not with anything you wrote. Your message is still in the box, so please try again in a few minutes.";
 
 type ChatTurn = { role: "user" | "assistant"; content: string };
 
 export async function completeWorkspaceReply(
   messages: ChatTurn[],
-  context: {
-    userName: string;
-    activeIntent?: string | null;
-    taskTitles: string[];
-  },
+  context: WorkspaceContext,
 ): Promise<string> {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey) {
-    const err = new Error("ANTHROPIC_API_KEY is not configured");
-    (err as { status?: number }).status = 503;
-    throw err;
-  }
-
   const recent = messages.slice(-MAX_HISTORY_TURNS);
   const anthropicMessages = toAnthropicMessages(recent);
   if (anthropicMessages.length === 0) {
@@ -36,17 +28,10 @@ export async function completeWorkspaceReply(
     throw err;
   }
 
-  const client = new Anthropic({ apiKey });
-  const response = await client.messages.create({
+  return modelReply("workspace", WORKSPACE_SORRY, {
     model: getAnthropicModel(),
     max_tokens: 800,
     system: assembleWorkspaceSystemPrompt(context),
     messages: anthropicMessages,
   });
-
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock || textBlock.type !== "text") {
-    throw new Error("No text in model response");
-  }
-  return textBlock.text.trim();
 }

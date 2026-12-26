@@ -1,37 +1,13 @@
 import { and, asc, eq } from "drizzle-orm";
-import { adminEvents, chatMessages, chatSessions, emailEvents, users } from "@shared/schema";
+import { chatMessages, chatSessions, users } from "@shared/schema";
+import { recordChange } from "./admin-events";
 import { getDb } from "./db";
+import { recordEmail } from "./email/email-record";
 import { sendAppEmail } from "./email/send-app-email";
 import { getEmailProvider, emailNotConfiguredReason } from "./email/email-provider";
 import { getOutboundFromEmail } from "./email/from-address";
 import { escapeLines } from "./email/html";
-
-async function logEmailEvent(input: {
-  userId?: string | null;
-  emailType: string;
-  recipient: string;
-  subject: string;
-  status: "sent" | "failed" | "skipped";
-  errorMessage?: string | null;
-  payload?: Record<string, unknown>;
-}) {
-  const db = getDb();
-  if (!db) return;
-  try {
-    await db.insert(emailEvents).values({
-      userId: input.userId ?? null,
-      inviteToken: null,
-      emailType: input.emailType,
-      recipient: input.recipient,
-      subject: input.subject,
-      status: input.status,
-      errorMessage: input.errorMessage ?? null,
-      payload: input.payload ?? null,
-    });
-  } catch {
-    /* ignore */
-  }
-}
+import { ForThePerson } from "./errors";
 
 export type AdminNotifyResult =
   | { ok: true; detail?: string }
@@ -55,11 +31,11 @@ export async function adminSendTestEmail(input: {
 
   if (!getEmailProvider()) {
     const reason = emailNotConfiguredReason();
-    await logEmailEvent({
+    await recordEmail({
       userId: input.targetUserId,
       emailType: "admin_test",
       recipient: user.email,
-      subject: input.subject ?? "[Sail] Admin test email",
+      subject: input.subject ?? "[Sourceful] Admin test email",
       status: "skipped",
       errorMessage: reason,
     });
@@ -67,20 +43,24 @@ export async function adminSendTestEmail(input: {
   }
 
   const fromAddress = getOutboundFromEmail();
-  const subject = (input.subject?.trim() || "[Sail] Admin test email").slice(0, 200);
+  const subject = (input.subject?.trim() || "[Sourceful] Admin test email").slice(0, 200);
   const body =
     input.body?.trim() ||
-    `This is a test message from the Sail admin console, sent via AgentMail from ${fromAddress}. If you received this, outbound email is working.`;
+    `This is a test email from Sourceful's admins, sent from ${fromAddress}. It shows that our email works, and there's nothing you need to do.`;
   const html = `<p>${escapeLines(body)}</p>`;
 
   try {
-    const sendResult = await sendAppEmail({
-      to: user.email,
-      subject,
-      html,
-    });
+    const sendResult = await recordChange(
+      {
+        actorUserId: input.actorUserId,
+        eventType: "admin_test_email",
+        targetType: "user",
+        targetId: input.targetUserId,
+      },
+      () => sendAppEmail({ to: user.email, subject, html }),
+    );
     if (!sendResult.ok) {
-      await logEmailEvent({
+      await recordEmail({
         userId: input.targetUserId,
         emailType: "admin_test",
         recipient: user.email,
@@ -90,7 +70,7 @@ export async function adminSendTestEmail(input: {
       });
       return { ok: false, reason: sendResult.reason };
     }
-    await logEmailEvent({
+    await recordEmail({
       userId: input.targetUserId,
       emailType: "admin_test",
       recipient: user.email,
@@ -102,17 +82,12 @@ export async function adminSendTestEmail(input: {
         actorUserId: input.actorUserId,
       },
     });
-    await db.insert(adminEvents).values({
-      actorUserId: input.actorUserId,
-      eventType: "admin_test_email",
-      targetType: "user",
-      targetId: input.targetUserId,
-      payload: { subject, outboundId: sendResult.messageId, provider: sendResult.provider },
-    });
     return { ok: true, detail: sendResult.messageId };
   } catch (e) {
+    // It couldn't be recorded, so no mail was tried.
+    if (e instanceof ForThePerson) throw e;
     const msg = (e as Error).message ?? "send_failed";
-    await logEmailEvent({
+    await recordEmail({
       userId: input.targetUserId,
       emailType: "admin_test",
       recipient: user.email,
@@ -153,19 +128,20 @@ export async function adminSendTestWorkspaceMessage(input: {
     input.body?.trim() ||
     "[Admin test] This is a test message from the operations console. It appears in your workspace chat.";
 
-  await db.insert(chatMessages).values({
-    sessionId: ws.id,
-    role: "assistant",
-    content: text.slice(0, 8000),
-  });
-
-  await db.insert(adminEvents).values({
-    actorUserId: input.actorUserId,
-    eventType: "admin_test_workspace_message",
-    targetType: "user",
-    targetId: input.targetUserId,
-    payload: { sessionId: ws.id, preview: text.slice(0, 200) },
-  });
+  await recordChange(
+    {
+      actorUserId: input.actorUserId,
+      eventType: "admin_test_workspace_message",
+      targetType: "user",
+      targetId: input.targetUserId,
+      payload: { sessionId: ws.id },
+    },
+    () => db.insert(chatMessages).values({
+      sessionId: ws.id,
+      role: "assistant",
+      content: text.slice(0, 8000),
+    }),
+  );
 
   return { ok: true, detail: ws.id };
 }

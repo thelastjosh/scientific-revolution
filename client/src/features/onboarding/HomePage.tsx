@@ -39,7 +39,8 @@ export default function Home({ inviteToken: fixedInvite, banner }: HomeProps = {
   const inviteToken = useMemo(() => {
     if (fixedInvite !== undefined) return fixedInvite;
     const q = new URLSearchParams(searchString);
-    return q.get("invite")?.trim() || null;
+    // An empty one still came from an invite link, one with its end cut off.
+    return q.get("invite")?.trim() ?? null;
   }, [searchString, fixedInvite]);
 
   const isSmallScreen = useIsBelowMd();
@@ -112,13 +113,14 @@ export default function Home({ inviteToken: fixedInvite, banner }: HomeProps = {
         )}
       </aside>
 
-      <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+      {/* The chat keeps enough height to use. When the window is shorter than that, as it is zoomed in, this scrolls. */}
+      <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain [&>:last-child]:min-h-80 [&_header]:flex-wrap [&_header>div]:flex-wrap">
         {banner ? (
           <div className="shrink-0 border-b border-border px-4 py-2 text-xs text-muted-foreground">
             {banner}
           </div>
         ) : null}
-        <HomeChatPanel inviteToken={inviteToken} />
+        <HomeChatPanel inviteToken={inviteToken} inviteSource={fixedInvite ? "page" : "link"} />
       </main>
     </div>
   );

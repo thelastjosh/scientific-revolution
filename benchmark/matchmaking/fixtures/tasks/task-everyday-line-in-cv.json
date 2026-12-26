@@ -1,0 +1,10 @@
+{
+  "id": "task-everyday-line-in-cv",
+  "title": "Drive the minibus",
+  "description": "A driver with a minibus licence for the school run.",
+  "organizationId": null,
+  "ownerUserId": "owner-1",
+  "declinedUserIds": [
+    "user-portuguese"
+  ]
+}

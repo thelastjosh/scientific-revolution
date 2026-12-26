@@ -1,8 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { decodeCharacters } from "./html-characters";
+import { askModel, logModelFailure } from "./model-reply";
 import { getAnthropicModel } from "./onboarding-chat";
-import { readPublicPage } from "./public-page";
+import { readPublicPage, type PublicPage } from "./public-page";
 
 const MAX_TEXT_FOR_LLM = 12_000;
+/** As much as an uploaded CV adds. */
+const MAX_CV_SUMMARY = 3_000;
 
 /** Leaves out everything from each opening tag to its closing one, in a single pass. */
 function withoutBlocks(html: string, tag: "script" | "style"): string {
@@ -22,94 +25,63 @@ function withoutBlocks(html: string, tag: "script" | "style"): string {
 /** The words on a page. Pages can be long and untidy, so every step here reads the text once. */
 export function stripTagsAndCollapse(html: string): string {
   const noTags = withoutBlocks(withoutBlocks(html, "script"), "style").replace(/<[^<>]+>/g, " ");
-  return noTags.replace(/\s+/g, " ").trim();
+  // After the tags, so that a page that writes about "<b>" keeps it.
+  return decodeCharacters(noTags).replace(/\s+/g, " ").trim();
+}
+
+/** True for a text file that is written in HTML, or has some in it. A lone "<" or "<name>" isn't enough. */
+function hasTags(text: string): boolean {
+  const tag = "(?:a|article|b|body|br|div|em|footer|h[1-6]|header|i|li|main|nav|ol|p|section|span|strong|table|td|tr|ul)";
+  return new RegExp(`^\\s*<${tag}[\\s/>]|</${tag}>`, "i").test(text);
 }
 
 export function extractTitle(html: string): string | null {
   const m = html.match(
     /<title[^<>]*>([^<]+)<\/title>/i,
   )?.[1];
-  if (m) return m.replace(/\s+/g, " ").trim() || null;
+  if (m) return decodeCharacters(m).replace(/\s+/g, " ").trim() || null;
   for (const tag of html.match(/<meta\s[^<>]{1,2000}>/gi) ?? []) {
     const og = /property=["']og:title["']/i.test(tag) && /\scontent=(["'])([^\n]*?)\1/i.exec(tag)?.[2];
-    if (og) return og.trim() || null;
+    if (og) return decodeCharacters(og).replace(/\s+/g, " ").trim() || null;
   }
   return null;
 }
 
-/**
- * Best-effort public context (DuckDuckGo instant answer; no API key).
- * Many queries return nothing; that is OK.
- */
-async function ddgContextBlurb(
-  siteLabel: string,
-  pathQuery: string,
-): Promise<string> {
-  const q = `${siteLabel} ${pathQuery}`.replace(/\s+/g, " ").trim().slice(0, 200);
-  if (!q) return "";
-  const u = new URL("https://api.duckduckgo.com/");
-  u.searchParams.set("q", q);
-  u.searchParams.set("format", "json");
-  u.searchParams.set("no_html", "1");
-  u.searchParams.set("skip_disambig", "1");
-  try {
-    const r = await fetch(u.toString(), {
-      headers: {
-        "User-Agent": "SR-Onboarding/1.0 (onboarding; contact: dev)",
-        Accept: "application/json",
-      },
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (!r.ok) return "";
-    const j = (await r.json()) as {
-      AbstractText?: string;
-      Answer?: string;
-      RelatedTopics?: { Text?: string }[];
-    };
-    const parts: string[] = [];
-    if (j.AbstractText) parts.push(String(j.AbstractText));
-    if (j.Answer) parts.push(String(j.Answer));
-    for (const rt of j.RelatedTopics?.slice(0, 3) ?? []) {
-      if (rt?.Text) parts.push(String(rt.Text));
-    }
-    return parts.join("\n\n").replace(/\s+/g, " ").trim().slice(0, 2_000);
-  } catch {
-    return "";
-  }
-}
-
 async function extractProfileWithAnthropic(
-  sourceUrl: string,
+  { finalUrl, cv }: PublicPage,
   pageText: string,
   titleHint: string | null,
-  searchBlurb: string,
 ): Promise<{ displayName: string; title: string | null; summary: string }> {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey) {
-    return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);
+  const simple = () => fallbackProfile(finalUrl, pageText, titleHint, cv);
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+    return simple();
   }
-  const client = new Anthropic({ apiKey });
-  const system = `You help build a short professional profile for onboarding from a fetched web page and optional public search blurb.
+  const system = `You help build a short professional profile for onboarding from a fetched web page or CV.
 Return ONLY valid JSON, no markdown, with keys: "displayName" (string), "title" (string or null), "summary" (2-5 sentences, third person, factual).
-If the page is mostly a login wall or empty, use the URL, title, and search blurb only; say what is uncertain.`;
+If the page is mostly a login wall or empty, use the site and title only; say what is uncertain.`;
 
-  const user = `sourceUrl: ${sourceUrl}
+  // The words and the title say who this is. The rest of the address doesn't need to go along.
+  const user = `site: ${new URL(finalUrl).hostname}
 pageTitle: ${titleHint ?? ""}
-searchBlurb: ${searchBlurb || "(none)"}
-pageText:
+${cv ? "cvText" : "pageText"}:
 ${pageText.slice(0, MAX_TEXT_FOR_LLM)}`;
 
-  const response = await client.messages.create({
-    model: getAnthropicModel(),
-    max_tokens: 512,
-    system,
-    messages: [{ role: "user", content: user }],
-  });
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock || textBlock.type !== "text") {
-    return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);
+  let raw: string;
+  try {
+    raw = await askModel(
+      {
+        model: getAnthropicModel(),
+        max_tokens: 512,
+        system,
+        messages: [{ role: "user", content: user }],
+      },
+      // Reading the page comes first, so one try is what fits in the time a request may take.
+      { tries: 1, msPerTry: 25_000 },
+    );
+  } catch (e) {
+    logModelFailure("link profile", e);
+    return simple();
   }
-  const raw = textBlock.text.trim();
   let parsed: { displayName?: string; title?: string | null; summary?: string };
   try {
     const jsonStart = raw.indexOf("{");
@@ -122,7 +94,7 @@ ${pageText.slice(0, MAX_TEXT_FOR_LLM)}`;
       summary?: string;
     };
   } catch {
-    return fallbackProfile(sourceUrl, pageText, titleHint, searchBlurb);
+    return simple();
   }
   return {
     displayName: (parsed.displayName ?? "Unknown").trim() || "Unknown",
@@ -136,25 +108,15 @@ ${pageText.slice(0, MAX_TEXT_FOR_LLM)}`;
 function fallbackProfile(
   sourceUrl: string,
   pageText: string,
-  titleHint: string | null,
-  searchBlurb: string,
+  title: string | null,
+  cv?: PublicPage["cv"],
 ): { displayName: string; title: string | null; summary: string } {
-  const u = new URL(sourceUrl);
-  const host = u.hostname.replace(/^www\./, "");
-  const title = titleHint;
+  const host = new URL(sourceUrl).hostname.replace(/^www\./, "");
   const snippet = pageText.slice(0, 500).trim();
-  const search = searchBlurb.trim();
-  const summary = [
-    search ? `Public context: ${search}` : null,
-    snippet ? `From page text: ${snippet}…` : "Little readable text was returned (the site may require login or block automated access).",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  return {
-    displayName: title?.split(/[|–-]/)[0]?.trim() || host,
-    title: title ?? null,
-    summary: summary || `Source: ${sourceUrl}. Add details manually in chat if needed.`,
-  };
+  let summary = "Little readable text was returned (the site may require login or block automated access).";
+  if (cv) summary = pageText.slice(0, MAX_CV_SUMMARY).trim();
+  else if (snippet) summary = `From page text: ${snippet}…`;
+  return { displayName: title?.split(/[|–—]|--|\s-|-\s/)[0]?.trim() || host, title, summary };
 }
 
 export type LinkProfileBuildResult = {
@@ -162,37 +124,28 @@ export type LinkProfileBuildResult = {
   title: string | null;
   summary: string;
   sourceUrl: string;
+  /** Always false now. Interviews saved in a browser still have it. */
   fromSearch: boolean;
 };
 
 export async function buildProfileFromPublicUrl(
   inputUrl: string,
+  readPage: (url: string) => Promise<PublicPage> = readPublicPage,
 ): Promise<LinkProfileBuildResult> {
-  const { body, finalUrl } = await readPublicPage(inputUrl);
-  const u = new URL(inputUrl);
+  const page = await readPage(inputUrl);
+  const { body, finalUrl, cv } = page;
   const isHtml =
-    /html|xml/i.test(body.slice(0, 500)) || (/<[a-z]/i.test(body) && body.includes(">"));
+    !cv && (/html|xml/i.test(body.slice(0, 500)) || (/<[a-z]/i.test(body) && body.includes(">")));
   const pageTitle = isHtml ? extractTitle(body) : null;
-  const plain = isHtml ? stripTagsAndCollapse(body) : body;
-
-  const searchBlurb = await ddgContextBlurb(
-    u.hostname.replace(/^www\./, ""),
-    u.pathname + " " + u.search,
-  );
-  const fromSearch = searchBlurb.length > 0;
-
-  const { displayName, title, summary } = await extractProfileWithAnthropic(
-    finalUrl,
-    plain,
-    pageTitle,
-    searchBlurb,
-  );
+  let plain = body;
+  // A PDF or DOCX has no tags, only words that may look like them.
+  if (isHtml || (cv === "text" && hasTags(body))) plain = stripTagsAndCollapse(body);
+  else if (cv) plain = body.replace(/\s+/g, " ").trim();
 
   return {
-    displayName,
-    title,
-    summary,
-    sourceUrl: finalUrl,
-    fromSearch,
+    ...(await extractProfileWithAnthropic(page, plain, pageTitle)),
+    // Downloads often come from an address that stops working within hours, so a file keeps the one it was given.
+    sourceUrl: cv ? new URL(inputUrl).href : finalUrl,
+    fromSearch: false,
   };
 }

@@ -36,14 +36,17 @@ import {
 } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import type { UiExperimentVariant } from "@shared/schema";
 import MatchmakingTab from "@/features/admin/MatchmakingTab";
+import RecordTab from "@/features/admin/RecordTab";
+import RolesTab from "@/features/admin/RolesTab";
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [tab, setTab] = useState<
-    "accounts" | "tasks" | "credentials" | "surveys" | "context" | "experiments" | "matchmaking"
+    "accounts" | "roles" | "tasks" | "credentials" | "surveys" | "context" | "experiments" | "matchmaking" | "record"
   >("accounts");
   const [phoneContactUser, setPhoneContactUser] = useState<AdminAccount | null>(null);
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -116,8 +119,12 @@ export default function AdminPage() {
   });
 
   const summary = summaryQuery.data;
+  // High contrast mode drops rings, and `outline-hidden` draws a real outline there instead.
   const actionButtonClass =
-    "inline-flex items-center border border-border px-3 py-1.5 text-xs uppercase tracking-wider transition-colors hover:bg-secondary/50 active:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground";
+    "inline-flex items-center border border-border px-3 py-1.5 text-xs uppercase tracking-wider transition-colors hover:bg-secondary/50 active:bg-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground";
+  // The open tab keeps its colors under the mouse. High contrast mode drops them, so it gets a thicker border there.
+  const openTabClass =
+    "bg-foreground text-background border-foreground hover:bg-foreground active:bg-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background forced-colors:border-4";
 
   return (
     <div className="min-h-screen bg-background text-foreground font-mono p-6 md:p-10">
@@ -131,8 +138,9 @@ export default function AdminPage() {
               Admin control center
             </h1>
             <p className="text-sm text-muted-foreground mt-2 max-w-xl">
-              Manage accounts, tasks, credentials, context, surveys, and experiments. Test
-              outbound email and workspace messages from the accounts tab.
+              Manage accounts, roles, tasks, credentials, context, surveys, and experiments. Test
+              outbound email and workspace messages from the accounts tab. The record shows what
+              admins and reviewers did.
             </p>
           </div>
           <Link href="/dashboard">
@@ -142,23 +150,26 @@ export default function AdminPage() {
           </Link>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Admin sections" className="flex flex-wrap gap-2">
           {(
             [
               "accounts",
+              "roles",
               "tasks",
               "credentials",
               "surveys",
               "context",
               "experiments",
               "matchmaking",
+              "record",
             ] as const
           ).map((k) => (
             <button
               key={k}
               type="button"
               onClick={() => setTab(k)}
-              className={`${actionButtonClass} ${tab === k ? "bg-foreground text-background border-foreground" : ""}`}
+              aria-current={tab === k ? "true" : undefined}
+              className={cn(actionButtonClass, tab === k && openTabClass)}
             >
               {k}
             </button>
@@ -429,7 +440,11 @@ export default function AdminPage() {
           </div>
         ) : null}
 
+        {tab === "roles" ? <RolesTab /> : null}
+
         {tab === "matchmaking" ? <MatchmakingTab /> : null}
+
+        {tab === "record" ? <RecordTab /> : null}
       </div>
 
       <Dialog open={!!phoneContactUser} onOpenChange={(open) => !open && setPhoneContactUser(null)}>

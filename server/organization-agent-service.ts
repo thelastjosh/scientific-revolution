@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { organizationAgents, organizations } from "@shared/schema";
+import { organizationAgents, organizations, type OrganizationAgent } from "@shared/schema";
 import { getDb } from "./db";
 
 export type AgentStatus = "pending" | "active" | "degraded" | "disabled";
@@ -29,14 +29,17 @@ export async function listAllAgents() {
   return db.select().from(organizationAgents);
 }
 
-export async function createOrganizationAgent(input: {
+type NewAgent = {
   organizationId: string;
   runtimeKind: string;
   baseUrl: string;
   capabilityManifest?: string[];
   managedBy?: "byo" | "sail_managed";
   status?: AgentStatus;
-}) {
+};
+
+/** An organization has one agent. Gives nothing back if it already has one, and leaves that one as it is. */
+async function insertAgent(input: NewAgent) {
   const db = getDb();
   if (!db) throw new Error("Database is not configured");
   const org = await db
@@ -61,9 +64,25 @@ export async function createOrganizationAgent(input: {
       managedBy: input.managedBy ?? "byo",
       status: input.status ?? "pending",
     })
+    .onConflictDoNothing({ target: organizationAgents.organizationId })
     .returning();
-  return row!;
+  return row;
 }
+
+export async function createOrganizationAgent(input: NewAgent) {
+  const row = await insertAgent(input);
+  if (!row) {
+    const err = new Error(
+      "This organization already has an agent. You can switch that one off or give it a new secret, " +
+        "and the organization's coordinator can change its other settings.",
+    );
+    (err as { status?: number }).status = 409;
+    throw err;
+  }
+  return row;
+}
+
+type SavedAgent = { agent: OrganizationAgent; signingSecret: string | null };
 
 export async function upsertOrganizationAgent(input: {
   organizationId: string;
@@ -71,7 +90,7 @@ export async function upsertOrganizationAgent(input: {
   baseUrl: string;
   capabilityManifest?: string[];
   managedBy?: "byo" | "sail_managed";
-}) {
+}): Promise<SavedAgent> {
   const existing = await getAgentByOrganizationId(input.organizationId);
   if (existing) {
     const db = getDb();
@@ -87,9 +106,11 @@ export async function upsertOrganizationAgent(input: {
       })
       .where(eq(organizationAgents.id, existing.id))
       .returning();
-    return { agent: row!, signingSecret: null as string | null };
+    return { agent: row!, signingSecret: null };
   }
-  const agent = await createOrganizationAgent(input);
+  const agent = await insertAgent(input);
+  // Someone else registered it a moment ago, so this saves over their settings instead.
+  if (!agent) return upsertOrganizationAgent(input);
   return { agent, signingSecret: agent.signingSecret };
 }
 

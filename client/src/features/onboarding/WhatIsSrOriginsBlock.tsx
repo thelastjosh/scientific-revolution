@@ -3,11 +3,13 @@ import { TypewriterText } from "./TypewriterText";
 
 type WhatIsSrOriginsBlockProps = {
   messageKey: string;
+  instant?: boolean;
   onTypewriterProgress?: () => void;
 };
 
 export function WhatIsSrOriginsBlock({
   messageKey,
+  instant,
   onTypewriterProgress,
 }: WhatIsSrOriginsBlockProps) {
   return (
@@ -16,6 +18,7 @@ export function WhatIsSrOriginsBlock({
         <TypewriterText
           text={WHAT_IS_SR_ORIGINS_REPLY_TEXT}
           messageKey={messageKey}
+          instant={instant}
           msPerChar={3}
           onProgress={onTypewriterProgress}
         />

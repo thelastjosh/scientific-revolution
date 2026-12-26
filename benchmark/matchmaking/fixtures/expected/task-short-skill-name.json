@@ -1,0 +1,10 @@
+{
+  "decision": "propose",
+  "proposedUserId": "user-ecologist",
+  "why": "Tobin is the only person here who lists R.",
+  "knownMisses": {
+    "rules-v0.1": {
+      "decision": "wait"
+    }
+  }
+}

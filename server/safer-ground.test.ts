@@ -457,13 +457,13 @@ test("emails show what people typed as text, line breaks included", async () => 
   assert.equal(r.status, 201);
   const invite = emails.find((e) => e.to === to)!;
   assert.equal(invite.subject, `${typedName} ${run} invited you to Sourceful`);
-  assert.ok(invite.html.includes(`<p>&lt;b&gt;Ada &amp; &quot;Co&quot;&lt;/b&gt; ${run} invited you`));
-  assert.ok(invite.html.includes(`<b>${orgs.mine} &amp; &lt;i&gt;friends&lt;/i&gt;</b>`));
-  assert.ok(invite.html.includes("<p>Hi &lt;img src=x&gt;<br/>See you<br/>soon</p>"));
+  assert.ok(invite.html.includes(`>&lt;b&gt;Ada &amp; &quot;Co&quot;&lt;/b&gt; ${run} invited you`));
+  assert.ok(invite.html.includes(`${orgs.mine} &amp; &lt;i&gt;friends&lt;/i&gt;.`));
+  assert.ok(invite.html.includes(">Hi &lt;img src=x&gt;<br/>See you<br/>soon</blockquote>"));
 
   assert.equal((await call("POST", "/api/onboarding/graduate", "member", {})).status, 200);
   const welcome = emails.find((e) => e.to === address("member"))!;
-  assert.equal(welcome.html, "<p>Hi &lt;b&gt;Ada &amp; &quot;Co&quot;&lt;/b&gt;, your workspace is ready.</p>");
+  assert.ok(welcome.html.includes(">Hi &lt;b&gt;Ada &amp; &quot;Co&quot;&lt;/b&gt;,</p>"));
 });
 
 test("a subject is always one line", async () => {

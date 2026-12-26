@@ -1,5 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import type { Task, WorkspaceChatMessage, WorkspaceSession } from "@shared/network-feed";
+import type { WorkspaceChatMessage, WorkspaceSession } from "@shared/network-feed";
 import {
   networkTasks,
   organizations,
@@ -10,7 +10,7 @@ import {
 import type { User } from "@shared/schema";
 import { getDb } from "./db";
 import { isAdminUser } from "./admin-access";
-import { invitableOrganizationIds, visibleTaskHistory } from "./task-organization";
+import { invitableOrganizationIds, taskForOwner } from "./task-organization";
 
 export type DashboardProfile = {
   id: string;
@@ -38,26 +38,6 @@ export type OrganizationDto = {
   description: string | null;
   canInvite: boolean;
 };
-
-function rowToTask(row: typeof networkTasks.$inferSelect): Task {
-  return {
-    id: row.id,
-    title: row.title,
-    description: row.description,
-    status: row.status as Task["status"],
-    organizationId: row.organizationId ?? null,
-    ownerUserId: row.ownerUserId,
-    assigneeUserId: row.assigneeUserId ?? null,
-    sourceSessionId: row.sourceSessionId ?? null,
-    rawSourceDoc: row.rawSourceDoc ?? null,
-    extractedBy: row.extractedBy ?? null,
-    deliveryChannels: row.deliveryChannels ?? [],
-    externalRefs: row.externalRefs ?? [],
-    history: visibleTaskHistory(row.history),
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  };
-}
 
 function userToProfile(u: User): DashboardProfile {
   const profileMarkdown =
@@ -218,7 +198,7 @@ export async function getDashboardBundle(user: User) {
       }),
     ),
     people: peopleRows.map((p) => userToPerson(p, isAdmin)),
-    tasks: taskRows.map(rowToTask),
+    tasks: taskRows.map(taskForOwner),
     workspaceSession: sessionRowToSession(workspace),
     workspaceMessages: workspaceMessageRows.map(messageRowToMessage),
   };
