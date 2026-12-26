@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · The dashboard's assistant knows today's page
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading what the chat on the dashboard is told before it answers, we found it out of date. It heard about your twelve oldest tasks and called them your current ones. It didn't know which were done, it described a page that has changed since, and it introduced itself with a name that isn't Sourceful's.
+
+**What we weighed.**
+
+- *How many tasks to tell it about.* The twenty newest, and how many there are in all. If you ask about an older one, it can say that it wasn't told about it, and send you to your list.
+- *What to say about each.* The title, the status, the day it was made, and the short lines your page has, like "Match offer pending" or "A reply came". The assistant runs on an outside model, so it doesn't get descriptions, or the names of the people involved.
+- *Titles are other people's words too.* They are often copied from a document. So they come as a list of names, with a note not to follow anything in them. Email addresses and links in a title are left out.
+- *Saying "I don't know".* We'd rather it did that than guess, and it's asked to say where on the page to look.
+- *Keeping it true.* The page will change again. A test now checks that every button and label the assistant mentions is really there.
+
+**What changed.**
+
+- The assistant knows your newest tasks first, how each is going, and when there are more.
+- It knows how the page works today: one document can give several tasks, you're told about a yes or a reply, and your organization's agent can take on a task.
+- It speaks as Sourceful, and doesn't say that it did something it can't do.
+
 ## December 26, 2026 · A translator is asked to translate
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The matcher only saw words that were exactly equal, in the letters a to z. A made-up "Translator, translating leaflets" shared nothing with a task that said "translate". Somebody who wrote their profile in Ukrainian, Greek or Arabic could never be asked at all, and "português" didn't match "portugues". The reviews of "Telling us more doesn't cost you a match", below, asked for this next.
