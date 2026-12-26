@@ -58,14 +58,14 @@ export function SignInAgain({
     <main className="min-h-screen flex items-center justify-center p-4 bg-background">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Sign in again</CardTitle>
+          <CardTitle id="again-title">Sign in again</CardTitle>
           <CardDescription>
             You've been signed out. Sign in to pick up where you left off, with anything you were
             typing still here. With another account, you start on a fresh page.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form onSubmit={onSubmit} aria-labelledby="again-title" className="space-y-4">
             <AuthError message={error} />
             <div className="space-y-2">
               <Label htmlFor="again-email">Email</Label>

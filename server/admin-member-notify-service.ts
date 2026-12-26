@@ -35,7 +35,7 @@ export async function adminSendTestEmail(input: {
       userId: input.targetUserId,
       emailType: "admin_test",
       recipient: user.email,
-      subject: input.subject ?? "[Sail] Admin test email",
+      subject: input.subject ?? "[Sourceful] Admin test email",
       status: "skipped",
       errorMessage: reason,
     });
@@ -43,10 +43,10 @@ export async function adminSendTestEmail(input: {
   }
 
   const fromAddress = getOutboundFromEmail();
-  const subject = (input.subject?.trim() || "[Sail] Admin test email").slice(0, 200);
+  const subject = (input.subject?.trim() || "[Sourceful] Admin test email").slice(0, 200);
   const body =
     input.body?.trim() ||
-    `This is a test message from the Sail admin console, sent via AgentMail from ${fromAddress}. If you received this, outbound email is working.`;
+    `This is a test email from Sourceful's admins, sent from ${fromAddress}. It shows that our email works, and there's nothing you need to do.`;
   const html = `<p>${escapeLines(body)}</p>`;
 
   try {

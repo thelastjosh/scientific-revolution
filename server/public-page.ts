@@ -92,7 +92,7 @@ function request(url: URL, signal: AbortSignal, { lookup, isAllowed }: Settings)
       signal,
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (compatible; SR-Onboarding/1.0; +https://scientific-revolution.org)",
+          "Mozilla/5.0 (compatible; Sourceful/1.0; +https://sourceful.org)",
         Accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Encoding": "gzip",

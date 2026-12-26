@@ -24,6 +24,63 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Once you've joined, we tell you that you're on the list and can still add to your profile. Everyone else reads that we'll email them if a task fits their profile. Before, we promised everyone a task.
 - The box for the text about you, the help beside profile.md and the interviewer say how someone gets on the list, and who can read what.
 
+## December 26, 2026 · One name, and one sentence about what Sourceful is
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. We looked at what a friend sees when you send them a link to Sourceful: "A coordination platform for distributed, intrinsically motivated movements." Few people could tell from that whether it's for them. Search engines got no description at all, and a few places still used names from before we settled on Sourceful.
+
+**What we weighed.**
+
+- *Which words.* Our emails already say that Sourceful is a small, community-run place for people who want to help with public-interest work. We use the same words, and add what we do: match people with tasks that need a volunteer.
+- *What to leave alone.* Some older names are part of how organizations' agents talk to us, such as `X-Sail-Signature`. Changing those would break the agents, so they stay. "Tell me more about Sourceful" still says where the older names come from.
+- *A link that wasn't there.* The reply we suggest to agents, for people who write to them out of the blue, mentioned a secure link we had sent. We don't send one, so it now says where to sign in.
+
+**What changed.**
+
+- Link previews, search engines and AI agents get the same sentence about Sourceful.
+- The words we give to organizations' agents call us Sourceful, in the same fields as before.
+- The admins' test email says Sourceful, and that there's nothing you need to do.
+- When we open a link you share, we tell that site we're Sourceful, at sourceful.org.
+
+Apps and search engines keep their own copies, so the old words may show for a while.
+
+## December 26, 2026 · Emails that say what comes next
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. We read our first emails the way someone would who has never heard of us. An invite had a name and a link, and could pass for spam. The one after the interview said "your workspace is ready", with no link to it.
+
+**What we weighed.**
+
+- *Whose words are whose.* A note from the person who invites you used to stand among our own sentences. Now it says who wrote it, each line is marked, and it comes last, so our words are read first however long the note is.
+- *A note nobody wrote.* The dashboard puts a line of its own on every invite. We leave it out of the email, because calling it a note from your friend wouldn't be true.
+- *When the link stops working.* We say it only when there is a date or a number of people. The date is in UTC, since we don't know where you are, and "at the latest", since whoever invited you can cancel sooner.
+- *What we can promise.* A task may fit you, or none may. The email says that, and that an empty profile gets no offers.
+
+**What changed.**
+
+- An invite says who invited you, what Sourceful is, that a chat of about ten minutes with our AI interviewer comes first, and that it's fine to ignore it. If it's also for an organization, it says that you'd become a member there.
+- The email after the interview links to your dashboard, and says where to change your profile and how we offer tasks.
+- Both have a plain text version with the same words and the whole address of each link.
+- They go to the same people at the same moments as before.
+
+## December 26, 2026 · Hear it when the page changes
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While giving each page its own name, we noticed that nobody who listens to Sourceful hears that name when they follow a link. Inside Sourceful, one page takes the place of another without a reload, and a browser says nothing about that. The link you pressed is gone too, and the keyboard's place with it.
+
+**What we weighed.**
+
+- *One way to say it.* The keyboard moves to the page's name, just above the page, and a screen reader reads out where the keyboard is. Saying it separately as well would mean hearing it twice. We only do that when something else has the keyboard already, such as a message you're in the middle of answering.
+- *When to say it.* Once the page is there, not while it's on its way. If a page sends you on to another, you only hear the one you end up on.
+- *When to keep quiet.* A browser says the name itself when you first open Sourceful, so we don't.
+- *The interview.* It speaks and moves the keyboard by itself. It still does, after the page's name.
+
+**What changed.**
+
+- After a link, a redirect, or the back or forward button, a screen reader says the new page's name once, such as "Create account". Tab then goes to the first thing on that page.
+- A new page opens at its top. Going back takes you to where you were, as before.
+- When you've been signed out and we ask you to sign in again, a screen reader can say what the form is for.
+- Nothing looks different.
+
+We checked this in Chromium, with the keyboard and with what the browser hands to a screen reader. We haven't tried a real screen reader yet.
+
 ## December 26, 2026 · Reviewers see the people an agent introduced
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While writing down what the interviewer should know, we saw that someone whose AI agent introduced them for the Public AI Policy Fellowship could do the interview and create an account, and the fellowship's reviewers would never see them. Their list only had people from the fellowship's own page.

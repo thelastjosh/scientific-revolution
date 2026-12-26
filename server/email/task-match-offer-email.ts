@@ -1,6 +1,7 @@
 import type { MatchmakingProposal, NetworkTask, User } from "@shared/schema";
 import { sendAppEmail, type NeverSent, type SendAppEmailResult } from "./send-app-email";
 import { escapeHtml, escapeLines, oneLine } from "./html";
+import { utcTime } from "./utc-time";
 import { recordEmail } from "./email-record";
 import { getEmailProvider } from "./email-provider";
 import { appendCommunicationEvent } from "../network-communication-service";
@@ -33,17 +34,6 @@ export function shouldSkipMatchOfferEmail(): boolean {
   return false;
 }
 
-const DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" });
-const TIME = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: "UTC" });
-
-/**
- * We don't know where the person is, so this names the time zone. The page they answer on has it in their own time.
- * The seconds are left off, never rounded up, so an answer by this time is always in time.
- */
-function answerUntil(expiresAt: Date): string {
-  return `${DAY.format(expiresAt)} at ${TIME.format(expiresAt)} UTC (Coordinated Universal Time)`;
-}
-
 type OfferEmailInput = {
   task: NetworkTask;
   proposal: MatchmakingProposal;
@@ -64,7 +54,7 @@ function offerWords({ task, proposal, candidate, reasons, organizationDisplayNam
   const sayNo = "Go to the page to say no";
   const howToAnswer =
     "Opening a link doesn't answer for you: nothing is sent until you confirm on the page. Please answer there, because a reply to this email doesn't count as a yes or a no.";
-  const until = `You can answer until ${answerUntil(proposal.expiresAt)}, as long as the task still needs someone. The page shows this in your local time.`;
+  const until = `You can answer until ${utcTime(proposal.expiresAt)}, as long as the task still needs someone. The page shows this in your local time.`;
   const noPressure = "It's fine to say no, or not to answer at all.";
 
   const html = `

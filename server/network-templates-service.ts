@@ -20,7 +20,7 @@ export const volunteerEmailWithoutOrganization = {
 };
 
 /**
- * Sail-owned copy snippets for external comms (agents fetch via signed internal API).
+ * Sourceful's own copy snippets for external comms (agents fetch via signed internal API).
  * Extend with CMS or org markdown later.
  */
 export async function getCommTemplatesForOrg(organizationId: string) {
@@ -37,7 +37,7 @@ export async function getCommTemplatesForOrg(organizationId: string) {
   return {
     organizationId,
     brandName: orgName,
-    productName: "Sail",
+    productName: "Sourceful",
     // In the email with a task, for a volunteer or for the contact the owner entered. The task's owner gets the
     // same words on Telegram, so they have to be true for all three. A volunteer's confirmed reply shows the owner
     // their name; a contact's shows none, nor does one we set aside. The reply address runs out after 90 days
@@ -54,7 +54,7 @@ export async function getCommTemplatesForOrg(organizationId: string) {
       ].join(" "),
     },
     coldInboundAutoReplySnippet:
-      "We received your message. If you were trying to reach a Sail workspace, use the secure link we sent separately to connect this address to your account.",
+      "We received your message. If you were looking for your Sourceful dashboard, you can sign in at https://sourceful.org/login.",
     trustFooter:
       "If you did not expect this message, you can ignore it or contact your organization administrator.",
   };
