@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · The invite page gets just what it shows
+
+**Where it came from.** Tidying up after "If your invite link doesn't work, we say so", below. The invite page was handed a long list of fields, and used only a few.
+
+**What we weighed.**
+
+- *The note that came with your invite.* It stays. You should be able to read what it says about you, and put it right.
+- *One rule in one place.* The page, the server and the interviewer share one idea of what an invite brings along, so the next change is easier.
+
+**What changed.**
+
+- The page gets the fields it shows, and no longer carries ones it never used.
+- If you open an invite you came in with before and log in after that, what came with it appears without a reload.
+- Which invites work hasn't changed.
+
 ## December 26, 2026 · If your invite link doesn't work, we say so
 
 **Where it came from.** Trying invite links on a copy of the site. Someone who opened one that had expired, was used up or was cancelled saw the ordinary home page. Only after "Help me onboard" did a line such as "INVITE STATUS: EXPIRED TIME" turn up, and a link with a piece missing said nothing at all.
