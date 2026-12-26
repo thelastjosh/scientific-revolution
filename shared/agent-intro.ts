@@ -123,3 +123,6 @@ export const AGENT_INTRO_LINK_DAYS = 14;
 
 /** Every agent-made invite's relationship label starts with this. */
 export const AGENT_INVITE_LABEL_PREFIX = "AI agent: ";
+
+/** And its token with this. Nobody else can choose a token. */
+export const AGENT_INVITE_TOKEN_PREFIX = "agent-";

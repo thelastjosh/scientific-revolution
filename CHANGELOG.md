@@ -20,6 +20,43 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Both have a plain text version with the same words and the whole address of each link.
 - They go to the same people at the same moments as before.
 
+## December 26, 2026 · Hear it when the page changes
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While giving each page its own name, we noticed that nobody who listens to Sourceful hears that name when they follow a link. Inside Sourceful, one page takes the place of another without a reload, and a browser says nothing about that. The link you pressed is gone too, and the keyboard's place with it.
+
+**What we weighed.**
+
+- *One way to say it.* The keyboard moves to the page's name, just above the page, and a screen reader reads out where the keyboard is. Saying it separately as well would mean hearing it twice. We only do that when something else has the keyboard already, such as a message you're in the middle of answering.
+- *When to say it.* Once the page is there, not while it's on its way. If a page sends you on to another, you only hear the one you end up on.
+- *When to keep quiet.* A browser says the name itself when you first open Sourceful, so we don't.
+- *The interview.* It speaks and moves the keyboard by itself. It still does, after the page's name.
+
+**What changed.**
+
+- After a link, a redirect, or the back or forward button, a screen reader says the new page's name once, such as "Create account". Tab then goes to the first thing on that page.
+- A new page opens at its top. Going back takes you to where you were, as before.
+- When you've been signed out and we ask you to sign in again, a screen reader can say what the form is for.
+- Nothing looks different.
+
+We checked this in Chromium, with the keyboard and with what the browser hands to a screen reader. We haven't tried a real screen reader yet.
+
+## December 26, 2026 · Reviewers see the people an agent introduced
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While writing down what the interviewer should know, we saw that someone whose AI agent introduced them for the Public AI Policy Fellowship could do the interview and create an account, and the fellowship's reviewers would never see them. Their list only had people from the fellowship's own page.
+
+**What we weighed.**
+
+- *Who counts.* Only people who joined through a link that our page for agents made for the fellowship. An invite from a member doesn't count, whatever it says.
+- *What reviewers see.* The same as for everyone else, and "Introduced by an AI agent" beside the name. We leave out the agent's name and notes, because the person may not have confirmed them. What counts is what they write themselves.
+- *Telling people first.* Reviewers can read the start of these profiles, so we say so before someone joins, right above the button, whether they create an account or log in. That's also there for links we emailed earlier.
+
+**What changed.**
+
+- People introduced for the fellowship are on the reviewers' list once they join through their link, also those who did before today. Someone who came in both ways is listed once, with the earlier date.
+- The CSV has a new last column, "introduced_by_ai_agent".
+- The email, the page where you create your account or log in, the box for the text about you, the help beside profile.md and the interviewer all say who can read what.
+- An agent can write "policy-fellowship" with a dash too. Before, we didn't recognize that as the fellowship.
+
 ## December 26, 2026 · What you tell us in the interview can go on your profile
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Our first page invites you to tell your story by talking, without a CV or a link. We followed someone who does just that, and at the end their profile was still empty. No task could find them, and the fellowship's reviewers would have seen a name and an address. The chat even offered to "update your profile", and then nothing did.

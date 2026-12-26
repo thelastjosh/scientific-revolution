@@ -70,7 +70,7 @@ async function join(name: string, inviteToken?: string) {
   await db.update(users).set({ bio: bio(name), profileMarkdown: story(name) }).where(eq(users.id, ids[name]!));
 }
 
-type Listed = { userId: string; name: string; email: string; bio: string; profileExcerpt: string };
+type Listed = { userId: string; name: string; email: string; bio: string; profileExcerpt: string; introducedByAgent: boolean };
 
 async function readList(name: string): Promise<Listed[]> {
   const r = await call("/api/fellowship/people", cookies[name]);
@@ -130,14 +130,12 @@ after(async () => {
   Object.assign(console, realConsole);
   server?.close();
   server?.closeAllConnections();
-  // Everything these people did here goes with them. The shared invite goes back to how it was.
+  // Everything these people did here goes with them. The shared invite stays, because other tests use it at the same time.
   await db.delete(users).where(like(users.email, `%-fellowship-${run}@example.org`));
   await db.delete(onboardingInvites).where(eq(onboardingInvites.token, otherInvite));
   if (inviteBefore) {
     const { useCount, lastUsedAt } = inviteBefore;
     await db.update(onboardingInvites).set({ useCount, lastUsedAt }).where(theInvite);
-  } else {
-    await db.delete(onboardingInvites).where(theInvite);
   }
   await (db.$client as unknown as { end(): Promise<void> }).end();
 });
@@ -148,7 +146,7 @@ test("reviewers and admins see who came through the fellowship link, and nobody 
     const { joinedAt, ...seen } = people.find((p) => p.userId === ids.applicant) as Listed & { joinedAt: string };
     assert.deepEqual(seen, {
       userId: ids.applicant, name: `applicant ${lastName}`, email: address("applicant"),
-      bio: bio("applicant"), profileExcerpt: story("applicant"),
+      bio: bio("applicant"), profileExcerpt: story("applicant"), introducedByAgent: false,
     });
     assert.ok(Date.parse(joinedAt));
     const ours = people.filter((p) => Object.values(ids).includes(p.userId)).map((p) => p.userId);

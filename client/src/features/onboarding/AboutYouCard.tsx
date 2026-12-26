@@ -146,7 +146,8 @@ export function AboutYouCard({
       ) : null}
       <p id={`${formId}-readers`} className="text-xs text-muted-foreground">
         Sourceful's admins can read this on your profile. So can the fellowship's reviewers, if you came in through the
-        Public AI Policy Fellowship page. Other members can't. We also use its words to find tasks that fit you.
+        Public AI Policy Fellowship page, or the link we emailed you after an AI agent introduced you for it. Other
+        members can't. We also use its words to find tasks that fit you.
       </p>
       <p>Add this to your profile?</p>
       <div className="flex flex-wrap gap-2">
