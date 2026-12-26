@@ -8,11 +8,16 @@ const MAX_READS = 40;
 const MAX_OPEN = 4;
 const WINDOW_MS = 10 * 60_000;
 
+/** The address someone comes from. */
+export function addressOf(req: Request): string | undefined {
+  // Vercel sets this one itself. Anywhere else, anyone could.
+  return process.env.VERCEL === "1" ? req.get("x-vercel-forwarded-for") : req.socket.remoteAddress;
+}
+
 /** The member, or the address someone comes from. */
 function readerOf(req: Request): string | undefined {
   if (req.userId) return `member ${req.userId}`;
-  // Vercel sets this one itself. Anywhere else, anyone could.
-  const address = process.env.VERCEL === "1" ? req.get("x-vercel-forwarded-for") : req.socket.remoteAddress;
+  const address = addressOf(req);
   return address && `address ${address}`;
 }
 
