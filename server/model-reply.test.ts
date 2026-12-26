@@ -116,7 +116,7 @@ before(async () => {
 
   site = createServer(await createApp());
   base = await listen(site);
-  const joined = await post("/api/auth/register", { email, password, firstName: "Sam", lastName: run });
+  const joined = await post("/api/auth/register", { email, password, firstName: "Sam", lastName: "Writer" });
   assert.equal(joined.status, 201);
   cookie = joined.cookie;
   userId = joined.data.user.id;
