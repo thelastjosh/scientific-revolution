@@ -1,4 +1,4 @@
-/** Whether a volunteer hears that the task's email went out. Needs a migrated, throwaway Postgres on this machine. */
+/** Whether a volunteer hears that the task's email went out, and its owner that it didn't. Needs a migrated, throwaway Postgres on this machine. */
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
@@ -33,10 +33,11 @@ function useMail(settings: Record<string, string>) {
   Object.assign(process.env, settings);
 }
 
+const { confirmedReplyText, replyLine } = await import("../client/src/features/dashboard/unconfirmed-reply");
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
-const { emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, organizationMembers, organizations, users } =
+const { communicationEvents, emailEvents, matchmakingProposals, matchmakingRuns, networkTasks, organizationMembers, organizations, users } =
   await import("@shared/schema");
 
 const db = getDb()!;
@@ -194,14 +195,220 @@ for (const [when, settings, says, expected] of outcomes) {
   });
 }
 
-test("without an organization nothing goes out, and the page hears so", async () => {
+type History = Parameters<typeof replyLine>[0];
+/** What the owner reads after a reload: the line in the list, and the note on the task. */
+async function ownerReads(id: string) {
+  const { tasks } = (await call("GET", "/api/tasks")).json as { tasks: { id: string; history: History }[] };
+  const { history } = tasks.find((t) => t.id === id)!;
+  return { line: replyLine(history), note: confirmedReplyText(history), history };
+}
+const reopen = async (id: string) => {
+  await save(id, { status: "draft" });
+  await save(id, { status: "open" });
+};
+const UNSENT = /our email with th(is|e) task didn't go out on .*\d/i;
+const saysUnsent = async (id: string) => {
+  const { line, note } = await ownerReads(id);
+  assert.equal(UNSENT.test(line ?? ""), UNSENT.test(note ?? ""), "the list and the task agree");
+  return UNSENT.test(note ?? "");
+};
+/** The owner belongs to no organization, until the test is over. */
+async function leaveOrganization(t: { after: (fn: () => Promise<unknown>) => void }) {
   await db.delete(organizationMembers).where(eq(organizationMembers.userId, ids.owner!));
-  try {
-    assert.equal(await yes(await offerTo(await newTask({ organizationId: null }), "ada")), false);
-    assert.equal(mails.length, 0);
-  } finally {
-    await db.insert(organizationMembers).values({ organizationId: orgId, userId: ids.owner! });
+  t.after(joinOrganization);
+}
+const joinOrganization = () =>
+  db.insert(organizationMembers).values({ organizationId: orgId, userId: ids.owner! }).onConflictDoNothing();
+
+test("without an organization the volunteer still gets the email, once", async (t) => {
+  await leaveOrganization(t);
+  const id = await newTask({ organizationId: null });
+  const token = await offerTo(id, "ada");
+  assert.equal(await yes(token), true);
+  assert.equal((await accept(token)).status, 400, "a second yes");
+  await reopen(id);
+  // Nor does an organization that comes later bring a second one.
+  await joinOrganization();
+  await reopen(id);
+  await save(id, { status: "draft", organizationId: orgId });
+  await save(id, { status: "open" });
+  assert.deepEqual(mails, [address("ada")]);
+  assert.equal(await opened(token), true);
+  assert.equal(await saysUnsent(id), false);
+
+  const records = await db.select().from(emailEvents).where(sql`${emailEvents.payload}->>'taskId' = ${id}`);
+  assert.deepEqual(records.map((r) => [r.status, r.recipient]), [["sent", address("ada")]]);
+  const log = await db.select().from(communicationEvents).where(eq(communicationEvents.taskId, id));
+  assert.deepEqual(log, []);
+});
+
+test("without an organization, one record of the email is enough to never send it twice", async (t) => {
+  await leaveOrganization(t);
+  const id = await newTask({ organizationId: null });
+  const token = await offerTo(id, "ada");
+  assert.equal(await yes(token), true);
+  // As if the task's own note couldn't be saved. There's no message log to fall back on.
+  await db.update(networkTasks).set({
+    externalRefs: [], history: sql`(select jsonb_agg(h) from jsonb_array_elements(history) h where h->>'kind' <> 'handoff_email_sent')`,
+  }).where(eq(networkTasks.id, id));
+  await reopen(id);
+  assert.equal(mails.length, 1);
+  assert.equal(await opened(token), true);
+});
+
+test("a yes from before, whose email was held back for want of an organization, gets it when the task is reopened", async (t) => {
+  await leaveOrganization(t);
+  const id = await newTask({
+    organizationId: null, status: "open", assigneeUserId: ids.ada!,
+    history: [{ kind: "match_accepted", at: "2026-12-01T10:00:00.000Z", candidateUserId: ids.ada!, proposalId: "old" }],
+  });
+  await db.insert(emailEvents).values({
+    emailType: "task_handoff", recipient: address("ada"), subject: "Task", status: "skipped",
+    errorMessage: "no_organization_for_timeline", payload: { taskId: id },
+  });
+  await save(id, { title: "Kelp" });
+  assert.equal(mails.length, 0, "a small edit sends nothing");
+  await reopen(id);
+  await reopen(id);
+  assert.deepEqual(mails, [address("ada")]);
+});
+
+test("without an organization we never write to a notify address, and the owner hears what to do", async (t) => {
+  await leaveOrganization(t);
+  const channel = { deliveryChannels: [{ kind: "email", address: address("contact") }] };
+  const id = await newTask({ organizationId: null, ...channel });
+  await save(id, { status: "open" });
+  // A volunteer who has the task without a yes doesn't change that, nor does the yes of someone else.
+  for (const history of [[], [{ kind: "match_accepted", candidateUserId: ids.ben! }]]) {
+    await reopen(await newTask({ organizationId: null, assigneeUserId: ids.ada!, history, ...channel }));
   }
+  assert.deepEqual(mails, []);
+  const { line, note } = await ownerReads(id);
+  assert.match(line!, /^Our email with this task didn't go out on .*\d/);
+  assert.match(note!, /We only write to a notify email when the task has an organization, or you belong to one/);
+
+  // What it says works.
+  await joinOrganization();
+  await reopen(id);
+  assert.deepEqual(mails, [address("contact")]);
+  assert.deepEqual([(await ownerReads(id)).line, (await ownerReads(id)).note], [null, null]);
+});
+
+for (const [when, settings, says, expected] of outcomes) {
+  test(`when ${when}, the owner ${expected === false ? "hears that the email didn't go out" : "reads no such thing"}`, async (t) => {
+    await leaveOrganization(t);
+    useMail(settings);
+    for (const holder of ["volunteer", "contact"]) {
+      answers = [...says];
+      const id = await newTask(holder === "contact"
+        ? { deliveryChannels: [{ kind: "email", address: address("contact") }] } : { organizationId: null });
+      if (holder === "contact") await save(id, { status: "open" });
+      else await yes(await offerTo(id, "ada"));
+      assert.equal(await saysUnsent(id), expected === false, holder);
+
+      const seen = JSON.stringify((await call("GET", "/api/tasks")).json.tasks.find((x: { id: string }) => x.id === id).history);
+      for (const word of ["@", "adafirst", "Private", "refused", "configured", "SECRET"]) assert.ok(!seen.includes(word), word);
+    }
+  });
+}
+
+test("the owner reads that it didn't go out until it does, also right after saving", async () => {
+  const id = await newTask();
+  answers = [422];
+  await yes(await offerTo(id, "ada"));
+  const { line, note } = await ownerReads(id);
+  assert.match(line!, /^Someone said yes, but our email with the task didn't go out on /);
+  assert.match(note!, /To try again, set the status to draft and save, then to open and save\. If it fails again, ask an admin\. Someone we offered/);
+
+  // While we try again, it's no longer sure.
+  const during: boolean[] = [];
+  meanwhile = async () => void during.push(await saysUnsent(id));
+  await save(id, { status: "draft" });
+  assert.equal(await saysUnsent(id), true, "nothing was tried yet");
+  const failed = (await call("PUT", `/api/tasks/${id}`, { status: "open" })).json.task.history;
+  assert.match(replyLine(failed)!, UNSENT);
+  answers = ["takes it"];
+  await save(id, { status: "draft" });
+  const sent = (await call("PUT", `/api/tasks/${id}`, { status: "open" })).json.task.history;
+  assert.match(replyLine(sent)!, /^Someone said yes on /);
+  assert.equal(await saysUnsent(id), false);
+  assert.deepEqual(during, [false, false]);
+});
+
+test("once a try had no clear answer, nothing after it makes the owner read that it didn't go out", async () => {
+  const id = await newTask();
+  const token = await offerTo(id, "ada");
+  const seen: boolean[] = [];
+  answers = [422];
+  await yes(token);
+  seen.push(await saysUnsent(id));
+  for (const said of [500, 422] as const) {
+    answers = [said];
+    await reopen(id);
+    seen.push(await saysUnsent(id));
+    assert.equal(await opened(token), undefined);
+  }
+  assert.deepEqual(seen, [true, false, false]);
+});
+
+test("the owner stops reading it when the task passes to someone else", async () => {
+  const id = await newTask();
+  answers = [422];
+  await yes(await offerTo(id, "ada"));
+  await save(id, { status: "draft" });
+  await call("POST", `/api/tasks/${id}/submit-for-matching`);
+  assert.equal(await saysUnsent(id), false);
+  await db.delete(matchmakingProposals).where(sql`task_id = ${id} and status = 'pending'`);
+  answers = ["takes it"];
+  assert.equal(await yes(await offerTo(id, "ben")), true);
+  assert.equal(await saysUnsent(id), false);
+});
+
+test("a refusal that comes in after the task has passed on, or after another try got through, isn't noted", async () => {
+  const passedOn = await newTask();
+  answers = [422];
+  meanwhile = async () => {
+    await db.update(networkTasks).set({ assigneeUserId: ids.ben! }).where(eq(networkTasks.id, passedOn));
+  };
+  await accept(await offerTo(passedOn, "ada"));
+  assert.equal(await saysUnsent(passedOn), false);
+
+  const twice = await newTask();
+  answers = ["takes it", 422];
+  let first = true;
+  meanwhile = async () => {
+    if (!first) return;
+    first = false;
+    // The owner reopens the task while the first email is on its way. This one is let through, the first is not.
+    await reopen(twice);
+  };
+  await accept(await offerTo(twice, "ada"));
+  assert.equal(mails.filter((m) => m === address("ada")).length, 3);
+  assert.equal(await saysUnsent(twice), false);
+});
+
+test("once a task is over, nobody is told to try its email again, until it's open work again", async () => {
+  const id = await newTask();
+  answers = [422];
+  await yes(await offerTo(id, "ada"));
+  for (const status of ["completed", "archived"]) {
+    await save(id, { status });
+    const { line, note } = await ownerReads(id);
+    assert.match(line!, /^Someone said yes on /);
+    assert.doesNotMatch(note!, /didn't go out|try again/);
+  }
+  await save(id, { status: "draft" });
+  assert.equal(await saysUnsent(id), true);
+});
+
+test("a task whose notify address was taken off has no email to miss", async () => {
+  const id = await newTask({ deliveryChannels: [{ kind: "email", address: address("contact") }] });
+  answers = [422];
+  await save(id, { status: "open" });
+  assert.equal(await saysUnsent(id), true);
+  await save(id, { status: "draft", deliveryChannels: [] });
+  await save(id, { status: "open" });
+  assert.equal(await saysUnsent(id), false);
 });
 
 test("an email that went to someone else doesn't count", async () => {

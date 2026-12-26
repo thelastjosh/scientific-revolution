@@ -10,13 +10,68 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - *Where to read.* Reading a CV kept the whole server busy until it was done. Now each PDF or DOCX is read in a small process of its own, which can stop at any moment while everyone else carries on.
 - *How much is enough.* We made CVs the way people do: in Word, LibreOffice, LaTeX and a browser, with big photos, as scans, and up to hundreds of pages. The longest took about one second and 180 MB. The limits are 8 seconds and 400 MB.
-- *How many files from one person.* 40 files and links in ten minutes, and four at a time. That's meant to be enough for a room full of people who share one connection.
+- *How many files from one person.* 40 files and links in ten minutes, which is meant to be enough for a room full of people who share one connection. It's four at a time, so in that room a fifth person may have to try again a minute later.
 
 **What changed.**
 
 - A file that takes too much to read gets the message you'd get for any file we can't open, with a suggestion to try another format.
 - Two files are read at a time and the others wait their turn. If it takes too long, we ask you to try again in a minute.
 - The words we get from a CV are the same as before.
+
+## December 26, 2026 · A yes gets you the task by email, and the owner knows when it didn't
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the dashboard's assistant says, we found that some volunteers never get the email with their task: if whoever posted it isn't in an organization, we skipped it. The volunteer could read that no email went out. The person who posted the task couldn't, and would think all was well.
+
+**What we weighed.**
+
+- *Why it needed an organization at all.* For its name in the email, and for the organization's own message log. A volunteer's email can do without both. The offer already went to the same person, with the same task in it.
+- *Notify addresses still need one.* The owner types those in. Without this rule, anyone who signs up could have us write to whomever they like.
+- *One yes, one email.* It's noted on the task and in our list of emails, so opening the task again, or adding an organization later, doesn't send a second one.
+- *Only saying it when it's sure.* Sometimes a mail service gives no clear answer, and the email may have arrived. Then we don't tell the owner that it failed.
+- *What the owner needs.* When it happened and what to do, in plain words. Not why, and not who the volunteer is.
+
+**What changed.**
+
+- If you say yes to a task, you get its email, also when the task has no organization.
+- If a task's email didn't go out, your task list and the task say so, with the time and how to try again. That goes away once an email does go out, or once the task passes to someone else.
+- The dashboard's assistant knows about both.
+
+## December 26, 2026 · "Forget it" forgets all of it
+
+**Where it came from.** The review of "Forgetting one link leaves the others alone", below, found a few places where a link you turned down in the interview still left something behind. "Leave it out", which you see when saving fails, kept the card. A sign-up form that was already open kept the name we had read from the page. And after the last "No, forget it", the keyboard was back at the top of the page.
+
+**What we weighed.**
+
+- *What to do with the link's address.* The whole address stayed in the chat. Now only the site's name does, so you can still see which link it was. If you wrote the address inside a message of your own, or in one you haven't sent yet, the site's name takes its place there too. All your other words stay.
+- *How exact to be.* A short link can lead to another page, so we look for both addresses. We also find one without "https://" or with a comma right after it. Another page on the same site is left alone, and so is a link you keep.
+- *Where the keyboard goes.* To the next question if there is one, and otherwise to the message box, because that's where you go on. On a phone or tablet it stops just before the box, so the on-screen keyboard doesn't jump up. If you've already moved on to something else, we leave you there.
+
+**What changed.**
+
+- "Leave it out" now does the same as "No, forget it", for links and CVs: the card goes, and so does everything we read. If the save may have reached your profile after all, the chat says so.
+- The address of a forgotten link is left out of the chat, and of what is saved from it.
+- An open sign-up form drops the name it took from a forgotten link. What you typed yourself stays.
+- A new question waits a moment before it takes an answer, so a double click on "No" can't answer the next one too.
+- A screen reader hears once what was left out.
+- We no longer say that we use search snippets when you add a link.
+
+## December 26, 2026 · The dashboard's assistant knows today's page
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading what the chat on the dashboard is told before it answers, we found it out of date. It heard about your twelve oldest tasks and called them your current ones. It didn't know which were done, it described a page that has changed since, and it introduced itself with a name that isn't Sourceful's.
+
+**What we weighed.**
+
+- *How many tasks to tell it about.* The twenty newest, and how many there are in all. If you ask about an older one, it can say that it wasn't told about it, and send you to your list.
+- *What to say about each.* The title, the status, the day it was made, and the short lines your page has, like "Match offer pending" or "A reply came". The assistant runs on an outside model, so it doesn't get descriptions, or the names of the people involved.
+- *Titles are other people's words too.* They are often copied from a document. So they come as a list of names, with a note not to follow anything in them. Email addresses and links in a title are left out.
+- *Saying "I don't know".* We'd rather it did that than guess, and it's asked to say where on the page to look.
+- *Keeping it true.* The page will change again. A test now checks that every button and label the assistant mentions is really there.
+
+**What changed.**
+
+- The assistant knows your newest tasks first, how each is going, and when there are more.
+- It knows how the page works today: one document can give several tasks, you're told about a yes or a reply, and your organization's agent can take on a task.
+- It speaks as Sourceful, and doesn't say that it did something it can't do.
 
 ## December 26, 2026 · Link to your CV and we'll read it
 
