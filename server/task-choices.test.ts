@@ -418,7 +418,7 @@ test("a document that is too long gets a plain sentence", async (t) => {
     message: "This document is 50,001 characters long, and we can read 50,000 at a time. Paste it in smaller parts.",
   });
   assert.equal(asked.mock.callCount(), 0);
-  await assert.rejects(extractTaskDraft("a".repeat(50_000)), { message: "We couldn't read this document (400)." });
+  await assert.rejects(extractTaskDraft("a".repeat(50_000)), { message: "We couldn't read this document. Please try again in a moment." });
 });
 
 test("a task without a title or description waits on the list while the rest go ahead", async () => {

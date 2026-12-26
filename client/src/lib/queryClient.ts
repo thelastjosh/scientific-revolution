@@ -51,6 +51,8 @@ export const queryClient = new QueryClient({
       retry: false,
     },
     mutations: {
+      // Without a connection, say so. The default waits for one, on a button that says "Saving…".
+      networkMode: "always",
       retry: false,
     },
   },

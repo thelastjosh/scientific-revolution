@@ -1,27 +1,21 @@
 import { humanCheckedFetch } from "./human-check";
+import { reached, whatWentWrong } from "./form-errors";
 import type { User } from "@shared/schema";
 
 export type PublicUser = Omit<User, "passwordHash">;
 
-async function jsonMessage(res: Response): Promise<string> {
-  try {
-    const data: unknown = await res.json();
-    if (data && typeof data === "object" && "message" in data) {
-      const m = (data as { message: unknown }).message;
-      if (typeof m === "string") return m;
-      if (m && typeof m === "object") return "Invalid input";
-    }
-  } catch {
-    /* ignore */
-  }
-  return res.statusText || "Request failed";
+/** Signing in answers 401 for a wrong password, so here its own words are the ones to show. */
+async function answer(res: Response, otherwise: string): Promise<unknown> {
+  const data: unknown = await res.json().catch(() => null);
+  // A Wi-Fi sign-in page answers too, with a page of its own.
+  if (!res.ok || !data) throw new Error(whatWentWrong(res.status, data, otherwise));
+  return data;
 }
 
 export async function fetchMe(): Promise<PublicUser | null> {
-  const res = await fetch("/api/auth/me", { credentials: "include" });
+  const res = await reached(fetch("/api/auth/me", { credentials: "include" }));
   if (res.status === 401) return null;
-  if (!res.ok) throw new Error(await jsonMessage(res));
-  const data = (await res.json()) as { user: PublicUser };
+  const data = (await answer(res, "We couldn't check who is signed in. Please try again in a moment.")) as { user: PublicUser };
   return data.user;
 }
 
@@ -30,14 +24,15 @@ export async function login(
   password: string,
   inviteToken?: string | null,
 ): Promise<{ user: PublicUser }> {
-  const res = await fetch("/api/auth/login", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, inviteToken: inviteToken ?? null }),
-  });
-  if (!res.ok) throw new Error(await jsonMessage(res));
-  return (await res.json()) as { user: PublicUser };
+  const res = await reached(
+    fetch("/api/auth/login", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, inviteToken: inviteToken ?? null }),
+    }),
+  );
+  return (await answer(res, "We couldn't sign you in. Please try again in a moment.")) as { user: PublicUser };
 }
 
 export async function register(payload: {
@@ -47,20 +42,23 @@ export async function register(payload: {
   password: string;
   inviteToken?: string | null;
 }): Promise<{ user: PublicUser }> {
-  const res = await humanCheckedFetch("/api/auth/register", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) throw new Error(await jsonMessage(res));
-  return (await res.json()) as { user: PublicUser };
+  const res = await reached(
+    humanCheckedFetch("/api/auth/register", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  );
+  return (await answer(res, "We couldn't create your account. Please try again in a moment.")) as { user: PublicUser };
 }
 
 export async function logout(): Promise<void> {
-  const res = await fetch("/api/auth/logout", {
-    method: "POST",
-    credentials: "include",
-  });
-  if (!res.ok) throw new Error(await jsonMessage(res));
+  const res = await reached(
+    fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+    }),
+  );
+  await answer(res, "We couldn't sign you out. Please try again in a moment.");
 }

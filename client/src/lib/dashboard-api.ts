@@ -1,5 +1,10 @@
 import type { Task, TaskDraft, WorkspaceChatMessage, WorkspaceSession } from "@shared/network-feed";
 import type { TaskMatchmakingStatus } from "@shared/matchmaking";
+import { reached, SIGNED_OUT, whatWentWrong } from "./form-errors";
+
+/** Everything here needs someone signed in, so a 401 means they no longer are. */
+const refusal = (status: number, data: unknown, otherwise: string) =>
+  status === 401 ? SIGNED_OUT : whatWentWrong(status, data, otherwise);
 
 export type DashboardOrganization = {
   id: string;
@@ -42,13 +47,15 @@ export type DashboardPayload = {
  * Load dashboard from Postgres. Returns 401 / 503 / 500 for auth, missing DB, or server errors.
  */
 export async function fetchDashboard(): Promise<DashboardPayload> {
-  const r = await fetch("/api/dashboard", { credentials: "include", cache: "no-store" });
+  const r = await reached(fetch("/api/dashboard", { credentials: "include", cache: "no-store" }));
   const data = (await r.json().catch(() => ({}))) as {
     message?: string;
   } & Partial<DashboardPayload>;
   if (!r.ok) {
     throw new Error(
-      typeof data.message === "string" ? data.message : `Dashboard failed (${r.status})`,
+      r.status === 401
+        ? "You've been signed out. Sign in again to see your dashboard."
+        : whatWentWrong(r.status, data, "We couldn't load your dashboard. Please try again in a moment."),
     );
   }
   if (
@@ -60,7 +67,7 @@ export async function fetchDashboard(): Promise<DashboardPayload> {
     !data.workspaceSession ||
     !Array.isArray(data.workspaceMessages)
   ) {
-    throw new Error("Invalid dashboard response");
+    throw new Error("We couldn't load your dashboard. Please try again in a moment.");
   }
   return data as DashboardPayload;
 }
@@ -73,18 +80,20 @@ export async function saveProfileDraft(input: {
   relationshipMarkdown?: string;
   skillMarkdown?: string;
 }): Promise<DashboardProfile> {
-  const r = await fetch("/api/profile/me", {
-    method: "PUT",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  const r = await reached(
+    fetch("/api/profile/me", {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
   const data = (await r.json().catch(() => ({}))) as {
     message?: string;
     profile?: DashboardProfile;
   };
   if (!r.ok || !data.profile) {
-    throw new Error(data.message ?? `Profile update failed (${r.status})`);
+    throw new Error(refusal(r.status, data, "We couldn't save your profile. Please try again in a moment."));
   }
   return data.profile;
 }
@@ -93,19 +102,21 @@ export async function sendWorkspaceChat(input: {
   sessionId: string;
   content: string;
 }): Promise<{ userMessage: WorkspaceChatMessage; assistantMessage: WorkspaceChatMessage }> {
-  const r = await fetch("/api/workspace/chat", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  const r = await reached(
+    fetch("/api/workspace/chat", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
   const data = (await r.json().catch(() => ({}))) as {
     message?: string;
     userMessage?: WorkspaceChatMessage;
     assistantMessage?: WorkspaceChatMessage;
   };
   if (!r.ok || !data.userMessage || !data.assistantMessage) {
-    throw new Error(data.message ?? `Workspace chat failed (${r.status})`);
+    throw new Error(refusal(r.status, data, "We couldn't send your message. Please try again in a moment."));
   }
   return { userMessage: data.userMessage, assistantMessage: data.assistantMessage };
 }
@@ -118,19 +129,20 @@ export async function extractTaskDraft(rawSourceDoc: string): Promise<TaskDraft>
     const [length, most] = [rawSourceDoc.length, MAX_DOCUMENT].map((n) => n.toLocaleString("en-US"));
     throw new Error(`This document is ${length} characters long, and we can read ${most} at a time. Paste it in smaller parts.`);
   }
-  const r = await fetch("/api/tasks/extract", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ rawSourceDoc }),
-  });
+  const r = await reached(
+    fetch("/api/tasks/extract", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rawSourceDoc }),
+    }),
+  );
   const data = (await r.json().catch(() => ({}))) as {
     message?: unknown;
     draft?: TaskDraft;
   };
   if (!r.ok || !data.draft) {
-    // The message can also be a list of fields, which isn't something to show anyone.
-    throw new Error(typeof data.message === "string" ? data.message : `We couldn't read this document (${r.status}).`);
+    throw new Error(refusal(r.status, data, "We couldn't read this document. Please try again in a moment."));
   }
   return data.draft;
 }
@@ -145,25 +157,22 @@ export async function createTask(input: {
   organizationId?: string | null;
   deliveryChannels?: { kind: "email"; address: string; state?: string }[];
 }): Promise<Task> {
-  const r = await fetch("/api/tasks", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  const r = await reached(
+    fetch("/api/tasks", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
   const data = (await r.json().catch(() => ({}))) as { message?: unknown; task?: Task };
   if (r.status >= 400 && r.status < 500) {
-    // A plain sentence, or a list of the fields that didn't fit.
     throw new TaskRefusedError(
-      typeof data.message === "string"
-        ? data.message
-        : JSON.stringify(data.message ?? "").includes("deliveryChannels")
-          ? "That notify email doesn't look right."
-          : `This one wasn't accepted (${r.status}). Try changing the title or description.`,
+      refusal(r.status, data, "This one wasn't accepted. Try changing the title or description."),
     );
   }
   if (!r.ok || !data.task) {
-    throw new Error(`Task create failed (${r.status})`);
+    throw new Error("We couldn't create this task. Please try again in a moment.");
   }
   return data.task;
 }
@@ -174,30 +183,34 @@ export async function updateTask(
     Pick<Task, "title" | "description" | "status" | "organizationId" | "deliveryChannels">
   >,
 ): Promise<Task> {
-  const r = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`, {
-    method: "PUT",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
-  });
+  const r = await reached(
+    fetch(`/api/tasks/${encodeURIComponent(taskId)}`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }),
+  );
   const data = (await r.json().catch(() => ({}))) as { message?: string; task?: Task };
   if (!r.ok || !data.task) {
-    throw new Error(data.message ?? `Task update failed (${r.status})`);
+    throw new Error(refusal(r.status, data, "We couldn't save this task. Please try again in a moment."));
   }
   return data.task;
 }
 
 export async function fetchTaskMatchmaking(taskId: string): Promise<TaskMatchmakingStatus> {
-  const r = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/matchmaking`, {
-    credentials: "include",
-    cache: "no-store",
-  });
+  const r = await reached(
+    fetch(`/api/tasks/${encodeURIComponent(taskId)}/matchmaking`, {
+      credentials: "include",
+      cache: "no-store",
+    }),
+  );
   const data = (await r.json().catch(() => ({}))) as {
     message?: string;
     matchmaking?: TaskMatchmakingStatus;
   };
   if (!r.ok || !data.matchmaking) {
-    throw new Error(data.message ?? `Matchmaking status failed (${r.status})`);
+    throw new Error(refusal(r.status, data, "We couldn't check for a match. Please try again in a moment."));
   }
   return data.matchmaking;
 }
@@ -207,10 +220,12 @@ export async function submitTaskForMatching(taskId: string): Promise<{
   runId: string;
   matchmaking: TaskMatchmakingStatus;
 }> {
-  const r = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/submit-for-matching`, {
-    method: "POST",
-    credentials: "include",
-  });
+  const r = await reached(
+    fetch(`/api/tasks/${encodeURIComponent(taskId)}/submit-for-matching`, {
+      method: "POST",
+      credentials: "include",
+    }),
+  );
   const data = (await r.json().catch(() => ({}))) as {
     message?: string;
     decision?: "wait" | "propose";
@@ -218,7 +233,7 @@ export async function submitTaskForMatching(taskId: string): Promise<{
     matchmaking?: TaskMatchmakingStatus;
   };
   if (!r.ok || !data.decision || !data.runId || !data.matchmaking) {
-    throw new Error(data.message ?? `Submit for matching failed (${r.status})`);
+    throw new Error(refusal(r.status, data, "We couldn't look for a match. Please try again in a moment."));
   }
   return {
     decision: data.decision,
