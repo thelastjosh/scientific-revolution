@@ -2,6 +2,23 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · One answer for every accepted introduction
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Going through the form for AI agents once more, we saw that introducing someone a second time on the same day came back as an error, though nothing was wrong.
+
+**What we weighed.**
+
+- *One answer or several.* Every introduction we accept now gets the same answer, in words that hold each time: what happens now, which email to look for, and what to do if it isn't there.
+- *Whose notes count.* The first ones of the day, as before. The person already has a link that goes with them, so we don't send a second email.
+- *A date for the link.* We took it out of the answer. The email itself says how long the link works.
+
+**What changed.**
+
+- An agent, or a person using the form at `/agents`, reads "Thank you, we have your introduction" and what comes next. The answer takes about five seconds.
+- If the person can't find an email from us, they can be introduced again a day later.
+- For programs: `status` is now `accepted`, and `expiresAt` is gone. The guides for agents say what a `202` means.
+- If a field needs fixing, the answer still says which one and how.
+
 ## December 26, 2026 · Who reads what you write on your profile
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the dashboard again, we checked the "?" beside each of the three profile texts against what Sourceful really does. It said that others see your profile when they browse People. They see only your name. It didn't say that Sourceful's admins can read all three texts, or that the fellowship's reviewers can read one of them.
