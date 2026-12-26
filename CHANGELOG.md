@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Every job beside someone's time off is kept
+
+**Where it came from.** The last review of "Personal news isn't a task" found a sentence that says three things: "Ana will take Friday off, so the slides need sending and Bo will cover the desk." We found Bo's job, and the slides disappeared without a word.
+
+**What we weighed.**
+
+- *Learning more ways to say it.* We could teach the rules "needs sending", then the next phrase, and the next. There is always another one. So we look at it from the other side: once every job we can read is found, is there anything left between the time off and the next job besides when and why? If so, that part stays.
+- *Whose job it is.* After something about someone else, "and send the slides" may not be for the person who is away. We don't guess, and leave it open.
+
+**What changed.**
+
+- That sentence now gives two tasks: Bo's, and "Take Friday off, so the slides need sending", unticked and without an owner, for you to look at.
+- A question after time off ("who will cover the desk?") is kept as well, and so are some jobs in everyday words ("but will attend the course on Monday").
+- When two people are away and that's all it says, nothing is listed.
+
 ## December 26, 2026 · Admins can read their own record
 
 **Where it came from.** "Show the record on the admin page" was the next line on our list for admin roles. We already keep a record of what admins change and when someone reads people's details, but seeing it meant looking in the database. A record nobody looks at doesn't keep anyone honest.
