@@ -17,6 +17,36 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - If two requests open a task at the same moment, or a volunteer says yes just as you open it yourself, one email goes out.
 - If a message couldn't be sent, the task doesn't claim that it was, and opening it again tries again. That was already so, and now a test keeps it that way.
 
+## December 26, 2026 · Every job beside someone's time off is kept
+
+**Where it came from.** The last review of "Your time off isn't a task", further down, found a sentence that says three things: "Ana will take Friday off, so the slides need sending and Bo will cover the desk." We found Bo's job, and the slides disappeared without a word.
+
+**What we weighed.**
+
+- *Learning more ways to say it.* We could teach the rules "needs sending", then the next phrase, and the next. There is always another one. So we look at it from the other side: once every job we can read is found, is there anything left between the time off and the next job besides when and why? If so, that part stays.
+- *Whose job it is.* After something about someone else, "and send the slides" may not be for the person who is away. We don't guess, and leave it open.
+
+**What changed.**
+
+- That sentence now gives two tasks: Bo's, and "Take Friday off, so the slides need sending", unticked and without an owner, for you to look at.
+- A question ("who will cover the desk?") or a reminder ("don't forget the bins") after time off is kept as well, and so are some jobs in everyday words ("but will attend the course on Monday").
+- When two people are away and that's all it says, nothing is listed.
+
+## December 26, 2026 · The open tab on the admin page stays readable
+
+**Where it came from.** Looking over the new Record tab (see "Admins can read their own record", further down). The open tab on the admin page is white on black, but with the mouse over it, it turned nearly white and its name disappeared. Every tab did it, and it was there before the Record tab.
+
+**What we weighed.**
+
+- *A new hover color, or none.* The open tab could have had a hover color of its own. But clicking it again does nothing, so now it keeps its colors, as the open tab on the dashboard does.
+- *High contrast mode.* We checked there too, and found that nothing showed which tab was open, and that only a thin change of border color showed where the keyboard was. That mode leaves out background colors, so the open tab gets a thicker border there, and the tab you've reached with the keyboard gets an outline.
+
+**What changed.**
+
+- You can read the name of the open tab with the mouse over it, while you press it, and when you reach it with the keyboard, in light and dark colors.
+- In high contrast mode, you can see which tab is open, and more clearly which one the keyboard is on.
+- Screen readers now say which tab is the current one.
+
 ## December 26, 2026 · One description of a task
 
 **Where it came from.** Building "They wrote back", just below. Four places in our code each wrote out what a task looks like to its owner, so every change to the page meant four edits that had to match.
