@@ -13,6 +13,7 @@ import Register from "@/pages/register";
 import { UiExperimentsProvider } from "@/features/experiments/ui-experiments-context";
 import { AuthProvider } from "@/features/auth/auth-context";
 import { RequireAuth } from "@/features/auth/RequireAuth";
+import { SignedOutOnly } from "@/features/auth/SignedOutOnly";
 import { lazyPage, PageLoader } from "@/lib/lazy-page";
 
 // The first conversation and signing in come with the first download. Everything else is fetched
@@ -35,12 +36,20 @@ function DashboardRoute() {
   );
 }
 
+function AdminRoute() {
+  return (
+    <RequireAuth>
+      <Admin />
+    </RequireAuth>
+  );
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/"><Home /></Route>
-      <Route path="/login" component={Login} />
-      <Route path="/register" component={Register} />
+      <Route path="/login"><SignedOutOnly><Login /></SignedOutOnly></Route>
+      <Route path="/register"><SignedOutOnly><Register /></SignedOutOnly></Route>
       <Route path="/dashboard" component={DashboardRoute} />
       <Route path="/dossier" component={Dossier} />
       <Route path="/profile" component={Profile} />
@@ -49,7 +58,7 @@ function Router() {
       <Route path="/publicai/policy-fellowship" component={Fellowship} />
       <Route path="/publicai/policy-fellowship/review" component={FellowshipReview} />
       <Route path="/agents" component={Agents} />
-      <Route path="/admin" component={Admin} />
+      <Route path="/admin" component={AdminRoute} />
       <Route component={NotFound} />
     </Switch>
   );
