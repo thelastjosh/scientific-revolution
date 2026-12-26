@@ -1,0 +1,651 @@
+{
+  "cv": [
+    "Warehouse supervisor at a tile importer, 2009 to 2014. Scheduled lorries, checked manifests and trained eleven packers.",
+    "Regional buyer at a stationery chain, 2014 to 2020. Negotiated contracts, forecast demand, visited factories and wrote quarterly summaries.",
+    "Then self employed, selling refurbished lamps at markets and from a stall beside the station.",
+    "Diploma in logistics. Forklift certificate. Fluent in Dutch.",
+    "Chess, open water swimming, crosswords, jazz records and a very old cat."
+  ],
+  "examples": [
+    {
+      "title": "Fix the leaking tap at the community kitchen",
+      "description": "",
+      "fits": "Plumber",
+      "doesNotFit": "I cook soup for my family",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits"
+        ]
+      }
+    },
+    {
+      "title": "Tune the piano at the village hall",
+      "description": "",
+      "fits": "Piano tuner",
+      "doesNotFit": "I play hall badminton"
+    },
+    {
+      "title": "Teach a beginners sewing class",
+      "description": "Six sessions, machines supplied.",
+      "fits": "Sewing teacher",
+      "doesNotFit": "I collect vending machines"
+    },
+    {
+      "title": "Drive older residents to hospital appointments",
+      "description": "",
+      "fits": "Driver with a minibus licence",
+      "doesNotFit": "I had a hospital visit",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits",
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Drive older residents to hospital appointments",
+      "description": "Two trips each Thursday from the village.",
+      "fits": "Hospital driver",
+      "doesNotFit": "Village gossip"
+    },
+    {
+      "title": "Photograph the summer fair",
+      "description": "We need pictures for the newsletter.",
+      "fits": "Photographer, events and fairs",
+      "doesNotFit": "I went to a summer school",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits"
+        ]
+      }
+    },
+    {
+      "title": "Translate a health leaflet into Arabic",
+      "description": "",
+      "fits": "Arabic translator",
+      "doesNotFit": "Health food fan",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Translate a health leaflet into Arabic",
+      "description": "Two pages about vaccination for new parents.",
+      "fits": "Arabic and French",
+      "doesNotFit": "New parents group member"
+    },
+    {
+      "title": "Repair donated bicycles",
+      "description": "Brakes, gears and punctures.",
+      "fits": "Bicycle mechanic",
+      "doesNotFit": "I donated clothes",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits"
+        ]
+      }
+    },
+    {
+      "title": "Repair donated bicycles",
+      "description": "Brakes, gears and punctures.",
+      "fits": "I repair bicycles",
+      "doesNotFit": "I repair clocks",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Set up a website for the food bank",
+      "description": "",
+      "fits": "Web developer, website design",
+      "doesNotFit": "Food blogger",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Set up a website for the food bank",
+      "description": "A simple page with opening times and a donation form.",
+      "fits": "I build websites. Website design and hosting",
+      "doesNotFit": "Bank clerk",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits"
+        ]
+      }
+    },
+    {
+      "title": "Audit the charity accounts",
+      "description": "Year-end accounts, about 200 transactions.",
+      "fits": "Accountant, charity accounts",
+      "doesNotFit": "Charity shop regular"
+    },
+    {
+      "title": "Prune the orchard",
+      "description": "Forty apple trees, before March.",
+      "fits": "Orchard pruning, apple trees",
+      "doesNotFit": "Apple phone user",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Design a poster for the choir concert",
+      "description": "",
+      "fits": "Graphic design",
+      "doesNotFit": "I sing in a choir",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Design a poster for the choir concert",
+      "description": "A3, printed locally, two colours.",
+      "fits": "Poster design",
+      "doesNotFit": "Concert goer"
+    },
+    {
+      "title": "Analyse survey data",
+      "description": "About 900 responses on bus use.",
+      "fits": "Statistics and survey data",
+      "doesNotFit": "I ride the bus"
+    },
+    {
+      "title": "Mentor a young carer",
+      "description": "",
+      "fits": "Mentor",
+      "doesNotFit": "Young at heart",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Write a grant application for the youth club",
+      "description": "",
+      "fits": "Grant writing",
+      "doesNotFit": "Youth club member as a child",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Interpret at a housing meeting in Polish",
+      "description": "",
+      "fits": "Polish interpreter",
+      "doesNotFit": "Housing officer",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Count wading birds on the estuary",
+      "description": "",
+      "fits": "Birdwatching, wading birds",
+      "doesNotFit": "I sail on the estuary"
+    },
+    {
+      "title": "Build raised beds for the school garden",
+      "description": "",
+      "fits": "Carpentry and garden building",
+      "doesNotFit": "School governor"
+    },
+    {
+      "title": "Paint a mural on the youth centre wall",
+      "description": "",
+      "fits": "Mural painter",
+      "doesNotFit": "Youth worker"
+    },
+    {
+      "title": "Fix our heating before winter",
+      "description": "The boiler at the church cuts out.",
+      "fits": "Heating engineer",
+      "doesNotFit": "Winter sports fan"
+    },
+    {
+      "title": "Proofread the annual report",
+      "description": "Thirty pages, mostly figures.",
+      "fits": "Proofreader and editor of reports",
+      "doesNotFit": "Annual pass holder",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits"
+        ]
+      }
+    },
+    {
+      "title": "Teach chess at the primary school",
+      "description": "",
+      "fits": "Chess coach",
+      "doesNotFit": "Primary school parent",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Record a podcast about local farmers",
+      "description": "Six episodes.",
+      "fits": "Podcast editing",
+      "doesNotFit": "My farmers market stall",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Edit a video for the animal shelter",
+      "description": "Ten minutes, with subtitles.",
+      "fits": "Video editor",
+      "doesNotFit": "Animal lover",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Give legal advice on a tenancy dispute",
+      "description": "",
+      "fits": "Legal advice, housing law",
+      "doesNotFit": "I have a tenancy",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Coach the girls football team",
+      "description": "Under elevens.",
+      "fits": "Football coach",
+      "doesNotFit": "Football supporter",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Repair the church roof",
+      "description": "Slates came off in the storm.",
+      "fits": "Roofer, slates and tiles",
+      "doesNotFit": "Church choir"
+    },
+    {
+      "title": "Run a pottery class for pensioners",
+      "description": "",
+      "fits": "Pottery",
+      "doesNotFit": "Pensioners lunch club",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Organise a beach clean",
+      "description": "Bags and gloves are there.",
+      "fits": "Event organiser",
+      "doesNotFit": "Beach holidays",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits"
+        ]
+      }
+    },
+    {
+      "title": "Cook a Diwali dinner",
+      "description": "For eighty guests at the community centre.",
+      "fits": "Indian cooking",
+      "doesNotFit": "Dinner guest",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits"
+        ]
+      }
+    },
+    {
+      "title": "Sort the museum's photograph archive",
+      "description": "",
+      "fits": "Archivist",
+      "doesNotFit": "Museum visitor",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits"
+        ]
+      }
+    },
+    {
+      "title": "Take minutes at the trustees meeting",
+      "description": "",
+      "fits": "Minutes and meeting notes",
+      "doesNotFit": "Trustees chair",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Translate a tenancy form into Somali",
+      "description": "",
+      "fits": "Somali speaker",
+      "doesNotFit": "Form filler",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Fix the network at the library",
+      "description": "Wifi drops every afternoon.",
+      "fits": "Network engineer",
+      "doesNotFit": "Library member"
+    },
+    {
+      "title": "Knit blankets for the hospice",
+      "description": "",
+      "fits": "Knitting and crochet",
+      "doesNotFit": "Hospice shop customer",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits",
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Plan a cycling route along the canal",
+      "description": "",
+      "fits": "Route planning, maps",
+      "doesNotFit": "Canal boat owner"
+    },
+    {
+      "title": "Install solar panels on the village school",
+      "description": "",
+      "fits": "Solar installer",
+      "doesNotFit": "Village school governor",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Run a first aid course",
+      "description": "For scout leaders.",
+      "fits": "First aid trainer",
+      "doesNotFit": "Scout as a child",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Interpret for a Ukrainian family",
+      "description": "At the doctor's surgery on Monday.",
+      "fits": "Ukrainian and Russian",
+      "doesNotFit": "Family history"
+    },
+    {
+      "title": "Build a database of donors",
+      "description": "We have three lists.",
+      "fits": "Database design",
+      "doesNotFit": "Blood donors badge"
+    },
+    {
+      "title": "Play the organ at a wedding",
+      "description": "",
+      "fits": "Organist",
+      "doesNotFit": "Wedding guest",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits",
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Write captions for the exhibition",
+      "description": "Fifty paintings.",
+      "fits": "Caption writing",
+      "doesNotFit": "I like paintings",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits",
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Mend the hall curtains",
+      "description": "The hems are torn.",
+      "fits": "Curtain maker, sewing",
+      "doesNotFit": "Hall caretaker",
+      "knownMisses": {
+        "rules-v0.1": [
+          "fits"
+        ]
+      }
+    },
+    {
+      "title": "Teach Spanish to beginners",
+      "description": "An hour on Tuesdays at the library.",
+      "fits": "Spanish tutor",
+      "doesNotFit": "Spanish holidays",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Draft a press release",
+      "description": "The new clinic opens in May.",
+      "fits": "Press officer",
+      "doesNotFit": "Clinic patient",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Referee a netball tournament",
+      "description": "",
+      "fits": "Netball umpire, referee",
+      "doesNotFit": "Tournament spectator",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Fix a broken laptop for a student",
+      "description": "",
+      "fits": "Laptop repair",
+      "doesNotFit": "Student nurse"
+    },
+    {
+      "title": "Plant a hedge along the car park",
+      "description": "Two hundred hawthorn whips.",
+      "fits": "Hedge laying",
+      "doesNotFit": "Car enthusiast",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Film the graduation ceremony",
+      "description": "",
+      "fits": "Film maker",
+      "doesNotFit": "Graduation speaker",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Check our insurance contract",
+      "description": "It renews in June.",
+      "fits": "Insurance broker",
+      "doesNotFit": "Contract cleaner",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Bake a cake for the anniversary",
+      "description": "Sixty slices, no nuts.",
+      "fits": "Cake decorating",
+      "doesNotFit": "Anniversary card collector",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Lead a yoga session for carers",
+      "description": "",
+      "fits": "Yoga teacher",
+      "doesNotFit": "Carers allowance"
+    },
+    {
+      "title": "Service the minibus",
+      "description": "It fails to start in the cold.",
+      "fits": "Minibus mechanic",
+      "doesNotFit": "Minibus passenger",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Paint the scout hut",
+      "description": "Two coats, green.",
+      "fits": "Painter and decorator, paint supplied",
+      "doesNotFit": "Scout leader",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Write a safeguarding policy",
+      "description": "",
+      "fits": "Safeguarding lead",
+      "doesNotFit": "Policy holder",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Set up a mailing list",
+      "description": "About 600 addresses.",
+      "fits": "Mailing lists and newsletters",
+      "doesNotFit": "List of hobbies",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Sing at the care home",
+      "description": "An hour of old songs.",
+      "fits": "Singer, songs from musicals",
+      "doesNotFit": "Care home resident",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Survey the bats in the tower",
+      "description": "Before the roof is replaced.",
+      "fits": "Bats and ecology",
+      "doesNotFit": "Tower block resident",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Repair the playground swings",
+      "description": "",
+      "fits": "Welding and playground repair",
+      "doesNotFit": "Playground supervisor",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Lay a brick path to the allotment",
+      "description": "",
+      "fits": "Brick laying",
+      "doesNotFit": "Allotment holder",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Translate a court letter from Turkish",
+      "description": "",
+      "fits": "Turkish translator",
+      "doesNotFit": "Court shoes",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    },
+    {
+      "title": "Run the sound desk at the festival",
+      "description": "",
+      "fits": "Sound engineer",
+      "doesNotFit": "Festival fan",
+      "knownMisses": {
+        "rules-v0.1": [
+          "doesNotFit"
+        ]
+      }
+    }
+  ]
+}

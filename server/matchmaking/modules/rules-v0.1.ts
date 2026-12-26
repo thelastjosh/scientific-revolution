@@ -12,7 +12,10 @@ const ORG_BOOST = 0.15;
 const PIECE_WORDS = 8;
 /** The most a part of a profile holds, unless it's a single piece. About two or three sentences. */
 const PROFILE_PART_WORDS = 16;
-/** A shorter part counts as this long. Otherwise one word on a line of its own would look like a perfect fit. */
+/**
+ * A shorter part counts as this long. Otherwise one word on a line of its own would look like a perfect fit, and
+ * beat someone who says more. See `closestFit` for who is still asked with a shorter one.
+ */
 const PROFILE_PART_COUNTS_AS = 6;
 /** Up to this size a task is about one thing and is read whole. A longer one is also read in parts. */
 const TASK_PART_WORDS = 24;
@@ -96,6 +99,44 @@ const FILLER_WORDS = new Set(
     .split(/\s+/),
 );
 
+/**
+ * Words for where a task happens, who it is for or when, and a few that go with any task, such as "certificate".
+ * In a profile of a few words they rarely say what the
+ * person can do: "Youth club member" shares two words with "Write a grant application for the youth club", and
+ * "Grant writing" only one. So a match on nothing else is judged more strictly, but it still counts.
+ * Leave out a word that also names a kind of work: "garden", "health", "hospital", "food", "housing", "music".
+ */
+const SETTING_WORDS = new Set(
+  `
+  school schools primary secondary nursery college university class classes classroom church
+  churches chapel mosque temple synagogue parish village villages town towns city cities street
+  neighborhood neighbourhood estate estuary canal river beach park hall centre center building
+  buildings library libraries museum museums hospice shelter office shop shops store cafe market
+  club clubs charity charities community society group groups committee trustees trustee council
+  board
+
+  child children kid kids boy boys girl girls youth young teenager teenagers student students
+  pupil pupils parent parents mother mothers father fathers family families carer carers
+  pensioner pensioners elderly older adults resident residents neighbor neighbors neighbour
+  neighbours member members guest guests visitor visitors customer customers client clients
+  donor donors supporter supporters leader leaders worker workers staff volunteer volunteers
+  refugee refugees
+
+  spring summer autumn winter january february march april may june july august september
+  october november december christmas easter annual yearly season seasonal holiday holidays
+
+  event events meeting meetings session sessions party wedding concert fair festival exhibition
+  trip trips visit visits lunch dinner
+
+  certificate certificates certified licence license licensed degree diploma qualified
+  qualification
+
+  donated donation donations bank bus page pages
+  `
+    .trim()
+    .split(/\s+/),
+);
+
 function tokenize(text: string): Set<string> {
   const tokens = text
     .toLowerCase()
@@ -117,15 +158,19 @@ function toPieces(text: string): string[][] {
   return pieces;
 }
 
-/** Every run of neighboring pieces that holds at most `maxWords`, and every piece by itself. */
-function toParts(pieces: string[][], maxWords: number): Set<string>[] {
+/**
+ * Every run of neighboring pieces that holds at most `maxWords`, and every piece by itself. A run that starts or
+ * ends with a piece that isn't `useful` is left out: without that piece it says the same in fewer words.
+ */
+function toParts(pieces: string[][], maxWords: number, useful = pieces.map(() => true)): Set<string>[] {
   const parts: Set<string>[] = [];
   for (let from = 0; from < pieces.length; from++) {
+    if (!useful[from]) continue;
     const words = new Set<string>();
     for (let to = from; to < pieces.length; to++) {
       for (const word of pieces[to]!) words.add(word);
       if (to > from && words.size > maxWords) break;
-      parts.push(new Set(words));
+      if (useful[to]) parts.push(new Set(words));
     }
   }
   return parts;
@@ -134,8 +179,16 @@ function toParts(pieces: string[][], maxWords: number): Set<string>[] {
 /** `before` is the score before allowing for a long profile. */
 type Fit = { score: number; before: number };
 
-/** `partsWith` finds the parts that hold a word, so that a long task doesn't mean reading all of it per person. */
-type TaskParts = { all: Set<string>; parts: { words: Set<string>; size: number }[]; partsWith: Map<string, number[]> };
+type TaskParts = {
+  all: Set<string>;
+  title: Set<string>;
+  /** Read for everyone: the whole task, the task without its document, and for a long task the title alone. */
+  main: { words: Set<string>; size: number }[];
+  /** For a long task, the size of its title with each part of the rest. */
+  sizes: number[];
+  /** Which of those parts hold a word that isn't in the title, so that nobody is compared with all of them. */
+  partsWith: Map<string, number[]>;
+};
 
 /**
  * What a profile is compared with: the whole task, the task without the document it came from, and for a
@@ -144,52 +197,72 @@ type TaskParts = { all: Set<string>; parts: { words: Set<string>; size: number }
 function toTaskParts(task: MatchmakingInput["task"]): TaskParts {
   const source = task.rawSourceDocExcerpt ?? "";
   const all = tokenize([task.title, task.description, source].join(" "));
-  const parts = [all, tokenize(`${task.title} ${task.description}`)].map((words) => ({ words, size: words.size }));
+  const title = tokenize(task.title);
+  const main = [all, tokenize(`${task.title} ${task.description}`)].map((words) => ({ words, size: words.size }));
+  const sizes: number[] = [];
+  const partsWith = new Map<string, number[]>();
   if (all.size > TASK_PART_WORDS) {
-    const title = tokenize(task.title);
-    const add = (words: Set<string>) => parts.push({ words, size: Math.max(words.size, TASK_PART_COUNTS_AS) });
-    add(title);
+    main.push({ words: title, size: Math.max(title.size, TASK_PART_COUNTS_AS) });
     for (const part of toParts(toPieces(`${task.description}\n${source}`), TASK_PART_WORDS)) {
-      add(new Set([...Array.from(title), ...Array.from(part)]));
+      const rest = Array.from(part).filter((word) => !title.has(word));
+      for (const word of rest) {
+        const found = partsWith.get(word);
+        if (found) found.push(sizes.length);
+        else partsWith.set(word, [sizes.length]);
+      }
+      sizes.push(Math.max(title.size + rest.length, TASK_PART_COUNTS_AS));
     }
   }
-  const partsWith = new Map<string, number[]>();
-  parts.forEach(({ words }, i) => {
-    words.forEach((word) => {
-      const found = partsWith.get(word);
-      if (found) found.push(i);
-      else partsWith.set(word, [i]);
-    });
-  });
-  return { all, parts, partsWith };
+  return { all, title, main, sizes, partsWith };
 }
 
 /**
  * How well the closest part of a profile fits the closest part of a task: the words they share, out of all the
  * words of both. Looking at parts means that whatever else a profile says can't hide the line that fits.
+ *
+ * "Arabic translator" shares one word with "Translate a health leaflet into Arabic", and as six words that isn't
+ * enough. Judged as the two it is, it would beat people who say more. So a short part that names the work can
+ * reach the limit for asking, but not go above it: they are asked when nobody fits better.
  */
 function closestFit(task: TaskParts, profilePieces: string[][]): Fit {
   // Parts that touch the task with the same words differ only in size, and the smallest fits best.
   const smallest = new Map<string, { shared: string[]; size: number }>();
-  for (const part of toParts(profilePieces, PROFILE_PART_WORDS)) {
+  const useful = profilePieces.map((piece) => piece.some((word) => task.all.has(word)));
+  for (const part of toParts(profilePieces, PROFILE_PART_WORDS, useful)) {
     const shared = Array.from(part).filter((word) => task.all.has(word)).sort();
-    if (shared.length === 0) continue;
     const key = shared.join(" ");
-    const size = Math.max(part.size, PROFILE_PART_COUNTS_AS);
-    if (size < (smallest.get(key)?.size ?? Infinity)) smallest.set(key, { shared, size });
+    if (part.size < (smallest.get(key)?.size ?? Infinity)) smallest.set(key, { shared, size: part.size });
   }
 
   const profileWords = new Set(profilePieces.flat()).size;
+  const smallestTask = Math.min(...task.main.map(({ size }) => size));
+  const inPart = new Uint16Array(task.sizes.length);
   let best: Fit = { score: 0, before: 0 };
-  for (const { shared, size } of Array.from(smallest.values())) {
-    const sharedWith = new Uint16Array(task.parts.length);
-    for (const word of shared) for (const i of task.partsWith.get(word)!) sharedWith[i]! += 1;
-    sharedWith.forEach((both, i) => {
-      const before = both / (task.parts[i]!.size + size - both);
+  // The most shared words first, so that most of the others can be skipped.
+  for (const { shared, size } of Array.from(smallest.values()).sort((a, b) => b.shared.length - a.shared.length)) {
+    const most = shared.length;
+    if (most / (Math.max(smallestTask, most) + size - most) <= best.score) continue;
+
+    const namesWork = shared.some((word) => !SETTING_WORDS.has(word));
+    const compare = (both: number, taskSize: number) => {
+      const asCounted = both / (taskSize + Math.max(size, PROFILE_PART_COUNTS_AS) - both);
+      const asWritten = both / (taskSize + size - both);
+      const before = namesWork ? Math.max(asCounted, Math.min(asWritten, MIN_SCORE)) : asCounted;
       if (before <= best.score) return;
       const score = afterLength(before, both, profileWords);
       if (score > best.score) best = { score, before };
-    });
+    };
+    for (const { words, size: taskSize } of task.main) {
+      compare(shared.filter((word) => words.has(word)).length, taskSize);
+    }
+    if (task.sizes.length === 0) continue;
+    const inTitle = shared.filter((word) => task.title.has(word)).length;
+    const touched = shared.flatMap((word) => task.partsWith.get(word) ?? []);
+    for (const i of touched) inPart[i]! += 1;
+    for (const i of touched) {
+      if (inPart[i]! > 0) compare(inTitle + inPart[i]!, task.sizes[i]!);
+      inPart[i] = 0;
+    }
   }
   return best;
 }

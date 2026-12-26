@@ -82,11 +82,26 @@ test("one word in passing in a very long profile isn't enough", () => {
   assert.equal(run(website, { ana: "I built a website" }).decision, "propose", "a short profile is judged as before");
 });
 
-test("one word on a line of its own counts for no more than one in a sentence", () => {
-  const task = { title: "Rewire the community hall", description: "Replace the fuse box and certify the wiring." };
-  const list = "Plumbing\nWiring\nCooking\nChess\nPottery";
-  assert.equal(score(task, list), score(task, "I did the wiring for a cousin once, badly and slowly"));
-  assert.equal(run(task, { ana: list }).decision, "wait");
+const leaflet = { title: "Translate a health leaflet into Arabic", description: "Two pages about vaccination for new parents." };
+
+test("a profile of two words that names the work is enough to be asked, with a CV too", () => {
+  for (const bio of ["Arabic and French", `Arabic and French\n${cv}`]) {
+    assert.equal(run(leaflet, { ana: bio }).decision, "propose", bio);
+  }
+});
+
+test("but it doesn't come before someone who says more about it", () => {
+  const output = run(leaflet, { short: "Arabic", full: "I translate medical letters and health leaflets from English into Arabic." });
+  assert.equal(output.proposedUserId, "full");
+  assert.equal(output.scores!.short, 0.12, "just enough to be asked when nobody fits better");
+});
+
+test("a few words that only share where a task is or who it's for aren't enough", () => {
+  const task = { title: "Write a grant application for the youth club", description: "The deadline is in April." };
+  for (const bio of ["Youth worker", "Club nights", `Youth worker\n${cv}`]) {
+    assert.equal(run(task, { ana: bio }).decision, "wait", bio);
+  }
+  assert.equal(run(task, { ana: "Grant writing" }).decision, "propose");
 });
 
 test("the notes give the score that counted, and say when length lowered it", () => {

@@ -11,14 +11,17 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - *Counting only how much of the task you cover.* Then nothing you add can hurt. But a made-up person who mentions a bit of everything came first for seven of our 30 examples, and Sourceful got only 15 right.
 - *Letting the length of a profile count for less.* We tried it two ways and got 25 right each time. The translator with a CV still lost to the one who likes Portuguese food.
 - *Looking at the closest part.* This is what we chose. We look for the two or three sentences of your profile that fit the task best, and judge those. Whatever else you've written can't hide them.
+- *When a profile is only a few words.* Our first version was too strict here, and the review caught it: "Arabic translator" was no longer enough to be asked to translate a leaflet into Arabic. Being gentler for everyone let people with a vague line win over people who do the work. So a few words that name the work are now enough to be asked, but not to come before someone who says more. Words for where a task is or who it's for, like "club" or "village", need something beside them.
 - *When two people fit equally well.* A very long profile has a line for nearly everything, so it loses up to a fifth of its score, and a bit more if it shares only one word with the task. That can cost someone with a long CV a close call. If they share more than one word with the task, it's never the reason that nobody is asked.
 
 **What changed.**
 
 - Adding a CV or a link to your profile no longer spoils a good match.
 - A long task, or one that comes with pages of notes, now finds the person it needs. That was one of our known misses.
-- A profile of only one or two words scores a little lower than before.
-- Six new examples check this: one line, the same person with a CV, a long task, a bit of everything, and two where a word in passing isn't enough. Sourceful gets 28 of 30 right, and the other two are still listed as known misses.
+- If your profile is only a few words, you're still asked for the tasks you were asked for before, now also after you add a CV of ordinary length. It can score much lower than before, though, so someone who says more comes first.
+- Asking someone who turns out not to fit happens less often for those short profiles, but it still happens. "Minibus passenger" and "Minibus mechanic" look alike to a matcher that only compares words.
+- We added 66 tasks, each with a short profile that fits and one that doesn't. Everyone who fit and was asked before still is: 53. Of the ones who don't fit, we ask 39, where it was 62.
+- Six new examples check the rest: one line, the same person with a CV, a long task, a bit of everything, and two where a word in passing isn't enough. Sourceful gets 28 of 30 right, and the other two are still listed as known misses.
 
 ## December 26, 2026 · If an offer never went out, you hear about it and can ask again
 
