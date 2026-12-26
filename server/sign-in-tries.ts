@@ -94,6 +94,20 @@ async function tidy(db: Db): Promise<void> {
       for update skip locked)`);
 }
 
+let saidSo = false;
+
+/** The visitor's own address, or nothing where we can't be sure that it's theirs and not one they all share. */
+function visitorOf(req: Request): string | undefined {
+  // The built server is live, and there only Vercel tells us who is asking.
+  const sure = process.env.VERCEL === "1" || process.env.NODE_ENV !== "production";
+  const address = sure ? addressOf(req) : undefined;
+  if (!address && !saidSo) {
+    saidSo = true;
+    console.error("[auth] We can't tell visitors' connections apart, so sign-in tries aren't counted. Check that VERCEL is set.");
+  }
+  return address;
+}
+
 const uncounted = { wait: 0, worked: async () => {} };
 
 /**
@@ -101,9 +115,10 @@ const uncounted = { wait: 0, worked: async () => {} };
  * sign-ins that don't work should count. If we can't count, signing in goes on without it.
  */
 export async function countSignInTry(req: Request, email: string): Promise<typeof uncounted> {
-  const address = addressOf(req);
   // Previews share the live database.
-  if (!address || !mayWrite()) return uncounted;
+  if (!mayWrite()) return uncounted;
+  const address = visitorOf(req);
+  if (!address) return uncounted;
   try {
     const db = getDb();
     if (!db) return uncounted;

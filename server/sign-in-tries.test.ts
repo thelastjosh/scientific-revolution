@@ -27,7 +27,7 @@ const address = (name: string) => `${name}-${run}@example.org`;
 const HOME = "192.0.2.1";
 const LIBRARY = "198.51.100.7";
 /** Only the counts from this file, because others run beside it. */
-const ours = inArray(emailEvents.id, [HOME, LIBRARY].flatMap((from) => [
+const ours = inArray(emailEvents.id, [HOME, LIBRARY, "127.0.0.1"].flatMap((from) => [
   idOf("connection", from),
   ...["ada", "grace", "nobody"].map((name) => idOf("email", address(name), from)),
 ]));
@@ -169,6 +169,33 @@ test("signing in works when we can't count, and on a preview", async (t) => {
     process.env.VERCEL_ENV = "production";
   }
   assert.deepEqual(await counts(), []);
+});
+
+test("when we can't tell visitors apart, nobody waits for someone else, and the log says so once", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const { NODE_ENV } = process.env;
+  delete process.env.VERCEL;
+  process.env.NODE_ENV = "production";
+  try {
+    // Whatever address a request claims.
+    await miss("ada", TRIES_PER_EMAIL + 1);
+    await miss("ada", 1, LIBRARY);
+    assert.equal((await signIn("ada", password)).status, 200);
+    assert.deepEqual(await counts(), []);
+    assert.equal(log.mock.callCount(), 1);
+    const line = String(log.mock.calls[0]!.arguments);
+    assert.match(line, /aren't counted/);
+    for (const secret of [run, HOME, "127.0.0.1"]) assert.ok(!line.includes(secret), secret);
+
+    // On our own machines the connection itself tells us.
+    process.env.NODE_ENV = "test";
+    await miss("ada", TRIES_PER_EMAIL);
+    assert.equal((await signIn("ada", password, LIBRARY)).status, 429);
+  } finally {
+    process.env.VERCEL = "1";
+    if (NODE_ENV === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = NODE_ENV;
+  }
 });
 
 test("addresses of one connection count as one", () => {
