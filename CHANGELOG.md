@@ -8,8 +8,8 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What we weighed.**
 
-- *Counting only how much of the task you cover.* Then nothing you add can hurt. But a very long profile that mentions everything would cover a little of every task, and come first too often.
-- *Letting the length of a profile count for less.* A discount gentle enough for a translator with a CV did little to hold back someone who mentions everything.
+- *Counting only how much of the task you cover.* Then nothing you add can hurt. But a made-up person who mentions a bit of everything came first for seven of our 30 examples, and Sourceful got only 15 right.
+- *Letting the length of a profile count for less.* We tried it two ways and got 25 right each time. The translator with a CV still lost to the one who likes Portuguese food.
 - *Looking at the closest part.* This is what we chose. We look for the two or three sentences of your profile that fit the task best, and judge those. Whatever else you've written can't hide them.
 - *When two people fit equally well.* A very long profile has a line for nearly everything, so it loses up to a fifth of its score, and a bit more if it shares only one word with the task. That can cost someone with a long CV a close call. If they share more than one word with the task, it's never the reason that nobody is asked.
 
