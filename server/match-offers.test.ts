@@ -112,7 +112,7 @@ const read = (token: string) => call("GET", `/api/matchmaking/offer/${token}`);
 const accept = (token: string) => call("POST", `/api/matchmaking/offer/${token}/accept`);
 const decline = (token: string) => call("POST", `/api/matchmaking/offer/${token}/decline`);
 
-/** The email a task's newest offer would have gone out in. */
+/** A task's newest offer, and what we noted about its email. The key to its link is only with the offer itself. */
 async function newestOffer(taskId: string) {
   const [proposal] = await db.select().from(matchmakingProposals)
     .where(eq(matchmakingProposals.taskId, taskId))
@@ -120,10 +120,9 @@ async function newestOffer(taskId: string) {
   const mails = await db.select().from(emailEvents)
     .where(and(eq(emailEvents.emailType, "task_match_offer"), eq(emailEvents.userId, proposal!.candidateUserId)));
   const mail = mails.find((m) => m.payload?.proposalId === proposal!.id)!;
-  const link = new URL(String(mail.payload!.offerPage));
-  assert.equal(link.origin, "https://example.org");
-  assert.match(link.pathname, /^\/match\/offer\/[0-9a-f]{64}$/);
-  return { to: mail.recipient, mailStatus: mail.status, token: link.pathname.split("/").pop()! };
+  assert.match(proposal!.token, /^[0-9a-f]{64}$/);
+  assert.deepEqual(mail.payload, { taskId, proposalId: proposal!.id });
+  return { to: mail.recipient, mailStatus: mail.status, token: proposal!.token };
 }
 
 /** A task that is out with the best match. */

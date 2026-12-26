@@ -2,6 +2,7 @@ import type { MatchmakingProposal, NetworkTask, User } from "@shared/schema";
 import { emailEvents } from "@shared/schema";
 import { sendAppEmail } from "./send-app-email";
 import { escapeHtml, escapeLines } from "./html";
+import { withoutLinks } from "./stored-text";
 import { getEmailProvider } from "./email-provider";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getDb } from "../db";
@@ -52,7 +53,8 @@ async function logEmailEvent(input: {
       recipient: input.recipient,
       subject: input.subject,
       status: input.status,
-      errorMessage: input.errorMessage ?? null,
+      // The mail service words this, and may repeat what we sent.
+      errorMessage: input.errorMessage ? withoutLinks(input.errorMessage) : null,
       payload: input.payload ?? null,
     });
   } catch {
@@ -80,7 +82,7 @@ export async function sendTaskMatchOfferEmail(input: {
       subject,
       status: "skipped",
       errorMessage: "MATCHMAKER_SKIP_EMAIL or dev without email provider",
-      payload: { taskId: task.id, proposalId: proposal.id, ...urls },
+      payload: { taskId: task.id, proposalId: proposal.id },
     });
     return { ok: true, skipped: true };
   }
@@ -153,7 +155,7 @@ export async function sendTaskMatchOfferEmail(input: {
         taskId: task.id,
         actorExternalHandle: to,
         body: `Match offer: ${task.title}`,
-        payload: { outboundId, provider, proposalId: proposal.id, ...urls },
+        payload: { outboundId, provider, proposalId: proposal.id },
       });
     }
 
