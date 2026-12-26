@@ -25,9 +25,9 @@ export function useFellowshipList({
 }) {
   const [known, setKnown] = useState<Known | null>(null);
   const [declinedBy, setDeclinedBy] = useState<string | null>(null);
-  const [joining, setJoining] = useState(false);
+  const [busy, setBusy] = useState<"joining" | "declining" | null>(null);
   const [problem, setProblem] = useState<{ userId: string; text: string } | null>(null);
-  const joiningRef = useRef(false);
+  const busyRef = useRef(false);
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
 
@@ -48,10 +48,29 @@ export function useFellowshipList({
     if (asking && userId) void check();
   }, [asking, userId, check]);
 
+  const onList = known && known.userId === userId ? known.onList : null;
+
+  // They may have said yes in another tab.
+  const mayChange = asking && Boolean(userId) && onList !== true;
+  useEffect(() => {
+    if (!mayChange) return;
+    const checkIfVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    window.addEventListener("focus", checkIfVisible);
+    window.addEventListener("pageshow", checkIfVisible);
+    document.addEventListener("visibilitychange", checkIfVisible);
+    return () => {
+      window.removeEventListener("focus", checkIfVisible);
+      window.removeEventListener("pageshow", checkIfVisible);
+      document.removeEventListener("visibilitychange", checkIfVisible);
+    };
+  }, [mayChange, check]);
+
   const join = async () => {
-    if (!userId || joiningRef.current) return;
-    joiningRef.current = true;
-    setJoining(true);
+    if (!userId || busyRef.current) return;
+    busyRef.current = true;
+    setBusy("joining");
     setProblem(null);
     try {
       const before = await fellowshipStanding().catch(() => null);
@@ -73,24 +92,40 @@ export function useFellowshipList({
       // They may have been signed out. Then the page asks them to sign in again.
       await refresh();
     } finally {
-      joiningRef.current = false;
-      setJoining(false);
+      busyRef.current = false;
+      setBusy(null);
     }
   };
 
-  const onList = known && known.userId === userId ? known.onList : null;
+  /** Checks first: what we say after a no has to hold for someone who said yes elsewhere. */
+  const decline = async () => {
+    if (!userId || busyRef.current) return;
+    busyRef.current = true;
+    setBusy("declining");
+    setProblem(null);
+    try {
+      const standing = await fellowshipStanding().catch(() => null);
+      if (standing && standing.id !== userId) {
+        await refresh();
+        return;
+      }
+      learn({ userId, onList: standing ? standing.onList : "unchecked" });
+      setDeclinedBy(userId);
+    } finally {
+      busyRef.current = false;
+      setBusy(null);
+    }
+  };
+
   return {
     /** Null while we don't know yet. */
     onList,
     declined: Boolean(userId) && declinedBy === userId,
-    joining,
+    busy,
     problem: problem?.userId === userId ? problem.text : null,
     check,
     join: () => void join(),
-    decline: () => {
-      setProblem(null);
-      setDeclinedBy(userId);
-    },
+    decline: () => void decline(),
     askAgain: useCallback(() => {
       setProblem(null);
       setDeclinedBy(null);

@@ -144,6 +144,12 @@ export const FELLOWSHIP_INVITE = {
 /** What `FellowshipPerson` gives the reviewers, in words for the person. Keep the two in step. */
 const REVIEWERS_READ = "the fellowship's reviewers can read your name, email address and the start of your profile";
 export const FELLOWSHIP_REVIEWERS_READ = `${REVIEWERS_READ}.`;
+/**
+ * The fellowship's invites do this too, so whoever is about to use one reads it first. Which messages those are
+ * follows from `resolveOrganizationIdForTask` (server/task-organization.ts).
+ */
+export const FELLOWSHIP_MEMBERSHIP =
+  "You also become a member of Public AI on Sourceful, so it can read messages about tasks you own, unless they belong to another organization.";
 /** For someone an agent introduced. */
 export const FELLOWSHIP_REVIEWERS_READ_INTRODUCED = `${REVIEWERS_READ}, and see that an AI agent introduced you.`;
 

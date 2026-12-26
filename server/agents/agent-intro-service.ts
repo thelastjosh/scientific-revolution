@@ -14,7 +14,7 @@
  */
 import { and, count, eq, gte, like } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { FELLOWSHIP_INVITE, FELLOWSHIP_REVIEWERS_READ_INTRODUCED } from "@shared/fellowship-pilot";
+import { FELLOWSHIP_INVITE, FELLOWSHIP_MEMBERSHIP, FELLOWSHIP_REVIEWERS_READ_INTRODUCED } from "@shared/fellowship-pilot";
 import { emailEvents, onboardingInvites, organizations } from "@shared/schema";
 import {
   AGENT_INTRO_LINK_DAYS,
@@ -120,7 +120,7 @@ async function sendPersonEmail(input: AgentIntroInput, token: string, expiresAt:
   // Only fixed text, the person's first name and the agent's name go in the
   // email; the agent's notes stay with the invite until the person opens it.
   const replyNote = replyTo ? "You can also reply here to tell us your story." : "";
-  const readers = fellowship ? `If you create an account or log in through your link, ${FELLOWSHIP_REVIEWERS_READ_INTRODUCED}` : "";
+  const readers = fellowship ? `If you create an account or log in through your link, ${FELLOWSHIP_REVIEWERS_READ_INTRODUCED} ${FELLOWSHIP_MEMBERSHIP}` : "";
   const html = `
     <p>Hi ${first},</p>
     <p>An AI agent called <b>${agent}</b> told us it's helping you, and shared a few notes about you${

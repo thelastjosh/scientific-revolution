@@ -11,6 +11,7 @@ import { evaluateInviteValidity } from "./invite-lifecycle-service";
 import type { OnboardingInvite } from "@shared/schema";
 import {
   FELLOWSHIP_INVITE,
+  FELLOWSHIP_MEMBERSHIP,
   FELLOWSHIP_REVIEWERS_READ,
   FELLOWSHIP_REVIEWERS_READ_INTRODUCED,
 } from "@shared/fellowship-pilot";
@@ -44,7 +45,9 @@ function whoWillRead(invite: OnboardingInvite): string | null {
     : invite.token === FELLOWSHIP_INVITE.token
       ? FELLOWSHIP_REVIEWERS_READ
       : null;
-  return readers && `If you create an account or log in here, ${readers}`;
+  if (!readers) return null;
+  const membership = invite.organizationId === FELLOWSHIP_INVITE.organizationId ? ` ${FELLOWSHIP_MEMBERSHIP}` : "";
+  return `If you create an account or log in here, ${readers}${membership}`;
 }
 
 /** What the page shows of an invite. Add a field here only when the page needs it. */

@@ -829,15 +829,22 @@ export function HomeChatPanel({
     }
   }, [profileQuestion, stillSaving]);
 
+  // The box says whether the reviewers can read it, and they may have joined in another tab.
+  const boxOpen = Boolean(aboutYou && !aboutYou.answer);
+  const checkList = fellowshipList.check;
+  useEffect(() => {
+    if (boxOpen && forFellowship && userIdRef.current) void checkList();
+  }, [boxOpen, forFellowship, checkList]);
+
   const listView = ((): FellowshipListView | null => {
     if (!ready || !forFellowship) return null;
     if (!userId) return inviteProfile?.whoWillRead ? { kind: "beforehand", text: inviteProfile.whoWillRead } : null;
-    if (fellowshipList.onList === true) return { kind: "on the list" };
+    if (fellowshipList.onList === true) return { kind: "on the list", saidNo: fellowshipList.declined };
     // The note about the invite says that it doesn't work, so there is nothing to join.
     if (stands === "no" || fellowshipList.onList === null) return null;
-    if (fellowshipList.onList === "unchecked") return { kind: "unchecked" };
+    if (fellowshipList.onList === "unchecked") return { kind: "unchecked", saidNo: fellowshipList.declined };
     if (fellowshipList.declined) return { kind: "declined" };
-    return { kind: listWaits && !listNow && !fellowshipList.joining ? "later" : "question" };
+    return { kind: listWaits && !listNow && !fellowshipList.busy ? "later" : "question" };
   })();
   const listKind = listView?.kind;
 
@@ -1274,7 +1281,7 @@ export function HomeChatPanel({
     {listView ? (
       <FellowshipListNote
         view={listView}
-        joining={fellowshipList.joining}
+        busy={fellowshipList.busy}
         problem={fellowshipList.problem}
         textRef={listWordsRef}
         onJoin={fellowshipList.join}

@@ -146,10 +146,12 @@ test("someone introduced for the fellowship is told who reads their profile, the
   const { invite, email } = await introduce("ana", FELLOWSHIP_INVITE.token);
   for (const body of [email.html, email.text]) {
     assert.match(body, readers);
+    assert.match(body, /introduced you\. You also become a member of Public AI on Sourceful/);
     assert.ok(body.search(readers) < body.indexOf(`invite=${invite.token}`), "before they start");
     assert.match(body, /If you don't respond, nothing happens and nothing is shared with anyone\./);
   }
   await assertTold(invite.token);
+  assert.match(await card(invite.token, "register"), /introduced you\. You also become a member of Public AI on Sourceful/);
   assert.deepEqual(await listed("ana"), [], "not before they have an account");
 
   const { id } = await join("ana", invite.token);
@@ -183,7 +185,7 @@ test("the ways an agent writes the fellowship all count, and logging in through 
 });
 
 test("the fellowship's own invite says who reads a profile too, without the part about agents", async () => {
-  await assertTold(FELLOWSHIP_INVITE.token, /can read your name, email address and the start of your profile\.</);
+  await assertTold(FELLOWSHIP_INVITE.token, /can read your name, email address and the start of your profile\. You also become a member of Public AI on Sourceful, so it can read messages about tasks you own, unless they belong to another organization\.</);
 });
 
 test("someone signed in joins the list with a yes, once, and is told where they stand", async () => {

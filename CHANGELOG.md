@@ -18,6 +18,8 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - If you're signed in and not on the list, the fellowship page asks if you want to join it, and says what the reviewers can read. If you're on it, also through an agent's introduction, it says so and doesn't ask.
 - If joining didn't work, the page tells you, and you can try again.
 - Anyone who creates an account or logs in there reads the same words first, at the top of the page and right above the button.
+- Joining also makes you a member of Public AI on Sourceful, through an agent's introduction too. That isn't new, but now you read it first, with what it means for tasks you own.
+- With the page open in two tabs, both end up saying the same.
 - "Sourceful" and "Logout" on the fellowship page start over on that page.
 - Once you've joined, we tell you that you're on the list and can still add to your profile. Everyone else reads that we'll email them if a task fits their profile. Before, we promised everyone a task.
 - The box for the text about you, the help beside profile.md and the interviewer say how someone gets on the list, and who can read what.
