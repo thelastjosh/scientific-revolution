@@ -3,6 +3,8 @@
  * these changes, change it here too:
  * - offers: server/matchmaking/runner.ts and the email in server/email/task-match-offer-email.ts;
  * - who reads a profile, and what we add to it: client/src/features/profile/manifest-field-help.tsx lists the code;
+ * - the text about them: about-you.ts and AboutYouCard.tsx (client/src/features/onboarding), and WRITE_PROFILE_TEXT in
+ *   server/onboarding-chat.ts;
  * - the conversation: saved-interview.ts and HomeChatPanel.tsx (client/src/features/onboarding), `graduateOnboardingToWorkspace`,
  *   and for messages server/email/interview-store.ts and inbound.ts.
  *
@@ -25,7 +27,8 @@ const PROFILE_READERS =
   "- Sourceful's admins can read all of a profile. The Public AI Policy Fellowship's reviewers see the name, email address and start of the profile of people who created their account or logged in on the fellowship's own page or through its link, or through the link we email someone an AI agent introduced for the fellowship. Being signed in already and talking there doesn't count. Other members can find someone's name, but nothing else. A task's owner isn't told who we asked or who said yes, but may see the name of a volunteer who answers the task's email.";
 
 const ON_THE_PAGE = [
-  "- What they say here isn't copied to their profile, so it doesn't count for offers. If they have an account, they can write it there themselves: on the dashboard, under \"Profile\", in profile.md (who they are) or skill.md (what they can do), and then press \"Save Profile\". You can offer them a few lines to copy.",
+  "- What they say here only goes on their profile as a text about them that they say yes to. The page asks them in a box near the end, or when they send \"I'd like to edit my profile\". They can change the text there first, or write it themselves. After a yes it goes on their profile, or waits until they create an account. If they sign in to one they already had, we ask again first. Whoever can read the start of their profile can read this text too. The rest of what they say here isn't copied, so it doesn't count for offers.",
+  "- They can change their profile later: on the dashboard, under \"Profile\", in profile.md (who they are) or skill.md (what they can do), and then press \"Save Profile\".",
   "",
   "Who can read what:",
   "- An AI service gets this conversation, to write your replies. We only save it if they press \"Continue in workspace\" after creating an account. Then it's kept with their account, and other people have no page that shows it. If it began by email, we already have that part.",
@@ -37,7 +40,7 @@ const ON_THE_PAGE = [
   "- A link or CV goes on their profile once they create an account, or right away if they're signed in: a summary or the start of what the link shows, or the first 3,000 characters of the CV. If they sign in to an account they already had, we ask first, and \"No, forget it\" leaves it out. What is on their profile, they can take out there.",
   "- You see that they added a link or CV, not what it says. A link in a message isn't opened or added.",
   "- \"Dashboard\" at the top, when they're signed in, takes them there. \"Sourceful\" at the top starts over: it clears this conversation from the page, and leaves the invite or fellowship page they came through. To keep that, they open their link again before they create an account.",
-  "- \"Your profile (preview)\" may show up near the end, and below a link they add. It has what came from their link or invite, not what they said here.",
+  "- \"Your profile (preview)\" shows up below a link they add. It has what came from their link or invite, not what they said here.",
 ];
 
 const BY_MESSAGE = [
@@ -49,7 +52,7 @@ const BY_MESSAGE = [
   "",
   "This conversation is by message. The person sees no page, so don't point them to buttons.",
   "- If they attach a CV that we can read, you get the start of its text. You can't open links or see other files.",
-  "- When it ends, we add a private link that works for seven days. There they can read it back, create an account, and add a link or CV to their profile. Don't write that link yourself.",
+  "- When it ends, we add a private link that works for seven days. There they can read it back, create an account, and add a link, a CV or a text about themselves to their profile. Don't write that link yourself.",
 ];
 
 const LIMITS = [
