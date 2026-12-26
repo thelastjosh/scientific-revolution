@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import http, { type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
@@ -215,6 +216,13 @@ test("CVs are still read when the reader can't start", async (t) => {
   assert.equal((await read("cv.docx", docx(words))).summary, words);
   await assert.rejects(read("cv.docx", "PK not a zip"), { status: 400, message: CV_UNREADABLE_DOCX });
   assert.match(String(errors.mock.calls[0]!.arguments), /reader didn't start/);
+});
+
+test("the live site gets the file that the PDF library loads while reading", () => {
+  const { functions } = JSON.parse(readFileSync("vercel.json", "utf8"));
+  const file = functions["api/index.js"].includeFiles;
+  assert.match(file, /\/pdf\.worker\.mjs$/);
+  assert.ok(existsSync(file), `${file} is gone, so PDFs can't be read on the live site`);
 });
 
 test("one person can add plenty of files and links, but not without end", () => {
