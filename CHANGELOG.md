@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · The dashboard, by ear and in high contrast
+
+**Where it came from.** The review of "Every field on the dashboard has a name" found three small things left over for people who use a screen reader or high contrast mode.
+
+**What we weighed.**
+
+- *Telling found tasks apart.* We could have put the task's name into every field, as in "Title of Book the hall". That gets long, and you'd hear it again at each field. Grouping the fields under the task's name lets your screen reader say it when you arrive.
+- *High contrast.* That mode takes away soft outlines and background colors, which is how we showed where you are. We could have changed the look for everyone. Instead we draw a solid outline only when high contrast is on.
+
+**What changed.**
+
+- When several found tasks are open for editing, a screen reader can say which task a "Title" or "Description" belongs to.
+- In high contrast mode, you can see which field or button you're on. The pane you have open and the task you picked get a thicker border.
+- The button that closes a small pop-up message is now called "Close". It had no name before.
+- Without high contrast, everything looks the same.
+
 ## December 26, 2026 · Your time off isn't a task
 
 **Where it came from.** The review of "you need to" and "Ana said she will" (how we find tasks in notes you paste) turned up two lines that still came back as tasks: "Ana said she will take some time off to rest" and "start work on the 3rd of May". The same list of gaps had "you must ...", which we didn't read at all.
