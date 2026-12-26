@@ -40,7 +40,6 @@ export type AdminSummary = {
   surveys: Array<Record<string, unknown>>;
   channelCredentials: AdminChannelCredentialSafe[];
   contextEntries: Array<Record<string, unknown>>;
-  adminEvents: Array<Record<string, unknown>>;
 };
 
 export async function fetchAdminSummary(): Promise<AdminSummary> {

@@ -39,7 +39,7 @@ import {
 } from "./workspace-chat-service";
 import { draftFromDocument } from "./task-extraction";
 import { isAdminUser, requireRole } from "./admin-access";
-import { listRecentAdminEvents, recordChange, recordRead } from "./admin-events";
+import { recordChange, recordRead } from "./admin-events";
 import { safe } from "./auth-middleware";
 import {
   createInvite,
@@ -60,6 +60,7 @@ import { registerNetworkRoutes } from "./network-routes";
 import { registerAgentOfferRoutes } from "./agent-offer-routes";
 import { stopOfferIfOver } from "./agent-offer-service";
 import { registerMatchmakingRoutes } from "./routes/matchmaking-routes";
+import { registerRecordRoutes } from "./routes/record-routes";
 import { registerRoleRoutes } from "./routes/role-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
 import { registerAgentRoutes } from "./routes/agent-routes";
@@ -715,13 +716,12 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.get("/api/admin/summary", requireRole("admin"), async (req: Request, res: Response) => {
     const db = getDb();
     if (!db) return res.status(503).json({ message: "Database is not configured" });
-    const [usersRows, taskRows, surveyRows, credsRows, ctxRows, eventRows] = await Promise.all([
+    const [usersRows, taskRows, surveyRows, credsRows, ctxRows] = await Promise.all([
       db.select().from(users).orderBy(asc(users.createdAt)),
       db.select().from(networkTasks).orderBy(asc(networkTasks.createdAt)),
       db.select().from(postTaskSurveys).orderBy(asc(postTaskSurveys.createdAt)),
       db.select().from(channelCredentials).orderBy(asc(channelCredentials.createdAt)),
       db.select().from(userContextEntries).orderBy(asc(userContextEntries.createdAt)),
-      listRecentAdminEvents(),
     ]);
     await recordRead(req.userId, "member_summary_read");
     const credsSafe = credsRows.map((c) => ({
@@ -769,7 +769,6 @@ export async function registerRoutes(app: Express): Promise<void> {
       surveys: surveyRows,
       channelCredentials: credsSafe,
       contextEntries: ctxRows,
-      adminEvents: eventRows,
     });
   });
 
@@ -875,6 +874,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   }));
 
   registerRoleRoutes(app);
+  registerRecordRoutes(app);
   registerConnectorRoutes(app);
   registerNetworkRoutes(app);
   registerAgentOfferRoutes(app);

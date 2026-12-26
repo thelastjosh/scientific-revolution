@@ -1,8 +1,10 @@
 /** A record of what admins and reviewers do, kept in admin_events. */
-import { desc, eq } from "drizzle-orm";
-import { adminEvents } from "@shared/schema";
+import { desc, eq, sql } from "drizzle-orm";
+import { adminEvents, type AdminEvent } from "@shared/schema";
 import { getDb, mayWrite } from "./db";
 import { ForThePerson } from "./errors";
+
+type Db = NonNullable<ReturnType<typeof getDb>>;
 
 /** Who, what and which one. Never contact details, message text, notes or secrets. */
 type AdminAction = {
@@ -73,9 +75,22 @@ export async function recordRead(actorUserId: string | undefined, eventType: str
   }
 }
 
-/** The newest events, newest first. */
-export async function listRecentAdminEvents(limit = 200) {
-  const db = getDb();
-  if (!db) return [];
-  return db.select().from(adminEvents).orderBy(desc(adminEvents.createdAt)).limit(limit);
+/**
+ * Newest first, a page at a time: `before` is the ID of the last one already shown. Gives nothing if
+ * that one isn't there. The database compares the times, because it keeps them finer than a Date does.
+ */
+export async function listAdminEvents(db: Db, limit: number, before?: string): Promise<AdminEvent[] | null> {
+  if (before) {
+    const [last] = await db.select({ id: adminEvents.id }).from(adminEvents).where(eq(adminEvents.id, before));
+    if (!last) return null;
+  }
+  return db
+    .select()
+    .from(adminEvents)
+    .where(before
+      ? sql`(${adminEvents.createdAt}, ${adminEvents.id}) <
+          (select last.created_at, last.id from ${adminEvents} last where last.id = ${before})`
+      : undefined)
+    .orderBy(desc(adminEvents.createdAt), desc(adminEvents.id))
+    .limit(limit);
 }
