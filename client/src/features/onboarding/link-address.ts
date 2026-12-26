@@ -8,6 +8,14 @@ function pageAt(address: string): URL | null {
   }
 }
 
+/** What someone typed as a link, with "https://" in front if they left it off. Null when it can't be one. */
+export function usableLink(typed: string): string | null {
+  const page = pageAt(typed.trim());
+  // Every public site has a dot in its name. With a name before an "@", it's an email address.
+  if (!page || !/[^.]\.[^.]/.test(page.hostname) || page.username || page.password) return null;
+  return /^https?:\/\//i.test(typed.trim()) ? typed.trim() : `https://${typed.trim()}`;
+}
+
 const withoutWww = (host: string) => host.toLowerCase().replace(/^www\./, "");
 
 function pathOf(url: URL): string {

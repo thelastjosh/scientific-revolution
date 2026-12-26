@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
+import { getRounds } from "bcryptjs";
 import { eq, like } from "drizzle-orm";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
@@ -11,6 +12,8 @@ assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local d
 Object.assign(process.env, { HUMAN_CHECK: "off", SESSION_SECRET: randomBytes(32).toString("hex") });
 
 const { createApp } = await import("./app");
+const { hashPassword } = await import("./auth");
+const { NOBODYS_HASH } = await import("./auth-routes");
 const { getDb } = await import("./db");
 const { networkTasks, users } = await import("@shared/schema");
 const { fetchMe, login, register } = await import("../client/src/lib/auth-api");
@@ -108,9 +111,29 @@ test("making an account says what to fix", async () => {
     says("Password is too long. Keep it to 128 characters or fewer. First name is too long. Keep it to 50 characters or fewer."),
   );
   await assert.rejects(login("al@example", "whatever"), says("Check your email address."));
-  // Written for the person already.
-  await assert.rejects(login(amara.email, "wrong password"), says("Invalid credentials"));
   await assert.rejects(register(amara), /^Error: We can't create a new account with that email\./);
+});
+
+test("a sign-in that doesn't work says what to check, the same for every address", async () => {
+  const refused = says(
+    "That email and password don't go together. Check both for typing mistakes, then try again. If you don't have an account yet, you can create one.",
+  );
+  await assert.rejects(login(amara.email, "wrong password"), refused);
+  await assert.rejects(login(`nobody-${run}@example.org`, "wrong password"), refused);
+  assert.equal(NOBODYS_HASH.length, 60);
+  assert.equal(getRounds(NOBODYS_HASH), getRounds(await hashPassword("anything")));
+
+  const mine = eq(users.email, amara.email);
+  const [{ passwordHash }] = await db.select().from(users).where(mine);
+  try {
+    for (const stored of ["", "!", password, `${passwordHash}a`, NOBODYS_HASH]) {
+      await db.update(users).set({ passwordHash: stored }).where(mine);
+      await assert.rejects(login(amara.email, password), refused);
+    }
+  } finally {
+    await db.update(users).set({ passwordHash }).where(mine);
+  }
+  assert.equal((await login(amara.email, password)).user.email, amara.email);
 });
 
 test("a chat message or a document says what to fix", async () => {

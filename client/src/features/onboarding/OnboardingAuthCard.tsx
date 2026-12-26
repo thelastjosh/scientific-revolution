@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
+import { AuthError } from "@/features/auth/AuthError";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -59,6 +60,12 @@ export function OnboardingAuthCard({
   const isInviteEmailLocked =
     inviteEmailFixed && Boolean(inviteProfile?.email?.trim()) && registerEmail === inviteProfile?.email;
 
+  function changeTab(next: string) {
+    setTab(next as "login" | "register");
+    // It was about the other form.
+    setSubmitError(null);
+  }
+
   async function submitLogin(e: FormEvent) {
     e.preventDefault();
     setSubmitError(null);
@@ -101,7 +108,7 @@ export function OnboardingAuthCard({
       <p className="text-xs uppercase tracking-widest text-muted-foreground">
         Account access
       </p>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "register")}>
+      <Tabs value={tab} onValueChange={changeTab}>
         <TabsList className="grid h-auto min-h-9 w-full grid-cols-[repeat(auto-fit,minmax(min(8.75rem,100%),1fr))]">
           <TabsTrigger value="login" className="whitespace-normal px-2">Login</TabsTrigger>
           <TabsTrigger value="register" className="whitespace-normal px-2">Create account</TabsTrigger>
@@ -222,14 +229,10 @@ export function OnboardingAuthCard({
           ) : null}
         </TabsContent>
       </Tabs>
-      {submitError ? (
-        <p
-          role="alert"
-          className="text-xs text-destructive border border-destructive/40 bg-destructive/10 px-2 py-1.5"
-        >
-          {submitError}
-        </p>
-      ) : null}
+      <AuthError
+        message={submitError}
+        className="text-xs font-normal rounded-none border-destructive/40 px-2 py-1.5"
+      />
     </div>
   );
 }
