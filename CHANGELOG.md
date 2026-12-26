@@ -2,6 +2,14 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · The old dossier page opens your dashboard
+
+**Where it came from.** Reading through the code, we found a page that nothing links to any more. It said "Task execution moved off-platform", which wouldn't mean much to anyone who landed on it.
+
+**What we weighed.** We could have removed the address along with the page. But someone may still have it bookmarked, and "page not found" is no help to them.
+
+**What changed.** The page is gone. An old link to it now opens your dashboard. If you aren't signed in, you're asked to sign in first, and then you go on to the dashboard.
+
 ## December 26, 2026 · A fresh page when you sign in or out
 
 **Where it came from.** Going over what happens on the page around signing in and out.
