@@ -29,6 +29,7 @@ const { createApp } = await import("./app");
 const { getDb } = await import("./db");
 const { hashPassword } = await import("./auth");
 const { applyInboundTaskEmailReply } = await import("./email/apply-inbound-task-email");
+const { appendCommunicationEvent } = await import("./network-communication-service");
 const { encodeTaskEmailRouteToken } = await import("./task-email-route-token");
 const {
   communicationEvents, networkSensitiveApprovals, networkTasks, organizationAgents,
@@ -367,6 +368,102 @@ test("an event sent twice is stored once, and the answer says so", async () => {
   assert.deepEqual(replies.map((r) => r.status).sort(), [200, 200, 200, 201]);
   assert.equal(new Set(replies.map((r) => r.json.id)).size, 1);
   assert.equal((await eventsOf(org)).length, 2);
+});
+
+test("an agent's references are kept, apart from the kind only the server writes", async () => {
+  const org = await newOrg();
+  const sync = (externalRefs: object[]) => send("POST /internal/network/task-sync", org, {
+    body: { organizationId: org.id, traceId: unique(), taskId: org.taskId, externalRefs },
+  });
+  const theirs = [
+    { system: "telegram", id: "123" }, { system: "openclaw", id: "handoff:1" }, { system: "resend", id: "message-1" },
+    { system: "crm", id: "inbound:7" },
+  ];
+  const ours = ["resend", "agentmail", "telegram"].flatMap((system) => ["handoff", "inbound"].flatMap((kind) => [
+    { system, id: `${kind}:1` }, { system: `${system}:${kind}`, id: "1" },
+  ]));
+  const r = await sync([...ours, ...theirs]);
+  assert.deepEqual([r.status, r.json], [200, { ok: true, taskId: org.taskId }]);
+  assert.deepEqual((await stored(org)).task!.externalRefs, theirs);
+
+  // What the server noted earlier stays.
+  const noted = ours.filter((ref) => !ref.system.includes(":"));
+  await db.update(networkTasks).set({ externalRefs: noted }).where(eq(networkTasks.id, org.taskId));
+  assert.equal((await sync([ours[0]!, theirs[0]!])).status, 200);
+  assert.deepEqual((await stored(org)).task!.externalRefs, [...noted, theirs[0]]);
+});
+
+test("an agent's event names a task only when its organization has that task", async () => {
+  const [ours, theirs] = [await newOrg(), await newOrg()];
+  const [loose, elsewhere] = [`T-${unique()}`, `T-${unique()}`];
+  // A task without an organization counts for the first one its owner is in, which is the owner's oldest.
+  const [owner] = await db.insert(users).values({
+    email: address("owner"), passwordHash: "none", firstName: "Ola", lastName: "Owner",
+  }).returning();
+  await db.insert(organizationMembers).values([
+    { organizationId: ours.id, userId: owner!.id, createdAt: new Date(Date.now() - minute) },
+    { organizationId: theirs.id, userId: owner!.id, createdAt: new Date() },
+  ]);
+  await db.insert(networkTasks).values([
+    { id: loose, ownerUserId: owner!.id, title: "Task", description: "Task" },
+    { id: elsewhere, organizationId: theirs.id, ownerUserId: owner!.id, title: "Task", description: "Task" },
+  ]);
+  try {
+    for (const [taskId, kept] of [
+      [ours.taskId, ours.taskId], [loose, loose], [theirs.taskId, null], [elsewhere, null], ["T-none", null], [null, null],
+    ]) {
+      const r = await send("POST /internal/network/append-event", ours, { body: { ...event(ours), taskId } });
+      assert.deepEqual([r.status, r.json.duplicate], [201, false], String(taskId));
+      const [line] = await db.select().from(communicationEvents).where(eq(communicationEvents.id, r.json.id));
+      assert.deepEqual([line!.taskId, line!.body], [kept, "Hello"], String(taskId));
+    }
+  } finally {
+    await db.delete(users).where(eq(users.id, owner!.id));
+  }
+});
+
+test("each organization's agent has its own event keys", async () => {
+  const [ours, theirs] = [await newOrg(), await newOrg()];
+  const route = "POST /internal/network/append-event";
+  const dedupeKey = `telegram:handoff:${unique()}`;
+  const first = await send(route, ours, { body: { ...event(ours), dedupeKey } });
+  const second = await send(route, theirs, { body: { ...event(theirs), dedupeKey } });
+  assert.deepEqual([first.status, second.status], [201, 201]);
+  assert.notEqual(first.json.id, second.json.id);
+
+  const line = {
+    organizationId: ours.id, traceId: `handoff-${unique()}`, dedupeKey, direction: "outbound" as const,
+    channel: "telegram", threadKey: "telegram:1:2", taskId: ours.taskId, body: "Handoff: Task", ownHandoff: true as const,
+  };
+  const own = await appendCommunicationEvent(line);
+  assert.equal(own.duplicate, false);
+  // The same line again is fine. Another one under that key isn't, and whoever wrote it hears so.
+  assert.deepEqual(await appendCommunicationEvent(line), { event: own.event, duplicate: true });
+  for (const other of [{ threadKey: "telegram:3:2" }, { taskId: theirs.taskId }, { organizationId: theirs.id }]) {
+    await assert.rejects(appendCommunicationEvent({ ...line, ...other }), { code: "line_key_taken" });
+  }
+
+  // A line saved the earlier way, with the key as it came, is still recognized.
+  const body = event(ours);
+  const [earlier] = await db.insert(communicationEvents).values({
+    ...body, dedupeKey: body.dedupeKey, occurredAt: new Date(),
+  }).returning();
+  const again = await send(route, ours, { body });
+  assert.deepEqual([again.status, again.json], [200, { id: earlier!.id, duplicate: true }]);
+  await assert.rejects(appendCommunicationEvent({
+    ...line, dedupeKey: body.dedupeKey, threadKey: body.threadKey,
+  }), { code: "line_key_taken" });
+});
+
+test("the message log calls an agent's lines messages, whatever they are named", async () => {
+  const org = await newOrg();
+  for (const direction of ["inbound", "outbound"]) {
+    await send("POST /internal/network/append-event", org, {
+      body: { ...event(org), direction, traceId: `handoff-${unique()}`, threadKey: `match-offer:${unique()}` },
+    });
+  }
+  const r = await call("GET", `/api/org/${org.id}/network-events`, coordinator);
+  assert.deepEqual(JSON.parse(r.body).events.map((e: { body: string }) => e.body).sort(), ["Message received", "Message sent"]);
 });
 
 test("a dispatch goes to that organization's own agent, signed", async () => {
