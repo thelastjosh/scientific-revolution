@@ -2,6 +2,21 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A task remembers every message we sent for it
+
+**Where it came from.** Reading the code behind "Your links stay in your email", just below. A task can go out by email and on Telegram at the same time. The Telegram step then saved an older copy of the task's history, and the note about the email was gone.
+
+**What we weighed.**
+
+- *Passing the newer copy along.* That would have fixed these two steps, but anything else noted while a message was on its way would still be lost. So each step now adds its own line to what is there, and never saves the whole list again.
+- *The same habit elsewhere.* We looked at everything that writes to a task's history or references. Two more places saved an old copy: references sent by an organization's agent, and starting the matching demo over. Both are fixed too.
+
+**What changed.**
+
+- A task that goes out by email and on Telegram keeps a note of both.
+- When someone answers the email, their answer joins the task.
+- Putting a task back to draft and opening it again doesn't send the same messages twice.
+
 ## December 26, 2026 · Your links stay in your email
 
 **Where it came from.** Reviewing "Whose reply is it?", a few entries below. We asked what our own notes about an email need to say, once it has gone out or a reply has come in.
