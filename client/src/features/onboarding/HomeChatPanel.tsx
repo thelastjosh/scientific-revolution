@@ -108,7 +108,7 @@ export function HomeChatPanel({
 }: HomeChatPanelProps) {
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
-  const { user, loading: authLoading, known: authKnown, login, register, logout } = useAuth();
+  const { user, loading: authLoading, known: authKnown, away, refresh, login, register, logout } = useAuth();
   const userId = user?.id ?? null;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const inviteKey = inviteToken ?? "";
@@ -167,6 +167,8 @@ export function HomeChatPanel({
   const scrollRaf = useRef<number>(0);
   /** Messages that were already here when the page loaded: shown at once, not typed out. */
   const restoredIdsRef = useRef<Set<string>>(new Set());
+  /** Who the saved copy was looked up for. */
+  const restoredForRef = useRef<string | null | undefined>(undefined);
   /** Goes up when a conversation ends, so a late answer can't land in the next one. */
   const conversationRef = useRef(0);
   /** Links and CVs that aren't on the person's profile yet. */
@@ -282,6 +284,7 @@ export function HomeChatPanel({
   // Pick up where this person left off, once we know who they are.
   useEffect(() => {
     if (authLoading || ready || bootstrapped?.inviteKey !== inviteKey) return;
+    restoredForRef.current = authKnown ? userId : undefined;
     const emailed = bootstrapped.interview;
     let saved = loadInterview(inviteToken, authKnown ? userId : undefined);
     if (saved && !continuesInterview(saved, emailed)) saved = null;
@@ -311,6 +314,12 @@ export function HomeChatPanel({
   useEffect(() => {
     // Until we know who is here, leave the saved copy exactly as it is.
     if (!ready || !authKnown) return;
+    if (restoredForRef.current !== userId && messages.length === 0 && !draft.trim()) {
+      // Someone signed in and there's nothing here yet: look again, they may have a copy waiting.
+      setReadyFor(null);
+      return;
+    }
+    restoredForRef.current = userId;
     saveInterview(inviteToken, {
       userId,
       openingLine: entryOpeningLine,
@@ -413,6 +422,8 @@ export function HomeChatPanel({
         const name = nameOf(next);
         const text = `We couldn't add ${name} to your profile. Everything you wrote is still there. ${(e as Error).message}`;
         setSaveProblem({ addition: next, text });
+        // They may have been signed out. Then the page asks them to sign in again.
+        void refresh();
         if (!mountedRef.current) {
           toast({ title: `We couldn't add ${name}`, description: text, variant: "destructive" });
         }
@@ -460,6 +471,11 @@ export function HomeChatPanel({
       setMessages((prev) => prev.filter((m) => !m.linkProfileResult));
     }
   };
+
+  // Back after signing in again: try once more what we couldn't save.
+  useEffect(() => {
+    if (!away) setSaveProblem(null);
+  }, [away]);
 
   // The page was reloaded before everything was saved.
   useEffect(() => {
@@ -781,6 +797,8 @@ export function HomeChatPanel({
         description: (e as Error).message,
         variant: "destructive",
       });
+      // They may have been signed out. Then the page asks them to sign in again.
+      void refresh();
     } finally {
       setGraduating(false);
     }

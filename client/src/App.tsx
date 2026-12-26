@@ -44,6 +44,14 @@ function AdminRoute() {
   );
 }
 
+function FellowshipReviewRoute() {
+  return (
+    <RequireAuth>
+      <FellowshipReview />
+    </RequireAuth>
+  );
+}
+
 function Router() {
   return (
     <Switch>
@@ -56,7 +64,7 @@ function Router() {
       <Route path="/node/:id" component={PublicProfile} />
       <Route path="/match/offer/:token" component={MatchOffer} />
       <Route path="/publicai/policy-fellowship" component={Fellowship} />
-      <Route path="/publicai/policy-fellowship/review" component={FellowshipReview} />
+      <Route path="/publicai/policy-fellowship/review" component={FellowshipReviewRoute} />
       <Route path="/agents" component={Agents} />
       <Route path="/admin" component={AdminRoute} />
       <Route component={NotFound} />

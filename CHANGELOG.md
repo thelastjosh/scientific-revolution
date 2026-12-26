@@ -18,6 +18,59 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - On a touch screen, the words in fields and menus are easier to read, and tapping one shouldn't make an iPhone jump. We couldn't try a real iPhone, so if yours still does, please tell us.
 - Zoomed far in, or with large text, the dashboard, the interview and the login box scroll, so you can get to everything.
 
+## December 26, 2026 · A fresh page when you sign in or out
+
+**Where it came from.** Going over what happens on the page around signing in and out.
+
+**What we weighed.**
+
+- *Resetting each part, or loading the page again.* We could have reset every part of the page by itself, but each new part would have to be added to that list. Loading the page again needs no list. It takes a moment, and only when someone signs out or changes accounts.
+- *What you were typing.* Our first version loaded the page again when your sign-in ran out too, and that threw away anything half-written. Now the page waits for you instead.
+- *Your conversation.* If you start a conversation and then create an account or sign in, it stays with you, as before.
+
+**What changed.**
+
+- The page starts fresh when you sign out, when you sign in with another account, and when your role changes.
+- Other tabs you have open follow along.
+- If your sign-in runs out, the page asks you to sign in again right where you are. Then you carry on, with what you were typing still there, and a link or CV that was waiting is added.
+- The fellowship review page asks you to sign in first, as the admin page does, and brings you back.
+- If we can't reach the server to check, the page stays as it is, and so does what you were typing.
+
+## December 26, 2026 · When a volunteer drops out, someone else can take the task
+
+**Where it came from.** Trying out what happens after "If you posted a task, you can see that someone said yes", below. We put a task back to draft and offered it to a second volunteer. They said yes, and read that the task had already found someone. The first volunteer still had it, and nobody could change that.
+
+**What we weighed.**
+
+- *When to let the first volunteer go.* We could have done it as soon as the task goes back to draft. But people do that to fix a typo, and that shouldn't cost anyone their task. So it happens when you ask for a new match.
+- *Telling the first volunteer.* That would be a new kind of email, so we haven't added one. The link from their offer now says that the task has moved on.
+- *Asking them again.* Someone who has been let go isn't offered the same task again, just like someone who said no.
+- *If we find nobody new.* The first volunteer is still let go. You asked for someone else, and it would be odd if the answer depended on who we found.
+
+**What changed.**
+
+- The next volunteer can say yes, and gets the email with the task. Nobody gets that email twice.
+- A reply from someone who no longer has the task is set aside. A reply from the person who has it now is filed with their name, as before.
+- When someone says yes, your task tells you how to edit it and keep them, and what a new match would mean. After you ask for one, it says that the task isn't theirs any more.
+- If a task was opened with a notify address and a volunteer takes it on later, they get the email too. Before, it only went to the first address. Replies from that address still count, for as long as it's on the task.
+- Tasks that were already stuck work again. If an offer is out, that person can say yes. If it ran out, you can ask for a new match.
+
+## December 26, 2026 · If you posted a task, you can see that someone said yes
+
+**Where it came from.** The review of "After you say yes, you know what happens next", below. It signed in as the person who posted a task, just after a volunteer had said yes. The task had turned from draft to open, and nothing said why.
+
+**What we weighed.**
+
+- *Saying who.* For now the page says only that someone said yes. It tells you it doesn't show who, so you don't go looking.
+- *Saying that the volunteer has been emailed.* Often they have, but not always, so the page doesn't claim it.
+- *What happens to the note later.* You can put the task back to draft, offer it again or finish it, and that yes still happened. So the note stays and gives the date, instead of sounding like news.
+
+**What changed.**
+
+- In your list, the task says "Someone said yes on Dec 26, 2026". The review found that without the date, an old yes could look like the answer to a newer offer.
+- When you open the task, a sentence says that someone we offered it to said yes, and when.
+- If email replies come too, the list tells you about whichever came last, the yes or a reply. The task itself shows both, in the order they came.
+
 ## December 26, 2026 · Adding a link keeps what you wrote
 
 **Where it came from.** Trying out the interview as someone who already has an account. We wrote a profile by hand, added a link, and our own words were gone: the text from the page had taken the place of the bio, the profile and the relationship notes. A CV had the opposite problem. We said it would go on your profile, and it never did.

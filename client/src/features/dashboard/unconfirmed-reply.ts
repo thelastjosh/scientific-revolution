@@ -19,13 +19,43 @@ function onDate(at: Date): string {
 }
 
 /**
- * What a task's owner reads when an email reply came that we filed with the task: that it came, when, and
- * from whom if we hold their name. Replies share one note, about the latest.
+ * When a volunteer last said yes. That is about one offer, so what we say of it needs its date: the task may
+ * have gone back to draft, been offered again or been finished since. We never say who.
+ */
+function lastYes(history: Task["history"]): Date | null {
+  const yes = history.findLast((h) => h.kind === "match_accepted");
+  return yes ? new Date(String(yes.at)) : null;
+}
+
+/** What a new match means for the person who said yes, or that it happened. */
+function afterYes(history: Task["history"]): string {
+  const since = history.slice(history.findLastIndex((h) => h.kind === "match_accepted") + 1);
+  return since.some((h) => h.kind === "match_released")
+    ? "Since then you asked for a new match, so it isn't theirs any more."
+    : "If you put the task back to draft for a small edit, set the status to open and save, and it stays theirs. If you submit it for matching instead, we look for someone else, and it's no longer theirs.";
+}
+
+/**
+ * What a task's owner reads once someone has said yes, or an email reply came that we filed with the task.
+ * The page shows this as one note, so with both, they go in the order they came.
+ */
+export function confirmedReplyText(history: Task["history"]): string | null {
+  const yes = lastYes(history);
+  const reply = filedReplyText(history);
+  if (!yes) return reply;
+  const said = `Someone we offered this task to said yes${onDate(yes)}.`;
+  const lastReply = emailReplies(history).filter((r) => r.confirmed).at(-1);
+  if (lastReply && !(yes > lastReply.at)) return `${said} ${afterYes(history)} ${reply}`;
+  return `${reply ? `${reply} ` : ""}${said} This page doesn't show who it was. ${afterYes(history)}`;
+}
+
+/**
+ * That an email reply came, when, and from whom if we hold their name. Replies share one note, about the latest.
  *
  * Replies from before we checked who sent them are in the history too, without a name, so without one we
  * only say that a reply came.
  */
-export function confirmedReplyText(history: Task["history"]): string | null {
+function filedReplyText(history: Task["history"]): string | null {
   const replies = emailReplies(history).filter((r) => r.confirmed);
   const latest = replies.at(-1);
   if (!latest) return null;
@@ -55,13 +85,22 @@ export function unconfirmedReplyText(history: Task["history"]): string | null {
   const when = onDate(latest.at);
   const came =
     since.length === 1
-      ? `An email reply to this task came${when}, but we couldn't confirm who sent it, so we set it aside.`
-      : `More than one email reply to this task came that we couldn't confirm, so we set them aside.${when && ` The latest came${when}.`}`;
-  return `${came} If you're in touch with the person this task went to, ask them if they wrote. If they did, they can reply again from the address our email went to, or tell you directly.`;
+      ? `An email reply to this task came${when}, but we couldn't confirm that it came from the person who had the task then, so we set it aside.`
+      : `More than one email reply to this task came that we couldn't confirm came from the person who had the task then, so we set them aside.${when && ` The latest came${when}.`}`;
+  return `${came} If you're in touch with the person who has the task now, ask them if they wrote. If they did, they can reply again from the address our email went to, or tell you directly.`;
 }
 
-/** The short line in the task list, about the reply that came last. */
+/**
+ * The short line in the task list, about whichever came last: a reply or a yes. The yes has its date here too,
+ * or an old one would look like the answer to a newer offer.
+ */
 export function replyLine(history: Task["history"]): string | null {
+  const yes = lastYes(history);
+  const lastReply = emailReplies(history).at(-1);
+  if (yes && (!lastReply || yes > lastReply.at)) {
+    const day = Number.isNaN(yes.getTime()) ? "" : ` on ${yes.toLocaleDateString(undefined, { dateStyle: "medium" })}`;
+    return `Someone said yes${day}`;
+  }
   if (unconfirmedReplyText(history)) return "A reply came that we couldn't confirm";
-  return confirmedReplyText(history) ? "A reply came" : null;
+  return filedReplyText(history) ? "A reply came" : null;
 }

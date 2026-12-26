@@ -26,6 +26,7 @@ import {
   shouldSkipMatchOfferEmail,
 } from "../email/task-match-offer-email";
 import { sendTaskHandoffEmailIfNeeded } from "../email/task-handoff-email";
+import { letGoUserIds, MATCH_RELEASED } from "../task-organization";
 
 const PROPOSAL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const RERUN_ON_DECLINE = process.env.MATCHMAKER_RERUN_ON_DECLINE !== "false";
@@ -89,7 +90,8 @@ async function loadCandidates(): Promise<MatchmakingInput["candidates"]> {
   }));
 }
 
-async function loadExcludedUserIds(taskId: string): Promise<string[]> {
+/** People who said no, and people who said yes and have been let go since. */
+async function loadExcludedUserIds(task: NetworkTask): Promise<string[]> {
   const db = getDb();
   if (!db) return [];
 
@@ -98,11 +100,11 @@ async function loadExcludedUserIds(taskId: string): Promise<string[]> {
     .from(matchmakingProposals)
     .where(
       and(
-        eq(matchmakingProposals.taskId, taskId),
+        eq(matchmakingProposals.taskId, task.id),
         inArray(matchmakingProposals.status, ["declined"]),
       ),
     );
-  return rows.map((r) => r.candidateUserId);
+  return [...rows.map((r) => r.candidateUserId), ...letGoUserIds(task)];
 }
 
 /** The offer someone can still answer, if there is one. */
@@ -131,7 +133,7 @@ async function buildInput(
 ): Promise<MatchmakingInput> {
   const module = getActiveMatchmaker();
   const candidates = await loadCandidates();
-  const excludedUserIds = await loadExcludedUserIds(task.id);
+  const excludedUserIds = await loadExcludedUserIds(task);
 
   let organizationDisplayName: string | null = null;
   if (task.organizationId) {
@@ -242,8 +244,14 @@ export async function getTaskMatchmakingStatus(taskId: string): Promise<TaskMatc
       .limit(1),
     getPendingProposal(taskId),
     db
-      .select({ status: matchmakingProposals.status, expiresAt: matchmakingProposals.expiresAt })
+      .select({
+        status: matchmakingProposals.status,
+        expiresAt: matchmakingProposals.expiresAt,
+        candidateUserId: matchmakingProposals.candidateUserId,
+        assigneeUserId: networkTasks.assigneeUserId,
+      })
       .from(matchmakingProposals)
+      .innerJoin(networkTasks, eq(networkTasks.id, matchmakingProposals.taskId))
       .where(eq(matchmakingProposals.taskId, taskId))
       .orderBy(desc(matchmakingProposals.createdAt))
       .limit(1),
@@ -258,7 +266,9 @@ export async function getTaskMatchmakingStatus(taskId: string): Promise<TaskMatc
     latestRun?.decision === "wait" && !pendingProposal;
 
   const newest = offerRows[0] ? offerStatus(offerRows[0]) : null;
-  const lastOffer = pendingProposal || newest === "pending" ? null : newest;
+  // A yes from someone who has been let go since isn't news.
+  const over = newest === "accepted" && offerRows[0]!.candidateUserId !== offerRows[0]!.assigneeUserId;
+  const lastOffer = pendingProposal || newest === "pending" || over ? null : newest;
 
   return { latestRun, pendingProposal, waitingForMatch, lastOffer };
 }
@@ -341,7 +351,13 @@ export async function submitTaskForMatching(input: {
     return { ok: false, status: 409, message: "A match proposal is already pending for this task" };
   }
 
-  const { output, runId } = await runMatchmakingForTask({ task, trigger: "submit" });
+  // Asking for a new match is what lets a volunteer go. Going back to draft alone, for a small edit, doesn't.
+  const free = task.assigneeUserId ? await letVolunteerGo(task.id) : task;
+  if (!free) {
+    return { ok: false, status: 409, message: "This task changed just now. Please reload the page and try again." };
+  }
+
+  const { output, runId } = await runMatchmakingForTask({ task: free, trigger: "submit" });
   const status = await getTaskMatchmakingStatus(task.id);
 
   if (output.decision === "propose") {
@@ -386,9 +402,41 @@ async function holdOpenOffer(tx: Tx, token: string) {
   return { ok: true as const, task, proposal };
 }
 
+/** Notes that whoever has the task no longer does. The history keeps their yes. */
+function released(task: NetworkTask) {
+  return { kind: MATCH_RELEASED, at: new Date().toISOString(), candidateUserId: task.assigneeUserId };
+}
+
+/** Frees a draft from the volunteer who has it. Undefined when it was opened or taken on in the meantime. */
+async function letVolunteerGo(taskId: string): Promise<NetworkTask | undefined> {
+  return getDb()!.transaction(async (tx) => {
+    const [task] = await tx.select().from(networkTasks).where(eq(networkTasks.id, taskId)).for("update");
+    if (task?.status !== "draft") return undefined;
+    if (!task.assigneeUserId) return task;
+    const [updated] = await tx
+      .update(networkTasks)
+      .set({ assigneeUserId: null, history: [...task.history, released(task)], updatedAt: new Date() })
+      .where(eq(networkTasks.id, taskId))
+      .returning();
+    return updated;
+  });
+}
+
+/**
+ * Whether this offer may pass on a task that someone already has. Only when it went out after their yes: then
+ * the owner had asked for a new match, at a time when that didn't let anyone go yet. An older offer that is
+ * still open can't take the task from them.
+ */
+function replacesVolunteer(task: NetworkTask, proposal: MatchmakingProposal): boolean {
+  const yes = task.history.findLast((h) => h?.kind === "match_accepted" && h.candidateUserId === task.assigneeUserId);
+  return !!yes && proposal.createdAt.getTime() > Date.parse(String(yes.at));
+}
+
 function withAnswer(task: NetworkTask, kind: "match_accepted" | "match_declined", proposal: MatchmakingProposal) {
+  const passedOn = kind === "match_accepted" && task.assigneeUserId && task.assigneeUserId !== proposal.candidateUserId;
   return [
     ...(task.history ?? []),
+    ...(passedOn ? [released(task)] : []),
     {
       kind,
       at: new Date().toISOString(),
@@ -408,7 +456,7 @@ export async function acceptMatchProposal(input: {
     const held = await holdOpenOffer(tx, input.token);
     if (!held.ok) return held;
     const { task, proposal } = held;
-    if (task.status !== "draft" || task.assigneeUserId) {
+    if (task.status !== "draft" || (task.assigneeUserId && !replacesVolunteer(task, proposal))) {
       return {
         ok: false,
         status: 409,
@@ -468,7 +516,9 @@ export async function declineMatchProposal(input: {
   const { task } = held;
   let rerun: TaskMatchmakingStatus | null = null;
   if (RERUN_ON_DECLINE && task.status === "draft") {
-    await runMatchmakingForTask({ task, trigger: "rerun" });
+    const free = task.assigneeUserId && replacesVolunteer(task, held.proposal) ? await letVolunteerGo(task.id) : task;
+    // Someone who has the task keeps it when an older offer is turned down, so there is nobody to look for.
+    if (free && !free.assigneeUserId) await runMatchmakingForTask({ task: free, trigger: "rerun" });
     rerun = await getTaskMatchmakingStatus(task.id);
   }
 
@@ -498,8 +548,10 @@ export async function getProposalByToken(token: string) {
   const run = runRows[0];
   if (!task || !candidate) return null;
 
+  const summary = proposalToSummary(proposal);
+  const letGo = summary.status === "accepted" && task.assigneeUserId !== proposal.candidateUserId;
   return {
-    proposal: proposalToSummary(proposal),
+    proposal: { ...summary, status: letGo ? ("released" as const) : summary.status },
     task: {
       id: task.id,
       title: task.title,

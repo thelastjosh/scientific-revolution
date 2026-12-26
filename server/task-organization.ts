@@ -118,24 +118,56 @@ export async function noteHandoff(
 
 export type HandoffChannel = "email" | import("@shared/connectors/types").ConnectorId;
 
+/** In a task's history: the volunteer who had it no longer does, because the owner asked for a new match. */
+export const MATCH_RELEASED = "match_released";
+
+/**
+ * The emails that went out with the task, and whom each was for: a volunteer's ID, or null for the notify address.
+ * Older notes don't say. That email went to the last person who had said yes by then, or to the notify address if
+ * nobody had. When nobody ever did, we can't tell, and `holder` is undefined.
+ */
+export function handoffEmails(task: NetworkTask): { to: unknown; holder: string | null | undefined }[] {
+  const history = task.history ?? [];
+  const yesBefore = (i: number) => history.slice(0, i).findLast((h) => h?.kind === "match_accepted");
+  const everTaken = !!yesBefore(history.length);
+  return history.flatMap((h, i) => {
+    if (h?.kind !== "handoff_email_sent") return [];
+    const guess = everTaken ? yesBefore(i)?.candidateUserId ?? null : undefined;
+    const holder = h.assigneeUserId === undefined ? guess : h.assigneeUserId;
+    return [{ to: h.to, holder: holder as string | null | undefined }];
+  });
+}
+
+/** Those that went to whoever has the task now: the volunteer, or without one the notify address. */
+export function handoffEmailsToHolder(task: NetworkTask) {
+  return handoffEmails(task).filter(({ holder }) => holder === undefined || holder === task.assigneeUserId);
+}
+
+/** The volunteers who had the task and no longer do. */
+export function letGoUserIds(task: NetworkTask): string[] {
+  return (task.history ?? [])
+    .filter((h) => h?.kind === MATCH_RELEASED && h.candidateUserId !== task.assigneeUserId)
+    .map((h) => String(h.candidateUserId));
+}
+
 export function taskHandoffAlreadySent(
   task: typeof networkTasks.$inferSelect,
   channel: HandoffChannel,
 ): boolean {
   const history = task.history ?? [];
+  const refs = task.externalRefs ?? [];
   if (channel === "email") {
-    if (history.some((h) => h && typeof h === "object" && (h as { kind?: string }).kind === "handoff_email_sent")) {
-      return true;
-    }
-    const refs = task.externalRefs ?? [];
+    if (handoffEmailsToHolder(task).length > 0) return true;
+    // A reference without a note doesn't say whom it was for, so it counts until the task changes hands.
+    if (history.some((h) => h?.kind === "handoff_email_sent" || h?.kind === MATCH_RELEASED)) return false;
     return refs.some(
       (r) => (r.system === "resend" || r.system === "agentmail") && r.id.startsWith("handoff:"),
     );
   }
+  // The other channels write to the owner, so once is enough whoever has the task.
   const kind = `handoff_${channel}_sent`;
   if (history.some((h) => h && typeof h === "object" && (h as { kind?: string }).kind === kind)) {
     return true;
   }
-  const refs = task.externalRefs ?? [];
   return refs.some((r) => r.system === channel && r.id.startsWith("handoff:"));
 }

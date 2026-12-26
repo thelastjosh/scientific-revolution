@@ -1,14 +1,20 @@
 import { createHash } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { emailEvents, networkTasks, users, type NetworkTask } from "@shared/schema";
 import { getDb } from "../db";
 import { logFailure } from "../errors";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { decodeTaskEmailRouteToken, tokenFromReplyLocalPart } from "../task-email-route-token";
-import { resolveOrganizationIdForTask } from "../task-organization";
+import {
+  handoffEmails,
+  handoffEmailsToHolder,
+  letGoUserIds,
+  resolveOrganizationIdForTask,
+} from "../task-organization";
 import { dispatchToOrgAgent } from "../network-dispatch-service";
 import { getAgentByOrganizationId } from "../organization-agent-service";
 import type { EmailProviderId } from "./email-provider";
+import { parseFirstEmailChannel } from "./task-handoff-email";
 import { senderAddress } from "./sender";
 import { decodeEntities, storable, withoutLinks } from "./stored-text";
 
@@ -45,10 +51,28 @@ export function inboundBodyText(text: string | null | undefined, html: string | 
 const deliveryHash = (input: { provider: EmailProviderId; externalEmailId: string }) =>
   createHash("sha256").update(`${input.provider}:${input.externalEmailId}`).digest("hex");
 
-/** The address our handoff email went to. */
-function handoffAddress(task: NetworkTask): string | undefined {
-  const sent = task.history.filter((h) => h?.kind === "handoff_email_sent").at(-1);
-  return typeof sent?.to === "string" ? senderAddress(sent.to) : undefined;
+/**
+ * The addresses whose replies count: where our email went for whoever has the task now, and where it went for the
+ * notify address, while that is still on the task. The owner chose that contact, so a volunteer doesn't replace them.
+ *
+ * Someone who was let go is out, also when they are the notify address too. Unless the task is with that address
+ * again, because the owner opened it without a volunteer.
+ */
+async function replyAddresses(task: NetworkTask): Promise<Set<string>> {
+  const mailbox = (to: unknown) => (typeof to === "string" && senderAddress(to)) || undefined;
+  const emails = handoffEmails(task);
+  const holder = mailbox(handoffEmailsToHolder(task).at(-1)?.to);
+  const notify = mailbox(parseFirstEmailChannel(task));
+  const contact = emails.some((e) => e.holder === null && mailbox(e.to) === notify) ? notify : undefined;
+
+  const letGo = letGoUserIds(task);
+  const left = new Set(emails.filter((e) => e.holder && letGo.includes(e.holder)).map((e) => mailbox(e.to)));
+  if (letGo.length > 0) {
+    const rows = await getDb()!.select({ email: users.email }).from(users).where(inArray(users.id, letGo));
+    for (const { email } of rows) left.add(mailbox(email));
+  }
+  const holderCounts = task.assigneeUserId || task.status !== "draft" || !left.has(holder);
+  return new Set([holderCounts ? holder : undefined, left.has(contact) ? undefined : contact].filter((a) => a !== undefined));
 }
 
 /** The name we hold for whoever took the task on, when the handoff went to their own address. */
@@ -120,9 +144,9 @@ export async function applyInboundTaskEmailReply(received: {
     messageIdForThread: storable(received.messageIdForThread),
   };
   const body = inboundBodyText(received.bodyText, received.bodyHtml);
-  const address = handoffAddress(task);
+  const address = senderAddress(received.from);
   // The address as it came: one we had to tidy up first isn't the one we wrote to.
-  if (!address || !received.senderConfirmed || senderAddress(received.from) !== address) {
+  if (!address || !received.senderConfirmed || !(await replyAddresses(task)).has(address)) {
     await setAside(task, input, body);
     return { routed: false };
   }
