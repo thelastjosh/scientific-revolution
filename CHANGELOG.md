@@ -4,7 +4,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 ## December 26, 2026 · The open tab on the admin page stays readable
 
-**Where it came from.** Looking over the new Record tab, just below. The open tab on the admin page is white on black, but with the mouse over it, it turned nearly white and its name disappeared. Every tab did it, and it was there before the Record tab.
+**Where it came from.** Looking over the new Record tab, two entries below. The open tab on the admin page is white on black, but with the mouse over it, it turned nearly white and its name disappeared. Every tab did it, and it was there before the Record tab.
 
 **What we weighed.**
 
@@ -16,6 +16,21 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - You can read the name of the open tab with the mouse over it, while you press it, and when you reach it with the keyboard, in light and dark colors.
 - In high contrast mode, you can see which tab is open, and more clearly which one the keyboard is on.
 - Screen readers now say which tab is the current one.
+
+## December 26, 2026 · They wrote back
+
+**Where it came from.** The review of "We tell you when a reply came that we couldn't confirm", a few entries below. If someone's first reply couldn't be confirmed and they wrote again, the task's owner kept reading about the first one, and nothing said that a good one had arrived.
+
+**What we weighed.**
+
+- *How long the first note stays.* We could have kept it for good, since that reply is still unconfirmed. But its job is to get you to ask the person, and once they've written back there's nothing left to ask. If another reply comes later that we can't confirm, the note returns, about that one only.
+- *What to show of the reply.* When it came, and the name we have for the person if they took the task on through Sourceful. The subject and the words stay out: they were written in an email, not for this page. The note says so, so you don't go looking for them.
+
+**What changed.**
+
+- When a reply comes from the person your task went to, the task says so and when, with their name if we have it. The task list has a short line too.
+- The note about a reply we couldn't confirm goes away once a confirmed one comes after it.
+- The task's history, as your browser gets it, keeps to the same few things: that a reply came, when, the name we have and which mail service brought it.
 
 ## December 26, 2026 · Admins can read their own record
 
