@@ -8,12 +8,13 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 **What we weighed.**
 
-- *Asking first, or keeping the text.* Carrying text over to a new page means knowing about every box you can type in. Leaving the page as it is keeps all of them, so you choose when to load it again.
+- *Asking first, or keeping the text.* Carrying text over to a new page means knowing about every box you can type in. Leaving the page as it is keeps all of them, so you choose when to move on.
 - *When a role is taken away.* The page still starts fresh at once, and what you were typing goes with it. We thought about keeping that text too, but it can sit next to things you may no longer see, and those have to go first.
 
 **What changed.**
 
-- If your new role opens more, the page stays as it is. A note at the top offers to load it again when you're ready.
+- If your new role opens more, the page stays as it is. A note at the top says what you can open now, and takes you there when you're ready.
+- Tasks you've found in a document keep the organization shown beside them.
 - If it opens less, or someone else signs in, the page starts fresh right away, as before.
 
 ## December 26, 2026 · A reply without a name isn't taken for the volunteer's

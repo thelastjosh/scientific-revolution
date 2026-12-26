@@ -52,7 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [pageOwner] = useState(createPageOwner);
   const [away, setAway] = useState(false);
-  const [moreAccess, setMoreAccess] = useState(false);
+  /** The role that opened more while this page was open. */
+  const [newRole, setNewRole] = useState<string | null>(null);
   const [startingFresh, setStartingFresh] = useState(false);
   const startingFreshRef = useRef(false);
   /** Lets this site's other tabs know who signed in: an account's ID, or null after signing out. */
@@ -73,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser((user) => (user && me && user.id === me.id ? user : me));
       setKnown(true);
       setAway(false);
-      if (opensMore) setMoreAccess(true);
+      if (me && opensMore) setNewRole(me.role);
     },
     [],
   );
@@ -243,8 +244,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {moreAccess && !startingFresh ? (
-        <MoreAccess onLoadAgain={() => startFresh()} onClose={() => setMoreAccess(false)} />
+      {newRole && !startingFresh ? (
+        <MoreAccess role={newRole} onOpen={startFresh} onClose={() => setNewRole(null)} />
       ) : null}
       {startingFresh ? null : children}
       {away && !startingFresh ? (
