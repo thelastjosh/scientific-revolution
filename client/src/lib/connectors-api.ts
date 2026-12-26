@@ -1,4 +1,4 @@
-import type { ConnectorCatalogEntry, ConnectorId, UserConnectorDto } from "@shared/connectors/types";
+import type { ConnectorCatalogEntry, ConnectorCredentialPayload, ConnectorId, UserConnectorDto } from "@shared/connectors/types";
 
 export async function fetchConnectorCatalog(): Promise<ConnectorCatalogEntry[]> {
   const r = await fetch("/api/connectors/catalog", { credentials: "include" });
@@ -20,9 +20,19 @@ export async function fetchMyConnectors(): Promise<UserConnectorDto[]> {
   return data.connectors ?? [];
 }
 
+export async function requestSlackCode(credential: ConnectorCredentialPayload) {
+  const r = await fetch("/api/connectors/mine/slack/code", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ credential }),
+  });
+  if (!r.ok) throw new Error((await r.json()).message ?? "Could not send a code.");
+}
+
 export async function upsertMyConnector(
   provider: ConnectorId,
-  body: { accountLabel?: string; chatId?: string },
+  body: { accountLabel?: string; credential: ConnectorCredentialPayload; code?: string },
 ): Promise<UserConnectorDto> {
   const r = await fetch(`/api/connectors/mine/${encodeURIComponent(provider)}`, {
     method: "PUT",

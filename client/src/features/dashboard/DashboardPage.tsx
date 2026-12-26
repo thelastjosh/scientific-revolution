@@ -1043,7 +1043,7 @@ function TaskEditor({
       </p>
       <p className="text-[10px] text-muted-foreground leading-relaxed">
         When you set status to <span className="text-foreground">open</span>, Sail sends a handoff email
-        to the notify address (if configured) and a Telegram message if you have an active Telegram
+        to the notify address (if configured) and a message through each active Slack or Telegram
         connector. Use <span className="text-foreground">Submit for matching</span> to find a volunteer
         first.
         {onOpenConnectors ? (
