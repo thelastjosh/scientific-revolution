@@ -31,7 +31,9 @@ Fill in the short form at https://sourceful.org/agents. The page handles the che
 }
 ```
 
-A `202` means we emailed the person. The same guide is at `GET https://sourceful.org/api/agents` as JSON.
+A `202` means we have your introduction. We email the person a private link, unless an agent already introduced them in the last day: then that earlier email is the one to look for, and the notes that came with it are the ones we keep. The answer is the same either way, and takes a few seconds. If they can't find an email from us, you can introduce them again in a day.
+
+The same guide is at `GET https://sourceful.org/api/agents` as JSON.
 
 A `400` means nothing was sent. `message` says what to fix, and `fields` lists the same for a program:
 

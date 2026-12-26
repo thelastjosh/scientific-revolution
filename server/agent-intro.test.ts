@@ -1,10 +1,10 @@
-/** What an agent reads when its introduction isn't sent, on /agents and through the API. Needs a migrated, throwaway Postgres on this machine. */
+/** What an agent reads after it introduces someone, on /agents and through the API. Needs a migrated, throwaway Postgres on this machine. */
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
-import { inArray, like } from "drizzle-orm";
+import { and, eq, gte, like } from "drizzle-orm";
 import { AGENT_INTRO_PATH } from "@shared/agent-intro";
 import type { HumanCheckChallenge } from "@shared/human-check";
 import {
@@ -27,13 +27,16 @@ Object.assign(process.env, {
 const { createApp } = await import("./app");
 const { formatInviteContextBlock } = await import("./prompts/onboarding/format-invite-block");
 const { getDb } = await import("./db");
-const { emailEvents, onboardingInvites } = await import("@shared/schema");
+const { introAnswer } = await import("./agents/agent-intro-service");
+const { emailEvents, onboardingInvites, users } = await import("@shared/schema");
 
 const run = randomBytes(4).toString("hex");
 const address = (name: string) => `${name}-${run}@example.org`;
 const db = getDb()!;
 const realFetch = globalThis.fetch;
 const emails: string[] = [];
+let mail: () => Promise<Response>;
+const mailWorks = async () => Response.json({ id: `mail-${emails.length}` });
 let server: Server;
 let base: string;
 
@@ -63,7 +66,8 @@ async function post(sent: object) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(sent),
   });
-  return { status: r.status, json: (await r.json()) as Record<string, any> };
+  const headers = Object.fromEntries(Array.from(r.headers).filter(([name]) => name !== "date"));
+  return { status: r.status, headers, json: (await r.json()) as Record<string, any> };
 }
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -72,6 +76,8 @@ const invitesFor = (name: string) =>
   db.select().from(onboardingInvites).where(like(onboardingInvites.email, address(name)));
 
 before(async () => {
+  introAnswer.afterMs = 0;
+  mail = mailWorks;
   const app = await createApp();
   await new Promise<void>((resolve) => {
     server = app.listen(0, "127.0.0.1", resolve);
@@ -83,18 +89,15 @@ before(async () => {
     if (url.startsWith("/")) return realFetch(base + url, init);
     assert.ok(url.startsWith("https://api.resend.com"), url);
     emails.push(String(init?.body));
-    return Response.json({ id: `mail-${emails.length}` });
+    return mail();
   };
 });
 
 after(async () => {
   globalThis.fetch = realFetch;
-  const invites = await db.select().from(onboardingInvites).where(like(onboardingInvites.email, `%-${run}@example.org`));
-  const tokens = invites.map((i) => i.token);
-  if (tokens.length) {
-    await db.delete(emailEvents).where(inArray(emailEvents.inviteToken, tokens));
-    await db.delete(onboardingInvites).where(inArray(onboardingInvites.token, tokens));
-  }
+  await db.delete(emailEvents).where(like(emailEvents.recipient, `%-${run}@example.org`));
+  await db.delete(onboardingInvites).where(like(onboardingInvites.email, `%-${run}@example.org`));
+  await db.delete(users).where(like(users.email, `%-${run}@example.org`));
   await new Promise((resolve) => server.close(resolve));
 });
 
@@ -173,7 +176,7 @@ test("links go through with or without https://, and as they were written", asyn
   const links = ["linkedin.com/in/ana", "https://example.org/a?b=c", "example.org:8080/cv", "HTTP://example.org", "bücher.example"];
   const r = await post({ ...body("links"), links, proofOfWork: await proof() });
   assert.equal(r.status, 202, JSON.stringify(r.json));
-  assert.deepEqual(Object.keys(r.json).sort(), ["expiresAt", "message", "status"]);
+  assert.deepEqual(Object.keys(r.json).sort(), ["message", "status"]);
   const [invite] = await invitesFor("links");
   assert.ok(
     invite!.researchSummary!.endsWith(
@@ -182,6 +185,88 @@ test("links go through with or without https://, and as they were written", asyn
     invite!.researchSummary!,
   );
   assert.equal(emails.length, 1);
+});
+
+const eventsFor = (name: string) =>
+  db.select().from(emailEvents).where(eq(emailEvents.recipient, address(name))).orderBy(emailEvents.createdAt);
+
+test("every accepted introduction gets one answer, and one email a day", async (t) => {
+  t.after(() => {
+    mail = mailWorks;
+    introAnswer.afterMs = 0;
+  });
+  await db.insert(users).values({ email: address("member"), passwordHash: "not a hash", firstName: "Ana", lastName: "Silva" });
+  introAnswer.afterMs = 400;
+  const answers: Record<string, unknown>[] = [];
+  const send = async (name: string, more: object = {}) => {
+    const sent = { ...body(name), ...more, proofOfWork: await proof() };
+    const start = performance.now();
+    const answer = await post(sent);
+    // Timers may fire a moment early.
+    assert.ok(performance.now() - start >= 395, name);
+    answers.push(answer);
+  };
+  const before = emails.length;
+
+  await send("again");
+  await send("again", { about: `${about} She also speaks Welsh.` });
+  await send("again", { person: { firstName: "Ana", email: address("again").toUpperCase() } });
+  assert.equal(emails.length, before + 1);
+  const invites = await invitesFor("again");
+  assert.equal(invites.length, 1);
+  assert.ok(!invites[0]!.researchSummary!.includes("Welsh"), "the first notes stay");
+  assert.deepEqual((await eventsFor("again")).map((e) => [e.status, e.inviteToken]), [
+    ["sent", invites[0]!.token], ["skipped", null], ["skipped", null],
+  ]);
+
+  await send("member");
+  assert.equal(emails.length, before + 2);
+
+  // The mail service says no, or can't be reached. The invite goes, so the next introduction sends an email.
+  for (const [name, trouble] of [
+    ["refused", async () => Response.json({ name: "validation_error", message: "No." }, { status: 422 })],
+    ["unreachable", async () => { throw new TypeError("fetch failed"); }],
+  ] as const) {
+    mail = trouble;
+    await send(name);
+    assert.equal((await invitesFor(name)).length, 0);
+    assert.deepEqual((await eventsFor(name)).map((e) => e.status), ["skipped"]);
+    mail = mailWorks;
+    await send(name);
+    assert.equal((await invitesFor(name)).length, 1);
+  }
+
+  assert.equal((answers[0] as { status: number }).status, 202);
+  for (const answer of answers) assert.deepEqual(answer, answers[0]);
+});
+
+test("when the hour is full, or there's no email, everyone hears the same", async (t) => {
+  const key = process.env.RESEND_API_KEY;
+  t.after(() => {
+    process.env.RESEND_API_KEY = key;
+  });
+  const send = async (name: string) => post({ ...body(name), proofOfWork: await proof() });
+  assert.equal((await send("early")).status, 202);
+  const before = emails.length;
+
+  // Every introduction counts towards the hour, a second one for the same person too.
+  const inLastHour = await db.$count(emailEvents, and(eq(emailEvents.emailType, "agent_intro"), gte(emailEvents.createdAt, new Date(Date.now() - 3_600_000))));
+  await db.insert(emailEvents).values(Array.from({ length: 59 - inLastHour }, () => ({
+    emailType: "agent_intro", recipient: address("full"), subject: "Full", status: "skipped",
+  })));
+  assert.equal((await send("early")).status, 202);
+  const full = await send("early");
+  assert.equal(full.status, 429);
+  assert.match(full.json.message, /try again in an hour/);
+  assert.deepEqual(await send("late"), full);
+  await db.delete(emailEvents).where(eq(emailEvents.recipient, address("full")));
+
+  delete process.env.RESEND_API_KEY;
+  const none = await send("early");
+  assert.equal(none.status, 503);
+  assert.deepEqual(await send("late"), none);
+  assert.equal(emails.length, before);
+  assert.equal((await invitesFor("late")).length, 0);
 });
 
 test("a last name goes into the notes to check, for the interviewer and the person, and not into the email", async () => {
@@ -253,10 +338,12 @@ test("the form sends an introduction, and passes on why one can't be sent", asyn
     return true;
   };
   const before = emails.length;
-  assert.equal((await sendIntroduction(form("form", { links: "linkedin.com/in/ana," }))).status, "emailed_person");
+  assert.equal((await sendIntroduction(form("form", { links: "linkedin.com/in/ana," }))).status, "accepted");
   assert.equal(emails.length, before + 1);
   assert.ok((await invitesFor("form"))[0]!.researchSummary!.endsWith("- https://linkedin.com/in/ana"));
-  await assert.rejects(sendIntroduction(form("form")), (e: Error) => e instanceof IntroNotSent && /in the last day/.test(e.message));
+  // A second time is as welcome, and doesn't send a second email.
+  assert.equal((await sendIntroduction(form("form"))).status, "accepted");
+  assert.equal(emails.length, before + 1);
   // A field that the server refuses is named the same way, here from a page that didn't check first.
   await assert.rejects(
     sendIntroduction(form("form", { hopes: "a".repeat(1501) })),
