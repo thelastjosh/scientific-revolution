@@ -18,6 +18,22 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - With Resend, one of our mail services, a reply is filed under someone's name when its full "From" line names them and nobody else.
 - Replies are tidied into characters our database can hold before we save them.
 
+## December 26, 2026 · We tell you when a reply came that we couldn't confirm
+
+**Where it came from.** Building "Whose reply is it?", a few entries below. A reply we can't match to the person we wrote to is kept aside, but only the task's history knew. The task's owner had no way to see that someone had written.
+
+**What we weighed.**
+
+- *How much to say.* We could have shown the name or the first words of the reply. But we couldn't confirm any of it, so showing it might mislead you. You read that a reply came, when, and what you can do.
+- *More than one.* Several replies share one note, with the time of the latest, so your task stays easy to read.
+- *Where to put it.* The full note is on the task itself. The task list has a few words too, because otherwise you'd have to open each task to find it.
+
+**What changed.**
+
+- On your dashboard, a task says when a reply came that we couldn't confirm.
+- It suggests asking the person the task went to whether they wrote. If they did, they can reply again from the address our email went to, or tell you directly.
+- There is no new email, and tasks without such a reply look the same.
+
 ## December 25, 2026 · We say when an organization already has an agent
 
 **Where it came from.** The review of "Error messages on the admin side" (the network pages) tried to register a second agent for an organization. The answer was "Please try again in a moment", which would never have worked.
