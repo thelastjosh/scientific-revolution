@@ -54,11 +54,18 @@ export async function resolveOrganizationIdForTask(task: typeof networkTasks.$in
   return rows[0]?.organizationId ?? null;
 }
 
-/** Task history as the task's owner sees it: what happened, with no addresses, and only the person who took it on. */
+/**
+ * Task history as the task's owner sees it: what happened, with no addresses, and only the person who took it on.
+ * Of an email reply, that is when it came and the name we hold, and nothing the sender wrote.
+ */
 export function visibleTaskHistory(history: unknown): Record<string, unknown>[] {
   if (!Array.isArray(history)) return [];
   return history.map((entry: Record<string, unknown>) => {
     const { to: _to, from: _from, candidateUserId, ...rest } = entry ?? {};
+    if (rest.kind === "email_reply_received") {
+      const { kind, at, name, provider } = rest;
+      return { kind, at, name, provider };
+    }
     return rest.kind === "match_accepted" ? { ...rest, candidateUserId } : rest;
   });
 }
