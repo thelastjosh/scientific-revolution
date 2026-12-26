@@ -1,17 +1,19 @@
 import type { NetworkTask } from "@shared/schema";
-import { users } from "@shared/schema";
+import { emailEvents, users } from "@shared/schema";
 import { getOutboundFromEmail } from "./from-address";
 import { getEmailProvider } from "./email-provider";
 import { sendAppEmail, type SendAppEmailResult } from "./send-app-email";
 import { escapeHtml, escapeLines } from "./html";
 import { recordEmail } from "./email-record";
+import { senderAddress } from "./sender";
 import { getCommTemplatesForOrg } from "../network-templates-service";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getDb } from "../db";
 import { logFailure } from "../errors";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { encodeTaskEmailRouteToken, replyLocalPartFromToken } from "../task-email-route-token";
 import {
+  handoffEmails,
   noteHandoff,
   parseFirstEmailChannel,
   resolveOrganizationIdForTask,
@@ -56,6 +58,51 @@ function messageIdForTask(taskId: string): string {
   return `<task-${taskId}-${stamp}@${host}>`;
 }
 
+/** The offer that the volunteer who has the task said yes to. */
+function theirYes(task: NetworkTask): unknown {
+  const yes = (task.history ?? []).findLast(
+    (h) => h?.kind === "match_accepted" && h.candidateUserId === task.assigneeUserId,
+  );
+  return yes?.proposalId;
+}
+
+/**
+ * Whether the task's email went out to the volunteer who has the task now. Undefined when we can't tell: it may
+ * still be on its way, the mail service gave no clear answer, or our records don't say. Goes by our records only,
+ * so the answer is the same right after the yes and days later. Never throws.
+ */
+export async function taskEmailWentOut(task: NetworkTask, volunteerEmail: string): Promise<boolean | undefined> {
+  try {
+    const db = getDb();
+    const theirs = senderAddress(volunteerEmail);
+    if (!db || !theirs || !task.assigneeUserId) return undefined;
+
+    const emails = handoffEmails(await withMissedHandoffs(task));
+    if (emails.some(({ to }) => typeof to === "string" && senderAddress(to) === theirs)) return true;
+    // One was meant for them, but went to an address that isn't theirs now.
+    if (emails.some(({ holder }) => holder === undefined || holder === task.assigneeUserId)) return undefined;
+
+    const unsent = await db
+      .select({ status: emailEvents.status, recipient: emailEvents.recipient, payload: emailEvents.payload })
+      .from(emailEvents)
+      .where(and(
+        eq(emailEvents.emailType, "task_handoff"),
+        inArray(emailEvents.status, ["failed", "skipped"]),
+        sql`${emailEvents.payload}->>'taskId' = ${task.id}`,
+      ));
+    const toThem = unsent.filter(
+      (e) => e.payload?.assigneeUserId === task.assigneeUserId || senderAddress(e.recipient) === theirs,
+    );
+    if (toThem.some((e) => e.status === "failed" && e.payload?.neverSent !== true)) return undefined;
+    // An earlier yes says nothing about this one, whose email may be on its way.
+    const yes = theirYes(task);
+    return yes !== undefined && toThem.some((e) => e.payload?.proposalId === yes) ? false : undefined;
+  } catch (e) {
+    logFailure("task-handoff/email-went-out", e);
+    return undefined;
+  }
+}
+
 /**
  * Send task handoff email when task becomes open, once to each person who has it (taskHandoffAlreadySent).
  * Returns skip reason or sent result.
@@ -82,6 +129,8 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
     return { ok: true, skipped: "already_sent" };
   }
 
+  // For `taskEmailWentOut`: whom an email that didn't go out was for, and after which yes.
+  const about = { taskId: task.id, assigneeUserId: task.assigneeUserId, proposalId: theirYes(task) };
   const orgId = await resolveOrganizationIdForTask(task);
   if (!orgId) {
     await recordEmail({
@@ -91,7 +140,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       subject: task.title,
       status: "skipped",
       errorMessage: "no_organization_for_timeline",
-      payload: { taskId: task.id },
+      payload: about,
     });
     return { ok: false, reason: "no_organization_for_timeline" };
   }
@@ -105,7 +154,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       subject,
       status: "skipped",
       errorMessage: "EMAIL_PROVIDER not configured",
-      payload: { taskId: task.id },
+      payload: about,
     });
     return { ok: false, reason: "email_not_configured" };
   }
@@ -124,7 +173,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       subject,
       status: "skipped",
       errorMessage: "TASK_EMAIL_ROUTE_SECRET not configured",
-      payload: { taskId: task.id },
+      payload: about,
     });
     return { ok: false, reason: "route_secret_missing" };
   }
@@ -164,8 +213,10 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
     sendResult = { ok: false, provider: null, reason: (e as Error).message ?? "send_failed" };
   }
   if (!sendResult.ok) {
-    const { reason } = sendResult;
-    await recordEmail({ ...logged, status: "failed", errorMessage: reason, payload: { taskId: task.id } });
+    const { reason, neverSent } = sendResult;
+    await recordEmail({
+      ...logged, status: "failed", errorMessage: reason, payload: { ...about, neverSent: !!neverSent },
+    });
     return { ok: false, reason };
   }
 

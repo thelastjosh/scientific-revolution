@@ -1,11 +1,27 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
+import { CONNECTOR_IDS } from "@shared/connectors/types";
 import { communicationEvents, networkTasks, type CommunicationEvent } from "@shared/schema";
 import { getDb } from "./db";
+import type { EmailProviderId } from "./email/email-provider";
 
 /** How the ID of a line starts when the server wrote it about its own handoff. Every other line gets a plain ID. */
 export const HANDOFF_LINE = "handoff:";
 
+/** How the saved key of a line starts when an organization's agent sent it. No key of the server's own does. */
+const AGENT_KEY = "agent:";
+
+/**
+ * The key an agent's line is saved under. Each organization has its own set, and so does the server, so the same
+ * key can be used in each.
+ */
+export const agentLineKey = (organizationId: string, dedupeKey: string) =>
+  AGENT_KEY + createHash("sha256").update(JSON.stringify([organizationId, dedupeKey])).digest("hex");
+
+/**
+ * Saves a line in the message log, once for each key. Finding this same line there already is fine. Finding
+ * another one under its key is an error, because then this line isn't in the log.
+ */
 export async function appendCommunicationEvent(input: {
   organizationId: string;
   traceId: string;
@@ -52,14 +68,24 @@ export async function appendCommunicationEvent(input: {
         .from(communicationEvents)
         .where(eq(communicationEvents.dedupeKey, input.dedupeKey))
         .limit(1);
-      if (existing[0]) return { event: existing[0], duplicate: true as const };
+      if (existing[0] && isSameLine(existing[0], input)) return { event: existing[0], duplicate: true as const };
+      if (existing[0]) throw Object.assign(new Error("Another line has this key"), { code: "line_key_taken" });
     }
     throw e;
   }
 }
 
+function isSameLine(found: CommunicationEvent, input: Parameters<typeof appendCommunicationEvent>[0]): boolean {
+  if (input.dedupeKey.startsWith(AGENT_KEY)) return true;
+  return found.organizationId === input.organizationId
+    && found.taskId === (input.taskId ?? null)
+    && found.threadKey === input.threadKey
+    && (!input.ownHandoff || found.id.startsWith(HANDOFF_LINE));
+}
+
 /** What happened, in our own words. */
 function summaryOf(e: CommunicationEvent): string {
+  if (e.dedupeKey.startsWith(AGENT_KEY)) return e.direction === "inbound" ? "Message received" : "Message sent";
   if (e.threadKey.startsWith("match-offer:")) return "Match offer";
   if (e.traceId.startsWith("handoff-")) return "Handoff";
   return e.direction === "inbound" ? "Message received" : "Message sent";
@@ -87,6 +113,15 @@ export async function listCommunicationEventsForOrg(organizationId: string, limi
   }));
 }
 
+const EMAIL_PROVIDERS = ["resend", "agentmail"] satisfies EmailProviderId[];
+
+/**
+ * The references the server writes itself, when a message went out (`handoff:`) or a reply came in (`inbound:`).
+ * Compared as one text, the way they are read.
+ */
+const OWN_REFERENCE = new RegExp(`^(${[...EMAIL_PROVIDERS, ...CONNECTOR_IDS].join("|")}):(handoff|inbound):`);
+
+/** Adds an agent's references to a task. Any that look like our own are left out, and the rest are kept. */
 export async function syncTaskExternalRefs(input: {
   organizationId: string;
   taskId: string;
@@ -94,6 +129,7 @@ export async function syncTaskExternalRefs(input: {
 }) {
   const db = getDb();
   if (!db) throw new Error("Database is not configured");
+  const refs = (input.externalRefs ?? []).filter((r) => !OWN_REFERENCE.test(`${r.system}:${r.id}`));
   await db.transaction(async (tx) => {
     // Held until we're done, so a reference added in the meantime isn't lost.
     const [task] = await tx
@@ -108,8 +144,8 @@ export async function syncTaskExternalRefs(input: {
       (err as { status?: number }).status = 404;
       throw err;
     }
-    if (input.externalRefs && input.externalRefs.length > 0) {
-      const merged = [...(task.externalRefs ?? []), ...input.externalRefs];
+    if (refs.length > 0) {
+      const merged = [...(task.externalRefs ?? []), ...refs];
       const seen = new Set<string>();
       const deduped = merged.filter((r) => {
         const k = `${r.system}:${r.id}`;

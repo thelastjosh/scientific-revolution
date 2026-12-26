@@ -171,6 +171,18 @@ test("opening a task keeps a note of both the email and the Telegram message", a
   assert.equal(chats.length, 1);
 });
 
+test("two tasks whose Telegram messages have the same number each have a line in the message log", async () => {
+  const number = `7-${run}`;
+  chatMessageId = () => number;
+  const tasks = [await newTask(), await newTask()];
+  for (const id of tasks) {
+    await setStatus(id, "open");
+    const lines = await db.select().from(communicationEvents).where(eq(communicationEvents.taskId, id));
+    const telegram = lines.filter((l) => l.channel === "telegram");
+    assert.deepEqual(telegram.map((l) => l.payload.externalId), [number]);
+  }
+});
+
 test("what someone else notes while a message goes out stays too", async () => {
   const id = await newTask();
   meanwhile = async (service) => {

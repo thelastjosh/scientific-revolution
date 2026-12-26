@@ -4,7 +4,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 ## December 26, 2026 · A translator is asked to translate
 
-**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The matcher only saw words that were exactly equal, in the letters a to z. A made-up "Translator, translating leaflets" shared nothing with a task that said "translate". Somebody who wrote their profile in Ukrainian, Greek or Arabic could never be asked at all, and "português" didn't match "portugues". The reviews of the entry below asked for this next.
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The matcher only saw words that were exactly equal, in the letters a to z. A made-up "Translator, translating leaflets" shared nothing with a task that said "translate". Somebody who wrote their profile in Ukrainian, Greek or Arabic could never be asked at all, and "português" didn't match "portugues". The reviews of "Telling us more doesn't cost you a match", below, asked for this next.
 
 **What we weighed.**
 
@@ -19,6 +19,57 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Profiles and tasks in other alphabets are read, and accents make no difference. Small words such as "for" and "we" are skipped in Russian, Ukrainian, Greek, Arabic, Hindi, Thai, Chinese and Japanese, and so are ones with an accent, like "für" and "não".
 - The benchmark has four new tasks and 14 new short profiles. All the earlier answers stayed the same, and 11 people with a short profile who fit are now asked and weren't before.
 - What it still can't do: match between languages, or see that two different forms of a word in Russian or Greek belong together. That one is for English only.
+
+## December 26, 2026 · Answer an offer without signing in again
+
+**Where it came from.** The review of "A fresh page when you sign in or out", below. You don't need an account to answer an offer of a task. But if you were signed in with an offer open and your sign-in ran out, "Sign in again" covered the page, and you had to do that before you could say yes or no.
+
+**What we weighed.**
+
+- *Which pages stay open.* Only the offer. Every other page is about your account, so it still asks you to sign in again.
+- *How long the offer stays.* As long as you're on it. When you leave it, the link in your email is the way back, and the back button isn't. That can cost you a click, and it keeps an offer with the person it was opened for.
+- *Loading the page again.* Our first version kept the offer. Now that counts as leaving too, so there is one rule.
+
+**What changed.**
+
+- If your sign-in runs out while you're reading an offer, the offer stays, and you can answer it.
+- If you sign out, or someone else signs in, a page with an offer open goes to the home page.
+
+## December 26, 2026 · Tidier task references from agents
+
+**Where it came from.** Reading how an organization's software agent and Sourceful both write about the same task, after "A task's email isn't sent twice when our note about it is lost", below.
+
+**What we weighed.**
+
+- *Refusing a request, or leaving a part out.* An agent that is already connected should keep working. So a field we don't use is left out, and the rest of its request is kept.
+- *Whose names are whose.* Agents give each message a key, so the same one isn't saved twice. Two organizations could pick the same key without knowing. Now each has its own set, and so does Sourceful.
+
+**What changed.**
+
+- A message from an agent is linked to a task when that task belongs to the agent's organization. Otherwise it is saved without a task.
+- References that Sourceful writes on a task, about its own messages and replies, come from Sourceful. Agents add their own next to them, as before.
+- Messages an agent sent earlier are still recognized when it sends them again.
+- If a line of our own can't be added to the message log because its key is in use, the server log says so.
+- The [gateway guide](ARCHITECTURE-AGENT-GATEWAY.md) explains this for people who build agents.
+
+## December 26, 2026 · After a yes, the page says whether the email went out
+
+**Where it came from.** When someone says yes to a task, we send them an email with it. The page they said yes on could only say that an email "may" come, because the server didn't tell it what became of the email. A volunteer couldn't know whether to look for it, or whether there was nothing to find.
+
+**What we weighed.**
+
+- *Three answers instead of two.* Sometimes nobody can tell: the email is still on its way, or the mail service gave no clear answer. Then the page keeps the careful words it had.
+- *When we may say that it didn't go out.* Only when every try was refused, or when we never tried because email isn't set up. AgentMail's own software tries again when the service has trouble, without saying so. We do those tries ourselves now, up to three as before, so we know what each one came to.
+- *Remembering it.* The answer comes from the notes we already keep about emails, so it's the same right after the yes and days later. It also changes if the task is opened again and the email goes out after all.
+- *Someone who had the task before.* We send a task's email to each person once. So the page says to look for the earlier one.
+- *What the page may give away.* Whoever has the link can read it. It hears yes, no or nothing, and never an address or a reason.
+
+**What changed.**
+
+- If the email went out, the page says so.
+- If it didn't, the page says that too, and that the yes still counts. The task is on the page, and the link opens it again.
+- If we can't tell, the words are as before.
+- For emails from before this change, the page can say that one went out, but not that one didn't.
 
 ## December 26, 2026 · Telling us more doesn't cost you a match
 

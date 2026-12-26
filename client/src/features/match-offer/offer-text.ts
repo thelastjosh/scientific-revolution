@@ -7,20 +7,41 @@ export function openUntilText(expiresAt: string): string {
   return `You can answer until ${written(new Date(expiresAt))}.`;
 }
 
+function emailText(sent: boolean | undefined): string[] {
+  const noNeedToWait =
+    "If it isn't in your inbox or spam folder after a few minutes, you don't need to wait for it. The task is described below, so you can start from there. The link you used opens this page again.";
+  if (sent) {
+    return [
+      "What happens next: we've sent you an email with the task in it. We send it only once, so if you had this task before, look for the one from then.",
+      noNeedToWait,
+    ];
+  }
+  if (sent === false) {
+    return [
+      "We meant to email you the task, but the email didn't go out. Your yes still counts, and you don't need to wait for an email.",
+      "The task is described below, so you can start from there. Keep the link you used: it opens this page again.",
+    ];
+  }
+  return [
+    "What happens next: you may get an email from us with the task in it. It goes out as soon as you say yes, but we can't always send one.",
+    noNeedToWait,
+  ];
+}
+
 /**
  * What someone reads once their offer is no longer open, one paragraph each.
  *
- * After a yes we send one email with the task, but not when email isn't set up, sending fails or the task's
- * email went out before. This page isn't told which it was, so it must stay true either way. We don't
- * message the person who posted the task. Their dashboard says that someone said yes and when, but not who.
+ * After a yes we send one email with the task. `taskEmailSent` says whether it went out, and is missing when the
+ * server can't tell, so those words must be true either way. "Went out" means that the mail service took it, not
+ * that it arrived, and it can be from an earlier yes to the same task. We don't message the person who posted the
+ * task. Their dashboard says that someone said yes and when, but not who.
  */
-export function closedText(status: string, expiresAt: string): string[] {
+export function closedText(status: string, expiresAt: string, taskEmailSent?: boolean): string[] {
   switch (status) {
     case "accepted":
       return [
         "You said yes to this task. Thank you!",
-        "What happens next: you may get an email from us with the task in it. It goes out as soon as you say yes, but we can't always send one.",
-        "If it isn't in your inbox or spam folder after a few minutes, you don't need to wait for it. The task is described below, so you can start from there. The link you used opens this page again.",
+        ...emailText(taskEmailSent),
         "We don't send a message to the person who posted the task. If you know who that is, it helps to tell them you said yes.",
       ];
     case "released":

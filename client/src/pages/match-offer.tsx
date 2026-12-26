@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useRoute, useSearch } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useAuth } from "@/features/auth/auth-context";
+import { offerMayShow } from "@/features/auth/page-owner";
 import {
   answerErrorText,
   closedText,
@@ -17,6 +20,8 @@ type OfferPayload = {
     task: { id: string; title: string; description: string; organizationId: string | null };
     candidate: { firstName: string; lastName: string };
     reasons: string[];
+    /** After a yes: whether the task's email went out. Missing when the server can't tell. */
+    taskEmailSent?: boolean;
   };
 };
 
@@ -30,16 +35,50 @@ async function fetchOffer(token: string): Promise<Offer> {
   return data.offer;
 }
 
-async function postOfferAction(token: string, action: Answer) {
+/** After a yes, answers whether the task's email went out, if the server can tell. */
+async function postOfferAction(token: string, action: Answer): Promise<boolean | undefined> {
   const r = await fetch(`/api/matchmaking/offer/${encodeURIComponent(token)}/${action}`, {
     method: "POST",
   }).catch(() => null);
-  if (r?.ok) return;
-  const data = (await r?.json().catch(() => null)) as { message?: string } | null | undefined;
+  const data = (await r?.json().catch(() => null)) as
+    | { message?: string; taskEmailSent?: boolean }
+    | null
+    | undefined;
+  if (r?.ok) return data?.taskEmailSent;
   throw new Error(answerErrorText(r?.status, data?.message));
 }
 
+function LoadingOffer() {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6 font-mono text-sm">
+      Loading offer…
+    </div>
+  );
+}
+
+/**
+ * An offer can be answered without signing in. If someone was signed in when they opened it, this
+ * visit in the browser's history remembers who, and only they can return to it.
+ */
 export default function MatchOfferPage() {
+  const { user, known } = useAuth();
+  const [, setLocation] = useLocation();
+  const state = useHistoryState() as { openedBy?: string } | null;
+  const openedBy = state?.openedBy ?? null;
+  const mayShow = offerMayShow(openedBy, user?.id ?? (known ? null : "unknown"));
+
+  useEffect(() => {
+    if (user && !openedBy) window.history.replaceState({ ...state, openedBy: user.id }, "");
+  }, [user, openedBy, state]);
+
+  useEffect(() => {
+    if (mayShow === false) setLocation("/", { replace: true });
+  }, [mayShow, setLocation]);
+
+  return mayShow === true ? <OfferToAnswer /> : <LoadingOffer />;
+}
+
+function OfferToAnswer() {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const [, params] = useRoute("/match/offer/:token");
@@ -81,8 +120,8 @@ export default function MatchOfferPage() {
     setError(null);
     const status = choice === "accept" ? "accepted" : "declined";
     try {
-      await postOfferAction(token, choice);
-      setOffer((prev) => (prev ? { ...prev, proposal: { ...prev.proposal, status } } : prev));
+      const taskEmailSent = await postOfferAction(token, choice);
+      setOffer((prev) => (prev ? { ...prev, proposal: { ...prev.proposal, status }, taskEmailSent } : prev));
     } catch (e) {
       // It may have been answered in another tab, or run out while this page was open.
       // Or the answer did come in, and only the reply to it got lost.
@@ -95,20 +134,16 @@ export default function MatchOfferPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-6 font-mono text-sm">
-        Loading offer…
-      </div>
-    );
-  }
+  if (loading) return <LoadingOffer />;
 
   const status =
     offer?.proposal.status === "pending" && Date.parse(offer.proposal.expiresAt) < Date.now()
       ? "expired"
       : offer?.proposal.status;
   const closed =
-    offer && status && status !== "pending" ? closedText(status, offer.proposal.expiresAt) : null;
+    offer && status && status !== "pending"
+      ? closedText(status, offer.proposal.expiresAt, offer.taskEmailSent)
+      : null;
   const labels: Record<Answer, string> = {
     accept: suggested === "accept" ? "Yes, accept this task" : "Accept",
     decline: suggested === "decline" ? "Yes, decline this offer" : "Decline",
@@ -185,7 +220,8 @@ export default function MatchOfferPage() {
 
       <button
         type="button"
-        onClick={() => setLocation("/")}
+        // In place of this page: once they leave an offer, the link opens it again, not the back button.
+        onClick={() => setLocation("/", { replace: true })}
         className="mt-6 text-xs uppercase tracking-widest underline text-muted-foreground"
       >
         Back to home

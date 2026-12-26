@@ -67,7 +67,8 @@ export async function sendConnectorHandoffsIfNeeded(input: {
       await appendCommunicationEvent({
         organizationId: orgId,
         traceId: `handoff-${task.id}-${provider}-${Date.now()}`,
-        dedupeKey: `${provider}:handoff:${sent.externalId}`,
+        // Message numbers can repeat between chats, so the task is in the key too.
+        dedupeKey: `${provider}:handoff:${task.id}:${sent.externalId}`,
         direction: "outbound",
         channel: provider,
         threadKey: `${provider}:${conn.address}:${sent.externalId}`,

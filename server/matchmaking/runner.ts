@@ -26,7 +26,7 @@ import {
   shouldSkipMatchOfferEmail,
 } from "../email/task-match-offer-email";
 import type { NeverSent } from "../email/send-app-email";
-import { sendTaskHandoffEmailIfNeeded } from "../email/task-handoff-email";
+import { sendTaskHandoffEmailIfNeeded, taskEmailWentOut } from "../email/task-handoff-email";
 import { letGoUserIds, MATCH_RELEASED } from "../task-organization";
 
 const PROPOSAL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -510,9 +510,10 @@ function withAnswer(task: NetworkTask, kind: "match_accepted" | "match_declined"
   ];
 }
 
+/** `taskEmailSent` is as in `getProposalByToken`. */
 export async function acceptMatchProposal(input: {
   token: string;
-}): Promise<{ ok: true; taskId: string } | Refusal> {
+}): Promise<{ ok: true; taskId: string; taskEmailSent?: boolean } | Refusal> {
   const db = getDb();
   if (!db) return { ok: false, status: 503, message: "Database is not configured" };
 
@@ -552,7 +553,14 @@ export async function acceptMatchProposal(input: {
     logFailure("match-accept-handoff", e);
   }
 
-  return { ok: true, taskId: result.task.id };
+  // Their yes is saved, so not knowing about the email is no reason to say that something went wrong.
+  let taskEmailSent: boolean | undefined;
+  try {
+    taskEmailSent = (await getProposalByToken(input.token))?.taskEmailSent;
+  } catch (e) {
+    logFailure("match-accept-email-sent", e);
+  }
+  return { ok: true, taskId: result.task.id, taskEmailSent };
 }
 
 export async function declineMatchProposal(input: {
@@ -594,6 +602,10 @@ export async function declineMatchProposal(input: {
   return { ok: true, taskId: task.id, rerun };
 }
 
+/**
+ * What the page behind an offer's link shows. Whoever has the link can read it, so of the task's email it says
+ * only whether it went out: `taskEmailSent` is there after a yes, and only when we know.
+ */
 export async function getProposalByToken(token: string) {
   const db = getDb();
   if (!db) return null;
@@ -632,6 +644,8 @@ export async function getProposalByToken(token: string) {
       lastName: candidate.lastName,
     },
     reasons: reasonsForCandidate(run?.reasons ?? []),
+    taskEmailSent:
+      summary.status === "accepted" && !letGo ? await taskEmailWentOut(task, candidate.email) : undefined,
   };
 }
 
