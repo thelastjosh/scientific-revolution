@@ -10,13 +10,13 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - *Who counts.* Only people who joined through a link that our page for agents made for the fellowship. An invite from a member doesn't count, whatever it says.
 - *What reviewers see.* The same as for everyone else, and "Introduced by an AI agent" beside the name. We leave out the agent's name and notes, because the person may not have confirmed them. What counts is what they write themselves.
-- *Telling people first.* Reviewers can read the start of these profiles, so we say so before someone joins. The page says it for links we emailed earlier too.
+- *Telling people first.* Reviewers can read the start of these profiles, so we say so before someone joins, right above the button, whether they create an account or log in. That's also there for links we emailed earlier.
 
 **What changed.**
 
 - People introduced for the fellowship are on the reviewers' list once they join through their link, also those who did before today. Someone who came in both ways is listed once, with the earlier date.
 - The CSV has a new last column, "introduced_by_ai_agent".
-- The email, the page where you create your account, the help beside profile.md and the interviewer all say who can read what.
+- The email, the page where you create your account or log in, the help beside profile.md and the interviewer all say who can read what.
 - An agent can write "policy-fellowship" with a dash too. Before, we didn't recognize that as the fellowship.
 
 ## December 26, 2026 · The interviewer knows what Sourceful does

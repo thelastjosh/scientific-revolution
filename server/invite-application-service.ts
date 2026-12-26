@@ -41,11 +41,12 @@ export function inviteForPage(invite: OnboardingInvite | null) {
       token: invite.token,
       firstName: invite.firstName,
       email: invite.email,
-      // Added here and not when the invite is made, so it's also there for links we emailed before.
-      description: isAgentFellowshipInvite(invite)
-        ? `${invite.description}\n\nIf you create an account or log in here, ${FELLOWSHIP_REVIEWERS_READ}`
-        : invite.description,
+      description: invite.description,
       researchSummary: invite.researchSummary,
+      // Not stored with the invite, so links we emailed before have it too.
+      whoWillRead: isAgentFellowshipInvite(invite)
+        ? `If you create an account or log in here, ${FELLOWSHIP_REVIEWERS_READ}`
+        : null,
     },
   };
 }

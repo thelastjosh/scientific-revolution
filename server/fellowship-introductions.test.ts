@@ -4,9 +4,15 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { eq, inArray, like } from "drizzle-orm";
+import { OnboardingAuthCard } from "../client/src/features/onboarding/OnboardingAuthCard";
 import { fellowshipCsv } from "../client/src/lib/fellowship-csv";
 import type { FellowshipPerson } from "@shared/fellowship-pilot";
+
+// The page's build brings React along by itself. Here, the card looks for it.
+Object.assign(globalThis, { React });
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://unset").hostname;
 assert.ok(["localhost", "127.0.0.1"].includes(host), "Run this against a local database only.");
@@ -78,6 +84,26 @@ async function join(name: string, inviteToken?: string) {
   return { id: JSON.parse(r.text).user.id as string, cookie: r.cookie };
 }
 
+/** The card where people sign in or create an account, with what the server sends for this invite. */
+async function card(token: string, mode: "login" | "register") {
+  const { inviteProfile } = JSON.parse((await call(`/api/onboarding/bootstrap?invite=${token}`)).text);
+  assert.equal(inviteProfile.token, token);
+  const none = async () => {};
+  return renderToStaticMarkup(
+    React.createElement(OnboardingAuthCard, { mode, inviteProfile, inviteEmailFixed: true, onLogin: none, onRegister: none }),
+  ).replaceAll("&#x27;", "'");
+}
+
+/** Both ways to join say who will read their profile, once and before the button. */
+async function assertTold(token: string) {
+  for (const mode of ["login", "register"] as const) {
+    const html = await card(token, mode);
+    assert.equal(html.split("the fellowship's reviewers can read").length, 2, mode);
+    assert.match(html, readers, mode);
+    assert.ok(html.search(readers) < html.indexOf('type="submit"'), mode);
+  }
+}
+
 const list = async () => {
   const r = await call("/api/fellowship/people", reviewer);
   assert.equal(r.status, 200);
@@ -123,8 +149,7 @@ test("someone introduced for the fellowship is told who reads their profile, the
     assert.ok(body.search(readers) < body.indexOf(`invite=${invite.token}`), "before they start");
     assert.match(body, /If you don't respond, nothing happens and nothing is shared with anyone\./);
   }
-  const page = JSON.parse((await call(`/api/onboarding/bootstrap?invite=${invite.token}`)).text);
-  assert.match(page.inviteProfile.description, /\n\nIf you create an account or log in here, the fellowship's reviewers can read/);
+  await assertTold(invite.token);
   assert.deepEqual(await listed("ana"), [], "not before they have an account");
 
   const { id } = await join("ana", invite.token);
@@ -161,8 +186,7 @@ test("someone introduced for something else isn't listed, and isn't told about r
   for (const [name, opportunity] of [["else", "Translating for Public AI, not the fellowship"], ["nothing", undefined]] as const) {
     const { invite, email } = await introduce(name, opportunity);
     assert.doesNotMatch(email.html + email.text, /reviewers/);
-    const page = JSON.parse((await call(`/api/onboarding/bootstrap?invite=${invite.token}`)).text);
-    assert.equal(page.inviteProfile.description, invite.description);
+    for (const mode of ["login", "register"] as const) assert.doesNotMatch(await card(invite.token, mode), /reviewers/);
     await join(name, invite.token);
     assert.deepEqual(await listed(name), []);
   }
@@ -203,8 +227,7 @@ test("people introduced before this, or before the description changes, are list
   // As the door has written it since December 19, 2026.
   const first = "Came in for: public-ai-policy-fellowship-2027. Came in through the Public AI Policy Fellowship 2027 call (a DC-based cohort of five fellows, February to August 2027). This conversation is how we get to know you: your story, what draws you to public AI and which issue area, whether you're in or near Washington, DC, and what you hope to learn or get out of this, whether or not you're selected. Share a CV or LinkedIn if you like, or just talk.";
   const token = await insertInvite({ ...door, description: first });
-  const page = JSON.parse((await call(`/api/onboarding/bootstrap?invite=${token}`)).text);
-  assert.match(page.inviteProfile.description, readers, "a link we emailed earlier says it too");
+  await assertTold(token);
   await join("earlier", token);
   assert.equal((await listed("earlier")).length, 1);
   assert.ok(first.endsWith(FELLOWSHIP_INVITE.description), "If you change the description, keep its start.");
