@@ -73,7 +73,10 @@ export function foldLetters(text: string): string {
     .normalize("NFKD")
     .replace(/[\u0300-\u036f\u0591-\u05c7\u064b-\u065f\u0670]/g, "")
     .replace(/[ßæœøłđðþıςىـ]/g, (letter) => PLAIN_LETTERS[letter]!)
-    .normalize("NFC");
+    .normalize("NFC")
+    // A Thai and a Lao vowel that came apart and that NFC leaves in two. The words couldn't be told apart with them so.
+    .replace(/\u0e4d\u0e32/g, "\u0e33")
+    .replace(/\u0ecd\u0eb2/g, "\u0eb3");
 }
 
 // Built from strings, because the type check allows no "u" flag on a literal.

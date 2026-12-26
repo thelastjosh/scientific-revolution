@@ -105,6 +105,7 @@ test("accents and capitals make no difference, and other alphabets are read", ()
   assert.deepEqual(splitWords("अनुवाद और लेखन"), ["अनुवाद", "लेखन"], "the vowel signs stay");
   assert.deepEqual(splitWords("번역 경험"), ["번역", "경험"]);
   assert.ok(splitWords("把健康手册翻译成阿拉伯语").includes("翻译"), "words without spaces between them");
+  assert.ok(splitWords("แปลเอกสารสำหรับโรงเรียน").includes("สำหรับ"), "the Thai vowel stays in one piece");
   assert.equal(wordForm("الترجمة"), wordForm("ترجمة"));
 });
 
@@ -140,6 +141,7 @@ test("sharing only a small word isn't enough in other languages either", () => {
     ["Traduire même le titre", "Je chante quand même"],
     ["स्कूल के लिए अनुवाद", "परिवार के लिए खाना"],
     ["แปลหนังสือสำหรับโรงเรียน", "ทำอาหารสำหรับครอบครัว"],
+    ["แปลเอกสารสำหรับโรงเรียน", "ทำอาหารสำหรับครอบครัว"],
   ];
   for (const [title, bio] of chance) assert.equal(decide(title, "", { ana: bio }).decision, "wait", `${title} | ${bio}`);
   assert.equal(decide("Repair a fur coat", "", { ana: "Fur and leather" }).decision, "propose", "fur isn't für");
