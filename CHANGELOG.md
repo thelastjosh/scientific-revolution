@@ -20,6 +20,40 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - It knows how the page works today: one document can give several tasks, you're told about a yes or a reply, and your organization's agent can take on a task.
 - It speaks as Sourceful, and doesn't say that it did something it can't do.
 
+## December 26, 2026 · Link to your CV and we'll read it
+
+**Where it came from.** In the interview you can add a link, and we start your profile from it. For many people that link is their CV, as a PDF. We read every link as if it were a web page, so a PDF ended up in the notes about you as code. We found this by trying it with a made-up CV.
+
+**What we weighed.**
+
+- *How to tell what a link opens.* The address isn't enough: a page can end in `.pdf`, and a CV can sit at an address that says nothing. We look at how the file starts, then at what the site calls it. The ending of the address only counts when the site doesn't say.
+- *One reader for CVs.* A linked CV goes through the same reader as an uploaded one, so you get the same words, and the same plain message if it's empty, a scan, locked or broken.
+- *Which address to keep.* Shared files often open at a temporary address. We keep the one you gave us, so the link on your profile still works later.
+- *The web search.* We also looked each link up in a search service, for a line or two of background. We only need the page you chose, so we dropped it.
+
+**What changed.**
+
+- You can link to a CV as a PDF, DOCX, TXT or MD file of up to 3 MB, the same as for an upload.
+- If a link opens a picture, a zip or something else we can't read, we say so and suggest uploading your CV or telling us in the chat.
+- We read only the page or file you link to.
+- From a very long PDF, linked or uploaded, we read the first 200 pages.
+- Web pages are read as before. One that's sent as plain text no longer keeps its code.
+
+## December 26, 2026 · Forgetting one link leaves the others alone
+
+**Where it came from.** The review of "Adding a link keeps what you wrote", below, noticed it. Someone adds two links in the interview, signs in, says yes to one and "No, forget it" to the other. The preview cards of both disappeared. The link they kept was safe on their profile, but it looked gone.
+
+**What we weighed.**
+
+- *Whose details a card shows.* All cards showed the newest link, so with two links the first card had the second one's details. A card can only stay by itself if it knows what it is about. Now each keeps its own.
+- *Taking the card away, or leaving a line.* When nothing came after the forgotten link, a reload put "I'm adding a link" back in the message box, as if it had never been sent. So a short line takes the card's place: "We've left out the link …".
+
+**What changed.**
+
+- "No, forget it" takes away the cards of that link only. A reload shows the same ones.
+- Each card shows its own link's details, and "Create account" on a card starts with the name on that card.
+- Nothing changes in what is saved to a profile.
+
 ## December 26, 2026 · A translator is asked to translate
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The matcher only saw words that were exactly equal, in the letters a to z. A made-up "Translator, translating leaflets" shared nothing with a task that said "translate". Somebody who wrote their profile in Ukrainian, Greek or Arabic could never be asked at all, and "português" didn't match "portugues". The reviews of "Telling us more doesn't cost you a match", below, asked for this next.

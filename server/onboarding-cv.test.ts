@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { deflateRawSync } from "node:zlib";
+import http, { type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test, type TestContext } from "node:test";
+import { crc32, deflateRawSync, gzipSync } from "node:zlib";
 import {
   CV_EMPTY,
   CV_MAX_BYTES,
@@ -12,8 +14,11 @@ import {
   CV_UNREADABLE_PDF,
   CV_WRONG_TYPE,
   cvFileProblem,
+  LINK_NOT_READABLE,
 } from "@shared/cv-file";
 import { extractCvText } from "./onboarding-cv-service";
+import { buildProfileFromPublicUrl } from "./onboarding-link-profile";
+import { readPublicPage } from "./public-page";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -126,4 +131,237 @@ test("the server turns away the same kinds of file", async () => {
   await assert.rejects(read("cv.doc", "old", "application/msword"), { status: 400, message: CV_OLD_WORD });
   await assert.rejects(read("photo.png", "png", "image/png"), { status: 400, message: CV_WRONG_TYPE });
   await assert.rejects(read("cv.pdf", ""), { status: 400, message: CV_EMPTY });
+});
+
+/** A zip file, not compressed. */
+function zip(entries: [string, string][]): Buffer {
+  const files: Buffer[] = [];
+  const list: Buffer[] = [];
+  let at = 0;
+  for (const [name, content] of entries) {
+    const head = Buffer.alloc(26);
+    head.writeUInt16LE(20, 0);
+    head.writeUInt32LE(crc32(content), 10);
+    head.writeUInt32LE(Buffer.byteLength(content), 14);
+    head.writeUInt32LE(Buffer.byteLength(content), 18);
+    head.writeUInt16LE(name.length, 22);
+    const place = Buffer.alloc(14);
+    place.writeUInt32LE(at, 10);
+    const file = Buffer.concat([Buffer.from("PK\x03\x04"), head, Buffer.from(name + content)]);
+    list.push(Buffer.from("PK\x01\x02\x14\0"), head, place, Buffer.from(name));
+    files.push(file);
+    at += file.length;
+  }
+  const end = Buffer.alloc(18);
+  end.writeUInt16LE(entries.length, 4);
+  end.writeUInt16LE(entries.length, 6);
+  end.writeUInt32LE(Buffer.concat(list).length, 8);
+  end.writeUInt32LE(at, 12);
+  return Buffer.concat([...files, ...list, Buffer.from("PK\x05\x06"), end]);
+}
+
+function docx(words: string): Buffer {
+  const pkg = "http://schemas.openxmlformats.org/package/2006";
+  const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+  return zip([
+    ["[Content_Types].xml", `<Types xmlns="${pkg}/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>`],
+    ["_rels/.rels", `<Relationships xmlns="${pkg}/relationships"><Relationship Id="r1" Type="${office}" Target="word/document.xml"/></Relationships>`],
+    ["word/document.xml", `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${words}</w:t></w:r></w:p></w:body></w:document>`],
+  ]);
+}
+
+const sample = pdf("BT /F1 12 Tf 20 100 Td (Ada Example, botanist) Tj ET");
+const words = "Ada Example, botanist";
+const picture = Buffer.concat([
+  Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"),
+  deflateRawSync(Buffer.from(Array.from({ length: 500 }, (_, i) => `${i * 7919}`).join(" "))),
+]);
+
+/** Opens links to a site on this machine. Any other connection is noted, and fails the test. */
+async function site(t: TestContext, listener: RequestListener) {
+  const server = http.createServer(listener).listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  const asked: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: unknown) => {
+    asked.push(String(input));
+    return new Response("{}");
+  });
+  const key = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  t.after(() => {
+    if (key !== undefined) process.env.ANTHROPIC_API_KEY = key;
+    server.close();
+    server.closeAllConnections();
+    assert.deepEqual(asked, [], "only the link itself is opened");
+  });
+  const base = `http://people.test:${(server.address() as AddressInfo).port}`;
+  const open = (address: string) =>
+    readPublicPage(address, {
+      isAllowed: (a) => a === "127.0.0.1",
+      lookup: (_name, _options, done) => done(null, [{ address: "127.0.0.1", family: 4 }]),
+    });
+  return { base, open: (path: string) => open(base + path), profile: (path: string) => buildProfileFromPublicUrl(base + path, open) };
+}
+
+/** One site with one file at a time. */
+async function shelf(t: TestContext) {
+  let file: { type?: string; content: string | Buffer };
+  const at = await site(t, (_req, res) => {
+    if (file.type) res.setHeader("Content-Type", file.type);
+    res.end(file.content);
+  });
+  return { ...at, put: (type: string | undefined, content: string | Buffer) => void (file = { type, content }) };
+}
+
+test("a link to a CV gives the words in it", async (t) => {
+  const { put, open, profile } = await shelf(t);
+  const cases: [string, string, string | undefined, string | Buffer][] = [
+    ["a PDF", "/cv.pdf", "application/pdf", sample],
+    ["a PDF at a plain address", "/files/17", "application/pdf; charset=binary", sample],
+    ["a PDF without a type", "/files/17", undefined, sample],
+    ["a PDF that's called a page", "/cv", "text/html", sample],
+    ["a PDF that's called text", "/cv.txt", "text/plain", sample],
+    ["a DOCX", "/cv", DOCX, docx(words)],
+    ["a DOCX without a clear type", "/download", "application/octet-stream", docx(words)],
+    ["a text file", "/cv", "text/plain; charset=utf-8", words],
+    ["a text file without a clear type", "/cv.TXT", "application/octet-stream", words],
+    ["a Markdown file", "/cv.md", "text/markdown", words],
+    ["a Windows Unicode file", "/cv.txt", "text/plain", Buffer.from(`\ufeff${words}`, "utf16le")],
+  ];
+  for (const [what, path, type, content] of cases) {
+    put(type, content);
+    const read = await open(path);
+    assert.equal(read.cv, true, what);
+    assert.equal(read.body.trim(), words, what);
+    assert.equal((await profile(path)).summary, words, what);
+  }
+  put("text/markdown", `# Ada <ada> Example\n\n${"Likes plants. ".repeat(500)}`);
+  const long = (await profile("/cv.md")).summary;
+  assert.match(long, /^# Ada <ada> Example Likes plants\. /);
+  assert.ok(long.length > 2_900 && long.length <= 3_000, "as much as an uploaded CV adds");
+});
+
+test("a link to a file we can't read gets the same plain words as an upload", async (t) => {
+  const { put, open } = await shelf(t);
+  const cases: [string, string, string | undefined, string | Buffer, string][] = [
+    ["an empty PDF", "/cv.pdf", "application/pdf", "", CV_EMPTY],
+    ["an empty text file", "/cv.txt", "text/plain", "", CV_EMPTY],
+    ["a scan", "/cv.pdf", "application/pdf", pdf("0 0 50 50 re f"), CV_NO_TEXT],
+    ["a broken PDF", "/cv", "application/pdf", "not a pdf", CV_UNREADABLE_PDF],
+    ["a PDF that's cut short", "/cv", undefined, sample.subarray(0, 40), CV_UNREADABLE_PDF],
+    ["a broken DOCX", "/cv", DOCX, "not a zip", CV_UNREADABLE_DOCX],
+    ["a DOCX that's cut short", "/cv", DOCX, docx(words).subarray(0, 700), CV_UNREADABLE_DOCX],
+    ["a picture that's called text", "/cv.txt", "text/plain", picture, CV_NOT_TEXT],
+    ["an older Word file", "/cv", "application/msword", Buffer.from("d0cf11e0a1b11ae10000", "hex"), CV_OLD_WORD],
+    ["an older Word file by its name", "/cv.doc", undefined, Buffer.from("d0cf11e0a1b11ae10000", "hex"), CV_OLD_WORD],
+  ];
+  const errors = t.mock.method(console, "error", () => {});
+  for (const [what, path, type, content, message] of cases) {
+    put(type, content);
+    await assert.rejects(open(`${path}?key=made-up`), (e: Error & { status?: number }) => {
+      assert.equal(e.message, message, what);
+      assert.ok(e.status === 400 || e.status === 422, what);
+      return true;
+    });
+  }
+  assert.doesNotMatch(JSON.stringify(errors.mock.calls.map((c) => c.arguments)), /made-up|people\.test/);
+});
+
+test("a link to anything else says what to do instead", async (t) => {
+  const { put, open } = await shelf(t);
+  const cases: [string, string, string | undefined, string | Buffer][] = [
+    ["a picture", "/me.png", "image/png", picture],
+    ["a picture named like a CV", "/cv.pdf", "image/png", picture],
+    ["a picture that's called a page", "/me", "text/html", picture],
+    ["a picture without a type", "/me", undefined, picture],
+    ["a drawing", "/me.svg", "image/svg+xml", "<svg><text>Ada</text></svg>"],
+    ["a zip", "/cv.zip", "application/zip", zip([["cv.txt", words]])],
+    ["a zip named like a CV", "/cv.docx", DOCX, zip([["cv.txt", words]])],
+    ["a rich text file", "/cv.rtf", "application/rtf", "{\\rtf1 Ada}"],
+    ["a rich text file without a type", "/cv", undefined, "{\\rtf1 Ada}"],
+    ["a program", "/cv", "application/octet-stream", "Ada"],
+    ["data", "/cv.json", "application/json", "{}"],
+  ];
+  for (const [what, path, type, content] of cases) {
+    put(type, content);
+    await assert.rejects(open(path), { status: 422, message: LINK_NOT_READABLE }, what);
+  }
+});
+
+test("a linked file may be as large as an upload, and a page as long as before", async (t) => {
+  const { put, open } = await shelf(t);
+  const large = (size: number) => Buffer.concat([sample, Buffer.alloc(size - sample.length, "\n")]);
+  put("application/pdf", large(CV_MAX_BYTES));
+  assert.equal((await open("/cv")).body.trim(), words);
+  put("application/pdf", large(CV_MAX_BYTES + 1));
+  await assert.rejects(open("/cv"), { status: 422, message: CV_TOO_BIG });
+  put("text/plain", "x".repeat(CV_MAX_BYTES + 1));
+  await assert.rejects(open("/cv"), { status: 422, message: CV_TOO_BIG });
+  put("text/html", `<p>${"x".repeat(1_500_000)}`);
+  await assert.rejects(open("/cv.pdf"), { status: 422, message: /^That page is too long/ });
+  put("image/png", Buffer.concat([picture, Buffer.alloc(5_000_000)]));
+  await assert.rejects(open("/me.png"), { status: 422, message: LINK_NOT_READABLE });
+});
+
+test("a compressed file that unpacks past the limit is stopped", async (t) => {
+  const { open } = await site(t, (_req, res) => {
+    res.writeHead(200, { "Content-Type": "application/pdf", "Content-Encoding": "gzip" });
+    res.end(gzipSync(Buffer.concat([sample, Buffer.alloc(20_000_000)])));
+  });
+  await assert.rejects(open("/cv.pdf"), { status: 422, message: CV_TOO_BIG });
+});
+
+test("web pages are read as pages, whatever their address ends in", async (t) => {
+  const { put, open, profile } = await shelf(t);
+  const page = "<!doctype html><title>Ada Example | Plants</title><p>Botanist in caf\u00e9s.</p>";
+  for (const [path, type] of [
+    ["/ada", "text/html"], ["/view/cv.pdf", "text/html; charset=utf-8"], ["/ada", "application/xhtml+xml"],
+    ["/ada", undefined], ["/cv.docx", "application/octet-stream"], ["/ada", "text/plain"],
+    // Types that are written wrong, or that we don't know.
+    ["/ada", "text/html, text/html"], ["/ada", "text/html charset=utf-8"], ["/ada", "html"], ["/cv.pdf", "text/x-page"],
+  ] as const) {
+    put(type, page);
+    assert.deepEqual(await open(path), { body: page, finalUrl: (await profile(path)).sourceUrl }, `${path} ${type}`);
+    const made = await profile(path);
+    assert.deepEqual([made.displayName, made.fromSearch], ["Ada Example", false]);
+    assert.match(made.summary, /^From page text: Ada Example \| Plants Botanist in cafés\.…$/);
+  }
+});
+
+test("a page can start with a comment, and a drawing isn't a page", async (t) => {
+  const { put, open } = await shelf(t);
+  const page = '\ufeff<?xml version="1.0"?>\n<!-- Ada -->\n<!-- 2026 --><HTML><p>Ada</HTML>';
+  put("unknown", page);
+  assert.equal((await open("/ada")).body, page.slice(1));
+  put("unknown", '<?xml version="1.0"?><svg><title>Ada</title></svg>');
+  await assert.rejects(open("/ada"), { status: 422, message: LINK_NOT_READABLE });
+});
+
+test("HTML that's sent as plain text doesn't keep its tags", async (t) => {
+  const { put, profile } = await shelf(t);
+  for (const [content, summary] of [
+    ["<h1>Ada Example</h1>\n<p class='x'>Botanist</p><script>no</script>", "Ada Example Botanist"],
+    ["<p>Ada Example<br>Botanist", "Ada Example Botanist"],
+    ["Ada Example, <b>botanist</b>", "Ada Example, botanist"],
+    ["Ada <ada@example.org>, 2 < 3 and 5 > 4", "Ada <ada@example.org>, 2 < 3 and 5 > 4"],
+  ] as const) {
+    for (const [path, type] of [["/cv", "text/plain"], ["/cv.md", "text/markdown"]] as const) {
+      put(type, content);
+      assert.equal((await profile(path)).summary, summary, `${type} ${content}`);
+    }
+  }
+});
+
+test("only the page someone links to is opened, and a file keeps the address it was given", async (t) => {
+  const seen: string[] = [];
+  const { base, profile } = await site(t, (req, res) => {
+    seen.push(req.url!);
+    if (req.url!.startsWith("/share")) return void res.writeHead(302, { Location: "/kept/for-an-hour?at=1" }).end();
+    if (req.url!.startsWith("/moved")) return void res.writeHead(301, { Location: "/ada" }).end();
+    res.writeHead(200, { "Content-Type": req.url === "/ada" ? "text/html" : "application/pdf" });
+    res.end(req.url === "/ada" ? "<p>Ada" : sample);
+  });
+  assert.equal((await profile("/share/cv?id=7")).sourceUrl, `${base}/share/cv?id=7`);
+  assert.equal((await profile("/moved")).sourceUrl, `${base}/ada`);
+  assert.deepEqual(seen, ["/share/cv?id=7", "/kept/for-an-hour?at=1", "/moved", "/ada"]);
 });
