@@ -797,6 +797,8 @@ export function HomeChatPanel({
         description: (e as Error).message,
         variant: "destructive",
       });
+      // They may have been signed out. Then the page asks them to sign in again.
+      void refresh();
     } finally {
       setGraduating(false);
     }

@@ -41,6 +41,26 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const LAST_HERE = "sr_last_here";
+
+/** The account that was signed in last in this browser. Gone once they sign out. */
+function readLastHere(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_HERE);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastHere(id: string | null) {
+  try {
+    if (id) window.localStorage.setItem(LAST_HERE, id);
+    else window.localStorage.removeItem(LAST_HERE);
+  } catch {
+    /* storage is full or blocked */
+  }
+}
+
 /** Holds back what a page does after signing in, when the page is about to start fresh. */
 const never = () => new Promise<never>(() => {});
 
@@ -49,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [known, setKnown] = useState(false);
   const queryClient = useQueryClient();
-  const [pageOwner] = useState(createPageOwner);
+  const [pageOwner] = useState(() => createPageOwner(readLastHere()));
   const [away, setAway] = useState(false);
   const [startingFresh, setStartingFresh] = useState(false);
   const startingFreshRef = useRef(false);
@@ -66,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const settleIn = useCallback(
     (me: PublicUser | null) => {
+      writeLastHere(me?.id ?? null);
       if (me) claimSavedInterviews(me.id);
       // The same person keeps the same object, so nothing on the page moves.
       setUser((user) => (user && me && user.id === me.id ? user : me));
@@ -78,7 +99,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** Throws when we can't find out. Then everything stays as it is. */
   const checkWhoIsHere = useCallback(async () => {
     const settle = pageOwner.ask();
-    const me = await fetchMe();
+    const me = await fetchMe().catch((e: unknown) => {
+      pageOwner.noAnswer();
+      throw e;
+    });
     const settled = settle(me);
     if (settled === "start fresh") startFresh();
     else if (settled === "session ended") setAway(true);
@@ -177,6 +201,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signedIn = useCallback(
     (u: PublicUser, startAt?: string) => {
+      writeLastHere(u.id);
       claimSavedInterviews(u.id);
       tabsRef.current?.postMessage(u.id);
       if (pageOwner.signedIn(u) === "start fresh") return startFresh(startAt);
@@ -218,6 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await apiLogout();
+    writeLastHere(null);
     clearSavedInterviews();
     tabsRef.current?.postMessage(null);
     startFresh();
