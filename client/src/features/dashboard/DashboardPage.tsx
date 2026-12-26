@@ -31,15 +31,21 @@ import { unconfirmedReplyText } from "./unconfirmed-reply";
 import { waitingText } from "./waiting-text";
 import { ManifestFieldHelpTooltip, type ManifestFieldId } from "@/features/profile/manifest-field-help";
 
-/** Shared motion for dashboard controls: lift on hover, press on click. */
+/**
+ * Shared motion for dashboard controls: lift on hover, press on click.
+ * High contrast mode drops rings, and `outline-hidden` draws a real outline there instead.
+ */
 const DASH_PRESS =
-  "transition-all duration-200 ease-out motion-safe:hover:scale-[1.02] motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] motion-safe:active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:hover:scale-100 disabled:hover:translate-y-0";
+  "transition-all duration-200 ease-out motion-safe:hover:scale-[1.02] motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] motion-safe:active:translate-y-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:hover:scale-100 disabled:hover:translate-y-0";
 
 const DASH_BTN = cn(
   "inline-flex items-center justify-center border border-border bg-transparent",
   DASH_PRESS,
   "hover:bg-secondary/70 hover:border-foreground/25 hover:shadow-sm",
 );
+
+/** High contrast mode drops background colors too, so what is chosen gets a thicker border there. */
+const CHOSEN = "forced-colors:border-4";
 
 const FIELD_LABEL = "text-[10px] uppercase tracking-widest text-muted-foreground";
 
@@ -319,7 +325,10 @@ export default function DashboardPage() {
       DASH_BTN,
       "px-3 py-1.5 text-xs uppercase tracking-wider",
       activePane === pane &&
-        "border-foreground bg-foreground text-background hover:bg-foreground hover:border-foreground shadow-sm scale-100",
+        cn(
+          "border-foreground bg-foreground text-background hover:bg-foreground hover:border-foreground shadow-sm scale-100",
+          CHOSEN,
+        ),
       activePane === pane && "motion-safe:hover:scale-100 motion-safe:hover:translate-y-0",
     );
 
@@ -553,7 +562,7 @@ export default function DashboardPage() {
                       "w-full text-left border p-3 justify-start rounded-none",
                       unconfirmedReplyText(t.history) && "flex-col items-start",
                       selectedTaskId === t.id
-                        ? "border-foreground bg-secondary/40 shadow-sm"
+                        ? cn("border-foreground bg-secondary/40 shadow-sm", CHOSEN)
                         : "border-border",
                     )}
                   >
@@ -916,7 +925,7 @@ function ManifestEditorBlock({
         rows={12}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-transparent px-3 py-3 text-xs resize-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground"
+        className="w-full bg-transparent px-3 py-3 text-xs resize-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground"
       />
       <div className="px-3 pb-3">
         <button

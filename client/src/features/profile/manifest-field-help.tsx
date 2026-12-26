@@ -126,7 +126,7 @@ export function ManifestFieldHelpTooltip({ field }: { field: ManifestFieldId }) 
       <TooltipTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center justify-center text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-foreground rounded-sm"
+          className="inline-flex items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-foreground rounded-sm"
           aria-label={`About ${heading}`}
         >
           <CircleHelp className="w-3.5 h-3.5" aria-hidden />

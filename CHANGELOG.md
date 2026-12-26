@@ -17,6 +17,34 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - When someone answers the email, their answer joins the task.
 - Putting a task back to draft and opening it again doesn't send the same messages twice.
 
+## December 26, 2026 · The dashboard, by ear and in high contrast
+
+**Where it came from.** The review of "Every field on the dashboard has a name" found three small things left over for people who use a screen reader or high contrast mode.
+
+**What we weighed.**
+
+- *Telling found tasks apart.* We could have put the task's name into every field, as in "Title of Book the hall". That gets long, and you'd hear it again at each field. Grouping the fields under the task's name lets your screen reader say it when you arrive.
+- *High contrast.* That mode takes away soft outlines and background colors, which is how we showed where you are. We could have changed the look for everyone. Instead we draw a solid outline only when high contrast is on.
+
+**What changed.**
+
+- When several found tasks are open for editing, a screen reader can say which task a "Title" or "Description" belongs to.
+- In high contrast mode, you can see which field or button you're on. The pane you have open and the task you picked get a thicker border.
+- The button that closes a small pop-up message is now called "Close". It had no name before.
+- Without high contrast, everything looks the same.
+
+## December 26, 2026 · Your time off isn't a task
+
+**Where it came from.** The review of "you need to" and "Ana said she will" (how we find tasks in notes you paste) turned up two lines that still came back as tasks: "Ana said she will take some time off to rest" and "start work on the 3rd of May". The same list of gaps had "you must ...", which we didn't read at all.
+
+**What we weighed.** A simple rule, such as leaving out anything with "time off" or "start work", would also lose real work: "take Friday off the rota", "start work on the 3 benches". So we look at what comes next. When a line could be either, like "start work in the garden", we keep it and leave it unticked, because a task you can skip is better than one you never see.
+
+**What changed.**
+
+- Time off, holidays, and starting or finishing work or school on a date stay out of the tasks we find.
+- If there's a job in the same sentence ("take Friday off and send the slides on Monday"), you get the job, unticked. If it's someone else's ("Ana will take Friday off and Femi to cover the desk"), it goes to them. We first got both of these wrong, and the review caught it.
+- "You must send me the form by Friday" is now found, the same way as "you need to". "You must be 18" isn't.
+
 ## December 26, 2026 · Your links stay in your email
 
 **Where it came from.** Reviewing "Whose reply is it?", a few entries below. We asked what our own notes about an email need to say, once it has gone out or a reply has come in.
