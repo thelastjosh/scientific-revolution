@@ -1,0 +1,31 @@
+/** The one address a From line names, in lower case. Undefined when it names none, or more than one. */
+export function senderAddress(from: string): string | undefined {
+  const found = from.toLowerCase().match(/[^\s<>()\[\],;:"@]+@[^\s<>()\[\],;:"@]+/g) ?? [];
+  // An @ we can't place could be another address, written in a way we don't read.
+  if (found.length !== from.split("@").length - 1) return;
+  return new Set(found).size === 1 ? found[0] : undefined;
+}
+
+type Results = Record<string, unknown> | null | undefined;
+
+/**
+ * Resend's own checks (`authentication` on a received email). Its SPF result is about the envelope,
+ * which can name another domain than the From line, so that one alone doesn't count.
+ * https://resend.com/docs/api-reference/emails/retrieve-received-email
+ */
+export function resendConfirms(results: Results): boolean {
+  return results?.dkim === "pass" || results?.dmarc === "pass";
+}
+
+/**
+ * AgentMail's own checks (`authentication_results` on a message). It leaves out an SPF result for
+ * another domain than the sender's, and says which domain signed the message.
+ * https://docs.agentmail.to/knowledge-base/inbound-emails-missing
+ */
+export function agentMailConfirms(results: Results, from: string): boolean {
+  if (results?.spf === "pass" || results?.dmarc === "pass") return true;
+  const domain = senderAddress(from)?.split("@")[1];
+  const signer = String(results?.dkim_domain ?? "").toLowerCase();
+  if (results?.dkim !== "pass" || !domain || !signer) return false;
+  return signer === domain || signer.endsWith(`.${domain}`) || domain.endsWith(`.${signer}`);
+}

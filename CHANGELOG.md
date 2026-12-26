@@ -15,6 +15,34 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - If two coordinators save their agent's first settings at the same moment, both saves go through and they share one agent.
 - A test message for an organization we don't have now says "Organization not found".
 
+## December 25, 2026 · Every field on the dashboard has a name
+
+**Where it came from.** Reading the dashboard's code the way a screen reader would. A task's title, description and status had no name, so all you'd hear was "edit text". The same went for the three large boxes on your profile, which also showed nothing when the keyboard reached them.
+
+**What we weighed.** We could have added names only a screen reader hears. But a box that already has your words in it doesn't tell anyone what it's for, so we show the name above it wherever there's room. The chat box and the people search still explain themselves on screen, so their names are only spoken.
+
+**What changed.**
+
+- A task's title, description and status now say so above the box. So do your first and last name, and the email and number of uses on a new invite.
+- Your profile boxes are named after their headings, and get a clear outline when you're in them.
+- In the chat, messages are from "You" and "Sourceful". They used to say "user" and "assistant", which are our words, not yours.
+
+## December 25, 2026 · Whose reply is it?
+
+**Where it came from.** Following a volunteer's email reply through Sourceful, from their inbox to the task they took on. We wanted to be sure that a reply filed under someone's name is really from them, and that nobody's words go missing.
+
+**What we weighed.**
+
+- *Whose name to show.* An email carries whatever name its writer's mail program puts there. We use the name we already have for the person who took the task on. If we don't have one, we don't show one.
+- *Replies from another address.* Plenty of people have two inboxes. Turning those replies away would lose what they wrote, and guessing who wrote them could put words in someone's mouth. So we keep the reply aside, and the task's history notes that a reply came that we couldn't confirm. We thought about writing back to ask, and left that for later, because it would be a new email to people.
+
+**What changed.**
+
+- A reply joins the task when it comes from the address we wrote to, and the mail service confirms where it was sent from.
+- Any other reply is kept aside for the Sourceful team. Mail that the service marks as spam or unverified isn't taken in.
+- An organization's own agent gets the reply with the person's name, and without their address.
+- We now read the newer messages from AgentMail, one of our mail services, which carry a few extra details.
+
 ## December 25, 2026 · The message log says what happened
 
 **Where it came from.** Reviewing "A task's owner gets what the page needs", which gave match offers a short entry in an organization's message log. We asked what the other entries need to say, and gave them the same treatment.

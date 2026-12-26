@@ -375,8 +375,10 @@ test("a dispatch goes to that organization's own agent, signed", async () => {
   await newOrg(`${theirAgent.url}/theirs`, ["email"]);
 
   assert.equal((await ping(ours)).ok, true);
+  await db.update(networkTasks).set({ history: [{ kind: "handoff_email_sent", to: address("someone") }] })
+    .where(eq(networkTasks.id, ours.taskId));
   await applyInboundTaskEmailReply({
-    provider: "resend", externalEmailId: unique(), from: address("someone"), subject: "Re: Task",
+    provider: "resend", externalEmailId: unique(), from: address("someone"), senderConfirmed: true, subject: "Re: Task",
     bodyText: "Done", bodyHtml: null, messageIdForThread: `<${unique()}@example.org>`,
     recipientAddresses: [`reply-${encodeTaskEmailRouteToken({
       taskId: ours.taskId, ownerUserId: userIds.coordinator!, exp: Date.now() + minute,
@@ -450,10 +452,12 @@ test("an organization's message log says what happened, and leaves the words to 
     ...written.bodyHtml.map((bodyHtml) => ({ bodyHtml, bodyText: null })),
     ...written.bodyText.map((bodyText) => ({ bodyHtml: null, bodyText })),
   ];
+  await db.update(networkTasks).set({ history: [{ kind: "handoff_email_sent", to: volunteer }] })
+    .where(eq(networkTasks.id, org.taskId));
   for (const reply of replies) {
     assert.equal((await applyInboundTaskEmailReply({
-      ...reply, provider: "resend", externalEmailId: unique(), from: `Maya <${volunteer}>`, subject: `Re: ${replyTo}`,
-      messageIdForThread: `<${unique()}@example.org>`, recipientAddresses: [replyTo],
+      ...reply, provider: "resend", externalEmailId: unique(), from: `Maya <${volunteer}>`, senderConfirmed: true,
+      subject: `Re: ${replyTo}`, messageIdForThread: `<${unique()}@example.org>`, recipientAddresses: [replyTo],
     })).routed, true);
   }
 
