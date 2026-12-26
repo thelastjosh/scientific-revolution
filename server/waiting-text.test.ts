@@ -7,6 +7,7 @@ import { test } from "node:test";
 import type { MatchmakingCandidate } from "@shared/matchmaking";
 import { waitingText } from "../client/src/features/dashboard/waiting-text";
 import { runRulesV01 } from "./matchmaking/modules/rules-v0.1";
+import { reasonForOwner } from "./matchmaking/why-you";
 
 const person = (userId: string, bio: string): MatchmakingCandidate => ({
   userId, bio, email: `${userId}@example.org`, firstName: userId, lastName: "Example", skillMarkdown: null, organizationIds: [],
@@ -21,7 +22,10 @@ function reasonFor(candidates: MatchmakingCandidate[], excludedUserIds: string[]
     context: { submittedAt: "2026-12-25T00:00:00.000Z" },
   });
   assert.equal(output.decision, "wait");
-  return output.reasons[0]!;
+  // What the owner's page gets: the kind of reason, without a score.
+  const [reason] = reasonForOwner(output.reasons[0]);
+  assert.doesNotMatch(reason!, /\d/);
+  return reason!;
 }
 
 const general = waitingText(undefined, null);
@@ -45,6 +49,10 @@ test("a reason we have no words for never shows", () => {
     assert.equal(waitingText(reason, null), general);
   }
   assert.doesNotMatch(general, /\d|score|threshold|margin|candidate|rules/i);
+});
+
+test("a reason we don't know stays with the admins", () => {
+  for (const note of ["rules-v0.2: vetoed at 0.41", "The top score 0.10 was low", "", undefined]) assert.deepEqual(reasonForOwner(note), []);
 });
 
 test("after a no, it doesn't say that nobody fits", () => {

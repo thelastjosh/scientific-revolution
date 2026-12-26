@@ -122,12 +122,34 @@ function spokenText(m: ChatMessage, inviteFirstName: string | null): string {
   return m.text;
 }
 
+const cardId = (m: ChatMessage) => `card-${m.id}`;
+
+type ChatTurnProps = {
+  from: ChatMessage["role"];
+  className: string;
+  /** For a card that the keyboard can go on from. */
+  card?: { id: string; name: string };
+  children: ReactNode;
+};
+
 /** One message. Its place already shows who wrote it; a screen reader needs it in words. */
-function ChatTurn({ from, className, children }: { from: ChatMessage["role"]; className: string; children: ReactNode }) {
+function ChatTurn({ from, className, card, children }: ChatTurnProps) {
   return (
     <div>
       <span className="sr-only select-none">{from === "user" ? "You said:" : "Sourceful said:"}</span>
-      <div className={className}>{children}</div>
+      {card ? (
+        <div
+          id={card.id}
+          role="group"
+          aria-label={card.name}
+          tabIndex={-1}
+          className="focus:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+        >
+          <div className={className}>{children}</div>
+        </div>
+      ) : (
+        <div className={className}>{children}</div>
+      )}
     </div>
   );
 }
@@ -226,6 +248,8 @@ export function HomeChatPanel({
   const answeredRef = useRef(false);
   const questionRef = useRef<HTMLParagraphElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
+  /** The button they pressed to get a card. The keyboard goes on from the card once it's here. */
+  const askedForCardRef = useRef<Element | null>(null);
   // A page can take a while to read. By then, the person may have signed in or left this page.
   const waitingRef = useRef(waiting);
   const userIdRef = useRef(userId);
@@ -546,11 +570,32 @@ export function HomeChatPanel({
     }
   }, [messages, inviteFirstName, announce]);
 
+  useEffect(() => {
+    const from = askedForCardRef.current;
+    const newest = messages.at(-1);
+    if (!newest) askedForCardRef.current = null;
+    if (!from || !(newest?.richOnboarding || newest?.authCardMode)) return;
+    askedForCardRef.current = null;
+    const now = document.activeElement;
+    // They have moved on by themselves.
+    if (now && now !== document.body && now !== from) return;
+    // The chat follows its newest message already.
+    document.getElementById(cardId(newest))?.focus({ preventScroll: true });
+  }, [messages]);
+
+  const goOnFromMessageBox = () => {
+    const box = inputRef.current;
+    // On a touch screen, the message box would bring up the keyboard.
+    const typeNext = box && !box.disabled && !window.matchMedia("(pointer: coarse)").matches;
+    (typeNext ? box : composerRef.current)?.focus();
+  };
+
   const addAuthCard = (
     mode: "login" | "register",
     registerNamePrefill?: NamePrefill,
   ) => {
     followingRef.current = true;
+    askedForCardRef.current = document.activeElement;
     setMessages((prev) => [
       ...prev,
       {
@@ -709,10 +754,8 @@ export function HomeChatPanel({
     answeredRef.current = false;
     // They have moved on by themselves.
     if (document.activeElement && document.activeElement !== document.body) return;
-    const box = inputRef.current;
-    // On a touch screen, the message box would bring up the keyboard.
-    const typeNext = box && !box.disabled && !window.matchMedia("(pointer: coarse)").matches;
-    (questionRef.current ?? (typeNext ? box : composerRef.current))?.focus();
+    if (questionRef.current) questionRef.current.focus();
+    else goOnFromMessageBox();
   });
 
   const createAccount = async (payload: Parameters<typeof register>[0]) => {
@@ -1138,7 +1181,12 @@ export function HomeChatPanel({
                   key={p.value}
                   type="button"
                   disabled={chatLoading || linkProfileLoading}
-                  onClick={() => void submitUserText(p.value)}
+                  onClick={(e) => {
+                    // This button is about to go, and the keyboard's place would go with it.
+                    if (p.value === HELP_ME_ONBOARD_PROMPT) askedForCardRef.current = e.currentTarget;
+                    else goOnFromMessageBox();
+                    void submitUserText(p.value);
+                  }}
                   className="border border-border bg-background px-3 py-2 text-left text-xs font-medium leading-snug hover:bg-foreground hover:text-background transition-colors disabled:opacity-40 max-w-full sm:max-w-[20rem]"
                 >
                   {p.label}
@@ -1162,8 +1210,14 @@ export function HomeChatPanel({
             }
             if (m.role === "assistant" && m.richOnboarding) {
               return (
-                <ChatTurn key={m.id} from={m.role} className="text-left">
+                <ChatTurn
+                  key={m.id}
+                  from={m.role}
+                  className="text-left"
+                  card={{ id: cardId(m), name: "Ways to start" }}
+                >
                   <OnboardingIntro
+                    announce={announce}
                     inviteFirstName={inviteFirstName}
                     linkBusy={linkProfileLoading}
                     onAddLink={handleAddLink}
@@ -1173,6 +1227,8 @@ export function HomeChatPanel({
                     cvUploadError={cvUploadError}
                     cvPreview={cvManifestPreview}
                     onContinueInterview={() => {
+                      if (busy) return;
+                      goOnFromMessageBox();
                       void submitUserText("Continue interview");
                     }}
                     onSkipOnboarding={() => addAuthCard("register")}
@@ -1182,7 +1238,12 @@ export function HomeChatPanel({
             }
             if (m.authCardMode) {
               return (
-                <ChatTurn key={m.id} from={m.role} className="text-left pr-8">
+                <ChatTurn
+                  key={m.id}
+                  from={m.role}
+                  className="text-left pr-8"
+                  card={{ id: cardId(m), name: "Your account" }}
+                >
                   <OnboardingAuthCard
                     mode={m.authCardMode}
                     inviteProfile={inviteProfile}

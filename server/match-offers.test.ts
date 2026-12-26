@@ -483,7 +483,7 @@ test("while no match is found, the owner sees why", async () => {
   await decline((await newestOffer(taskId)).token);
   const { latestRun } = (await matching(taskId)).json.matchmaking;
   assert.equal(latestRun.reasons.length, 1);
-  assert.match(latestRun.reasons[0], /below threshold|No eligible/);
+  assert.match(latestRun.reasons[0], /^((Top score|Margin) below threshold|No eligible candidates)$/, "the kind of reason, without a score");
 });
 
 test("a late yes or no gets a kind answer and changes nothing", async () => {
