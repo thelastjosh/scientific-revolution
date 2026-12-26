@@ -10,7 +10,7 @@ import { dispatchToOrgAgent } from "../network-dispatch-service";
 import { getAgentByOrganizationId } from "../organization-agent-service";
 import type { EmailProviderId } from "./email-provider";
 import { senderAddress } from "./sender";
-import { storable, withoutLinks } from "./stored-text";
+import { decodeEntities, storable, withoutLinks } from "./stored-text";
 
 export function parseMailbox(addr: string): string {
   const t = addr.trim();
@@ -32,11 +32,11 @@ export function findRouteTokenInRecipients(addresses: string[]): string | null {
 }
 
 function stripHtml(html: string): string {
-  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return storable(decodeEntities(html.replace(/<[^<>]+>/g, " "))).replace(/\s+/g, " ").trim();
 }
 
 export function inboundBodyText(text: string | null | undefined, html: string | null | undefined): string {
-  const words = storable(text ?? "").trim() || stripHtml(storable(html ?? ""));
+  const words = storable(text ?? "").trim() || stripHtml(html ?? "");
   // Cut it last, so that it can't end in part of a link we'd no longer recognize.
   return storable(withoutLinks(words).slice(0, 100_000));
 }
@@ -115,7 +115,7 @@ export async function applyInboundTaskEmailReply(received: {
   const input = {
     provider: received.provider,
     externalEmailId: storable(received.externalEmailId),
-    from: storable(received.from),
+    from: withoutLinks(storable(received.from)),
     subject: received.subject && withoutLinks(storable(received.subject)),
     messageIdForThread: storable(received.messageIdForThread),
   };

@@ -32,13 +32,19 @@ const taskId = `T-${run}`;
 const volunteer = `mail-log-volunteer-${run}@example.org`;
 const sent: { to: string; html: string; reply_to?: string[] }[] = [];
 const userIds: string[] = [];
+let refuse = false;
 const realFetch = globalThis.fetch;
 
 before(async () => {
   globalThis.fetch = async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
     assert.equal(url, "https://api.resend.com/emails");
-    sent.push(JSON.parse(String(init?.body)));
+    const mail = JSON.parse(String(init?.body));
+    sent.push(mail);
+    if (refuse) {
+      const message = `We can't send this: ${mail.html} ${mail.reply_to}`;
+      return Response.json({ name: "validation_error", statusCode: 422, message }, { status: 422 });
+    }
     return Response.json({ id: `kept-${run}-${sent.length}` });
   };
   await db.insert(organizations).values({ id: orgId, name: orgId });
@@ -75,9 +81,12 @@ test("an email carries its link or reply address, and our log only notes that it
   const offer = { task: task!, proposal: proposal!, candidate: candidate!, reasons: [], organizationDisplayName: null };
   assert.deepEqual(await sendTaskMatchOfferEmail(offer), { ok: true });
   assert.deepEqual(await sendTaskHandoffEmailIfNeeded({ task: task!, previousStatus: "draft" }), { ok: true });
+  refuse = true;
+  assert.equal((await sendTaskMatchOfferEmail(offer)).ok, false);
+  assert.equal((await sendTaskHandoffEmailIfNeeded({ task: task!, previousStatus: "draft" })).ok, false);
   process.env.MATCHMAKER_SKIP_EMAIL = "true";
   assert.deepEqual(await sendTaskMatchOfferEmail(offer), { ok: true, skipped: true });
-  assert.deepEqual(sent.map((m) => m.to), [volunteer, volunteer]);
+  assert.deepEqual(sent.map((m) => m.to), Array(4).fill(volunteer));
 
   // What people get still works.
   const link = `https://example.org/match/offer/${proposal!.token}`;
@@ -92,9 +101,12 @@ test("an email carries its link or reply address, and our log only notes that it
   const [after] = await db.select().from(networkTasks).where(eq(networkTasks.id, taskId));
   assert.deepEqual(log.map((e) => e.body).sort(), ["Handoff: Task", "Match offer: Task"]);
   assert.deepEqual(mails.map((e) => [e.emailType, e.status]).sort(), [
-    ["task_handoff", "sent"], ["task_match_offer", "sent"], ["task_match_offer", "skipped"],
+    ["task_handoff", "failed"], ["task_handoff", "sent"],
+    ["task_match_offer", "failed"], ["task_match_offer", "sent"], ["task_match_offer", "skipped"],
   ]);
   assert.deepEqual(after!.history.map((h) => h.kind), ["handoff_email_sent"]);
+  assert.equal(mails.filter((e) => e.errorMessage?.startsWith("We can't send this:")).length, 2);
   const all = JSON.stringify([log, mails, after]);
-  for (const key of [proposal!.token, ...routeToken.split(".")]) assert.ok(!all.includes(key));
+  const refused = tokenFromReplyLocalPart(sent[3]!.reply_to![0]!.split("@")[0]!)!;
+  for (const key of [proposal!.token, ...routeToken.split("."), refused.split(".")[1]!]) assert.ok(!all.includes(key));
 });

@@ -1,5 +1,8 @@
-/** The one address a From line names, in lower case. Undefined when it names none, or more than one. */
+const LONGEST_FROM = 2000;
+
+/** The one address a From line names, in lower case. Undefined when it names none, more than one, or goes on and on. */
 export function senderAddress(from: string): string | undefined {
+  if (from.length > LONGEST_FROM) return;
   const found = from.toLowerCase().match(/[^\s<>()\[\],;:"@]+@[^\s<>()\[\],;:"@]+/g) ?? [];
   // An @ we can't place could be another address, written in a way we don't read.
   if (found.length !== from.split("@").length - 1) return;

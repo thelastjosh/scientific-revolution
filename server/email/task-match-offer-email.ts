@@ -2,6 +2,7 @@ import type { MatchmakingProposal, NetworkTask, User } from "@shared/schema";
 import { emailEvents } from "@shared/schema";
 import { sendAppEmail } from "./send-app-email";
 import { escapeHtml, escapeLines } from "./html";
+import { withoutLinks } from "./stored-text";
 import { getEmailProvider } from "./email-provider";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getDb } from "../db";
@@ -52,7 +53,8 @@ async function logEmailEvent(input: {
       recipient: input.recipient,
       subject: input.subject,
       status: input.status,
-      errorMessage: input.errorMessage ?? null,
+      // The mail service words this, and may repeat what we sent.
+      errorMessage: input.errorMessage ? withoutLinks(input.errorMessage) : null,
       payload: input.payload ?? null,
     });
   } catch {

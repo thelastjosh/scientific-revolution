@@ -300,6 +300,7 @@ test("resend: the From line in the message names the same one address", async ()
     [{ from: `Maya <${from}>`, From: `Ola <${other}>` }, false],
     [{ from: [`Maya <${from}>`, `Ola <${other}>`] }, false],
     [{ from: "Maya" }, false],
+    [{ from: `Maya <${from}>`.padStart(2001) }, false],
     [{}, false],
     [null, false],
   ];
@@ -308,6 +309,17 @@ test("resend: the From line in the message names the same one address", async ()
     await send.resend(task, { from, headers });
     if (!same) await assertSetAside(task, from, "On my way");
     else assert.deepEqual((await kept(task)).history.map((h) => h.kind), ["email_reply_received"]);
+  }
+});
+
+test("a very long From line is set aside without delay", async () => {
+  const from = address("elsewhere");
+  for (const line of ["a".repeat(1_000_000), "a@".repeat(500_000)]) {
+    const task = await newTask();
+    const start = Date.now();
+    await send.resend(task, { from, headers: { from: line } });
+    assert.ok(Date.now() - start < 2000);
+    await assertSetAside(task, from, "On my way");
   }
 });
 
@@ -344,6 +356,7 @@ for (const service of ["agentmail", "resend"] as const) {
           { text: "x".repeat(100_000 - 150) + to },
           { html: `<p>Yes!</p>On Friday &lt;<a href="mailto:${to}">${wrap("<wbr>")}</a>&gt; wrote:<br>Hello` },
           { subject: `Re: ${to}` },
+          { html: `<p>Yes!</p>On Friday &lt;${wrap("<br>&gt; ")}&gt; wrote:<br>Hello` },
         ];
       };
       const mails = [
@@ -354,7 +367,7 @@ for (const service of ["agentmail", "resend"] as const) {
       const task = await newTask();
       for (const mail of [...mails, ...quotes(task.replyTo)]) await send[service](task, { ...mail, from });
       const { history, log, agent, aside } = await kept(task);
-      assert.equal(history.length, mails.length + 10);
+      assert.equal(history.length, mails.length + 11);
       const saved = [...log.map((e) => e.body), ...aside.map((e) => String(e.payload!.body))];
       assert.equal(saved.length, history.length);
       for (const text of saved.filter((t) => t.startsWith("Yes!"))) assert.match(text, /^Yes![^]*Hello$/);
@@ -366,6 +379,10 @@ for (const service of ["agentmail", "resend"] as const) {
       }
       assert.ok(!all.includes(offer.slice(0, 20)) && !all.includes(offer.slice(-20)));
     }
+
+    const named = await newTask();
+    await send[service](named, { from: `"${named.replyTo}" <${address("elsewhere")}>` });
+    await assertSetAside(named, `"[reply address]" <${address("elsewhere")}>`, "On my way");
   });
 }
 
