@@ -1,6 +1,7 @@
 import cookieParser from "cookie-parser";
 import express, { type Express } from "express";
 import { sessionMiddleware } from "./auth-middleware";
+import { interviewConfig } from "./email/interview-message";
 import { answerError, catchFailures } from "./errors";
 import { registerRoutes } from "./routes";
 
@@ -26,6 +27,7 @@ export function log(message: string, source = "express") {
  * used by the standalone server and by Vercel serverless.
  */
 export async function createApp(): Promise<Express> {
+  interviewConfig({ warnIfDisabled: true });
   const app = express();
   catchFailures(app);
 

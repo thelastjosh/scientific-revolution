@@ -58,6 +58,75 @@ export async function askModel(params: MessageCreateParamsNonStreaming, patience
   }
 }
 
+function chatBackup() {
+  const endpoint = process.env.FALLBACK_MODEL_API_URL?.trim();
+  const key = process.env.FALLBACK_MODEL_API_KEY?.trim();
+  const model = process.env.FALLBACK_MODEL_NAME?.trim();
+  if (!endpoint || !key || !model || !URL.canParse(endpoint)) return;
+  const url = new URL(endpoint);
+  const local = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (url.protocol === "https:" || local) return { url, key, model };
+}
+
+async function askChatCompletions(
+  params: MessageCreateParamsNonStreaming,
+  { url, key, model }: NonNullable<ReturnType<typeof chatBackup>>,
+  ms: number,
+): Promise<string> {
+  const signal = AbortSignal.timeout(ms);
+  try {
+    const response = await fetch(url, {
+      method: "POST", redirect: "error", signal,
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model, max_tokens: params.max_tokens,
+        messages: params.system ? [{ role: "system", content: params.system }, ...params.messages] : params.messages,
+      }),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new NoAnswer(`fallback returned HTTP ${response.status}`);
+    }
+    const text = (await response.json())?.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || !text.trim()) throw new NoAnswer("the fallback answer had no text");
+    return text.trim();
+  } catch (e) {
+    if (signal.aborted) throw new TooSlow("the fallback took too long");
+    if (e instanceof NoAnswer) throw e;
+    throw new NoAnswer("couldn't read the fallback reply");
+  }
+}
+
+/** Only interviews may go to a second provider. Keep the same total time for web and email as before. */
+async function askInterviewer(params: MessageCreateParamsNonStreaming, patience = PATIENCE): Promise<string> {
+  const alternate = process.env.ANTHROPIC_FALLBACK_MODEL?.trim();
+  const useAlternate = !!alternate && alternate !== params.model && !!process.env.ANTHROPIC_API_KEY?.trim();
+  const backup = chatBackup();
+  if (!useAlternate && !backup) return askModel(params, patience);
+
+  const attempts = patience.tries + Number(useAlternate) + (backup ? 1 : 0);
+  const msPerTry = Math.floor(patience.msPerTry * patience.tries / attempts);
+  try {
+    return await askModel(params, { tries: patience.tries, msPerTry });
+  } catch (e) {
+    // A second model on the same account can't help with billing or credentials.
+    const accountProblem = e instanceof APIError && (
+      [401, 402, 403].includes(Number(e.status)) || /credit balance|out of credits?|insufficient credits?/i.test(e.message)
+    );
+    if (useAlternate && !accountProblem) {
+      logModelFailure("interview", e);
+      try {
+        return await askModel({ ...params, model: alternate }, { tries: 1, msPerTry });
+      } catch (other) {
+        e = other;
+      }
+    }
+    if (!backup) throw e;
+    logModelFailure("interview", e);
+    return askChatCompletions(params, backup, msPerTry);
+  }
+}
+
 /** The same, for a conversation: if the model can't answer, the log gets the reason and the person gets `sorry`. */
 export async function modelReply(
   where: string,
@@ -66,7 +135,8 @@ export async function modelReply(
   patience?: Patience,
 ): Promise<string> {
   try {
-    return await askModel(params, patience);
+    const ask = where === "interview" ? askInterviewer : askModel;
+    return await ask(params, patience);
   } catch (e) {
     logModelFailure(where, e);
     throw new ForThePerson(sorry);

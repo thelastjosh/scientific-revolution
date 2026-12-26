@@ -20,7 +20,11 @@ Object.assign(process.env, {
   HUMAN_CHECK: "off",
   SESSION_SECRET: randomBytes(32).toString("hex"),
   ANTHROPIC_API_KEY: "stand-in-key",
+  ANTHROPIC_MODEL: "primary",
 });
+
+const fallbackSettings = ["ANTHROPIC_FALLBACK_MODEL", "FALLBACK_MODEL_API_URL", "FALLBACK_MODEL_API_KEY", "FALLBACK_MODEL_NAME"];
+for (const setting of [...fallbackSettings, "ANTHROPIC_AUTH_TOKEN"]) delete process.env[setting];
 
 const { createApp } = await import("./app");
 const { getDb } = await import("./db");
@@ -36,6 +40,19 @@ const logged: string[] = [];
 type Answer = { status: number; body: unknown; wait?: string } | { stall: string } | "hang up";
 let answer: Answer;
 let asked = 0;
+const backupsByModel = new Map<string, Answer>();
+const calls: {
+  model: string;
+  system?: string;
+  messages: typeof heard;
+  maxTokens: number;
+  method?: string;
+  path?: string;
+  contentType?: string;
+  version?: string | string[];
+  apiKey?: string | string[];
+  auth?: string;
+}[] = [];
 /** The conversation the stand-in was last sent. */
 let heard: { role: string; content: string }[] = [];
 let provider: Server;
@@ -98,13 +115,22 @@ before(async () => {
     asked++;
     let sent = "";
     req.on("data", (chunk) => (sent += chunk));
-    req.on("end", () => (heard = JSON.parse(sent).messages));
-    if (answer === "hang up") return void req.socket.destroy();
-    if ("stall" in answer) return void (answer.stall && res.write(answer.stall));
-    res.writeHead(answer.status, {
-      "Content-Type": "application/json", "request-id": `req_${run}`, ...(answer.wait && { "retry-after": answer.wait }),
+    req.on("end", () => {
+      const { model, system, messages, max_tokens } = JSON.parse(sent);
+      heard = messages;
+      calls.push({
+        model, system, messages, method: req.method, path: req.url, maxTokens: max_tokens,
+        contentType: req.headers["content-type"], version: req.headers["anthropic-version"],
+        apiKey: req.headers["x-api-key"], auth: req.headers.authorization,
+      });
+      const result = backupsByModel.get(model) ?? answer;
+      if (result === "hang up") return void req.socket.destroy();
+      if ("stall" in result) return void (result.stall && res.write(result.stall));
+      res.writeHead(result.status, {
+        "Content-Type": "application/json", "request-id": `req_${run}`, ...(result.wait && { "retry-after": result.wait }),
+      });
+      res.end(JSON.stringify(result.body));
     });
-    res.end(JSON.stringify(answer.body));
   });
   process.env.ANTHROPIC_BASE_URL = await listen(provider);
   // The link lookup also runs a public search. Let only this machine through.
@@ -125,6 +151,9 @@ before(async () => {
 });
 
 afterEach(() => {
+  for (const setting of fallbackSettings) delete process.env[setting];
+  backupsByModel.clear();
+  calls.length = 0;
   process.env.ANTHROPIC_API_KEY = "stand-in-key";
   logged.length = 0;
   asked = 0;
@@ -260,4 +289,96 @@ test("a link still gives a simple profile when the model can't help", async () =
   assert.match(profile.summary, /school garden/);
   assert.doesNotMatch(JSON.stringify(profile), /credit|anthropic/i);
   assert.match(logged.join("\n"), /\[link profile\].*out of credit/);
+});
+
+function backups() {
+  Object.assign(process.env, {
+    ANTHROPIC_FALLBACK_MODEL: "alternate",
+    FALLBACK_MODEL_API_URL: process.env.ANTHROPIC_BASE_URL + "/v1/chat/completions",
+    FALLBACK_MODEL_API_KEY: "backup-key",
+    FALLBACK_MODEL_NAME: "compatible",
+  });
+  backupsByModel.set("compatible", { status: 200, body: { choices: [{ message: { role: "assistant", content: " Welcome! " } }] } });
+}
+
+test("email interviews use the backup only when the primary cannot answer", async () => {
+  const { advanceInterview } = await import("./onboarding-chat");
+  const ask = () => advanceInterview(null, [{ role: "user", content: said }]);
+  backups();
+  answer = reply("Hi!");
+  assert.equal((await ask()).reply, "Hi!");
+  answer = noCredit;
+  assert.equal((await ask()).reply, "Welcome!");
+  assert.deepEqual(calls.map(c => c.model), ["primary", "primary", "compatible"]);
+});
+
+test("out of credit, the interview goes straight to the configured chat endpoint with the same conversation", async () => {
+  backups();
+  answer = noCredit;
+  const messages = [
+    { role: "user", content: "Hello" }, { role: "assistant", content: "What do you do?" }, { role: "user", content: said },
+  ];
+  const r = await post("/api/onboarding/chat", { messages });
+  assert.deepEqual([r.status, r.data], [200, { message: "Welcome!" }]);
+  const system = calls[0].system;
+  assert.ok(system);
+  assert.deepEqual(calls, [
+    { method: "POST", path: "/v1/messages", contentType: "application/json", version: "2023-06-01",
+      apiKey: "stand-in-key", auth: undefined, model: "primary", system, messages, maxTokens: 640 },
+    { method: "POST", path: "/v1/chat/completions", contentType: "application/json", version: undefined,
+      apiKey: undefined, auth: "Bearer backup-key", model: "compatible", system: undefined,
+      messages: [{ role: "system", content: system }, ...messages], maxTokens: 640 },
+  ]);
+  assert.match(logged.join(" "), /out of credit/);
+  assert.ok(!logged.join(" ").includes(said));
+});
+
+test("a refused key skips the second Anthropic model and workspace messages stay with Anthropic", async () => {
+  backups();
+  answer = failure(401, "authentication_error", "invalid x-api-key");
+  assert.equal((await interview()).data.message, "Welcome!");
+  assertKind(await workspace(), /still in the box/, "workspace");
+  assert.deepEqual(calls.map(c => c.model), ["primary", "compatible", "primary"]);
+});
+
+test("after two busy replies, try the alternate Anthropic model once", async () => {
+  process.env.ANTHROPIC_FALLBACK_MODEL = "alternate";
+  answer = failure(429, "rate_limit_error", "Too many tokens");
+  backupsByModel.set("alternate", reply("Hello again."));
+  assert.equal((await interview()).data.message, "Hello again.");
+  assert.deepEqual(calls.map(c => c.model), ["primary", "primary", "alternate"]);
+  assert.deepEqual(calls[2], { ...calls[0], model: "alternate" });
+});
+
+test("a 500 on both models reaches the last provider once and keeps its error private", async () => {
+  backups();
+  answer = failure(500, "api_error", "Internal server error");
+  backupsByModel.set("compatible", { status: 503, body: { error: { message: `backup-key ${said}` } } });
+  assertKind(await interview(), /back in the box/, "all providers unavailable");
+  assert.deepEqual(calls.map(c => c.model), ["primary", "primary", "alternate", "compatible"]);
+  assert.match(logged.join(" "), /fallback returned HTTP 503/);
+  for (const value of [said, "backup-key", "stand-in-key"]) assert.ok(!logged.join(" ").includes(value));
+});
+
+test("a stalled response body gets one retry and leaves time for the backup", async () => {
+  backups();
+  delete process.env.ANTHROPIC_FALLBACK_MODEL;
+  answer = { stall: '{"id":' };
+  const { modelReply } = await import("./model-reply");
+  const params = { model: "primary", max_tokens: 640, system: "Interview", messages: [{ role: "user" as const, content: said }] };
+  const ask = () => modelReply("interview", "Sorry", params, { tries: 2, msPerTry: 450 });
+  assert.equal(await ask(), "Welcome!");
+  assert.deepEqual(calls.map(c => c.model), ["primary", "primary", "compatible"]);
+  answer = noCredit;
+  backupsByModel.set("compatible", { stall: '{"choices":' });
+  await assert.rejects(ask(), { message: "Sorry", status: 503 });
+  assert.match(logged.join(" "), /fallback took too long/);
+});
+
+test("a partial configuration never forwards an interview", async () => {
+  backups();
+  delete process.env.FALLBACK_MODEL_API_KEY;
+  answer = noCredit;
+  assertKind(await interview(), /back in the box/, "incomplete backup");
+  assert.deepEqual(calls.map(c => c.model), ["primary"]);
 });
