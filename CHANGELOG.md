@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Your links stay in your email
+
+**Where it came from.** Reviewing "Whose reply is it?", a few entries below. We asked what our own notes about an email need to say, once it has gone out or a reply has come in.
+
+**What we weighed.**
+
+- *What a note is for.* It should tell us that an email went out, to whom and for which task. The personal link in an offer, and the reply address in a handoff, are for the person who got the email, so that's where they belong.
+- *What people write back.* Mail programs like to quote the email you're answering, address and all. We thought about dropping the whole quote, but it can hold words someone added in between. So we take out the link or address and keep the rest, even when the quote breaks it over several lines.
+
+**What changed.**
+
+- Our notes about an email say that it went out, to whom and for which task.
+- In a reply, a quoted reply address reads "[reply address]" and an offer link ends in "[removed]". An organization's own agent gets the same text.
+- With Resend, one of our mail services, a reply is filed under someone's name when its full "From" line names them and nobody else.
+- Replies are tidied into characters our database can hold before we save them.
+
 ## December 26, 2026 · We tell you when a reply came that we couldn't confirm
 
 **Where it came from.** Building "Whose reply is it?", a few entries below. A reply we can't match to the person we wrote to is kept aside, but only the task's history knew. The task's owner had no way to see that someone had written.

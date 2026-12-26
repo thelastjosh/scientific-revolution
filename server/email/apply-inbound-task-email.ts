@@ -10,6 +10,7 @@ import { dispatchToOrgAgent } from "../network-dispatch-service";
 import { getAgentByOrganizationId } from "../organization-agent-service";
 import type { EmailProviderId } from "./email-provider";
 import { senderAddress } from "./sender";
+import { decodeEntities, storable, withoutLinks } from "./stored-text";
 
 export function parseMailbox(addr: string): string {
   const t = addr.trim();
@@ -31,15 +32,13 @@ export function findRouteTokenInRecipients(addresses: string[]): string | null {
 }
 
 function stripHtml(html: string): string {
-  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return storable(decodeEntities(html.replace(/<[^<>]+>/g, " "))).replace(/\s+/g, " ").trim();
 }
 
 export function inboundBodyText(text: string | null | undefined, html: string | null | undefined): string {
-  const t = text?.trim();
-  if (t) return t.slice(0, 100_000);
-  const h = html?.trim();
-  if (h) return stripHtml(h).slice(0, 100_000);
-  return "";
+  const words = storable(text ?? "").trim() || stripHtml(html ?? "");
+  // Cut it last, so that it can't end in part of a link we'd no longer recognize.
+  return storable(withoutLinks(words).slice(0, 100_000));
 }
 
 /** One mail service's message, as an ID of a length we choose: theirs can be longer than a column holds. */
@@ -85,7 +84,7 @@ async function setAside(
   console.warn(`[${input.provider}-inbound] set aside a reply to task ${task.id}`);
 }
 
-export async function applyInboundTaskEmailReply(input: {
+export async function applyInboundTaskEmailReply(received: {
   provider: EmailProviderId;
   externalEmailId: string;
   from: string;
@@ -97,7 +96,7 @@ export async function applyInboundTaskEmailReply(input: {
   messageIdForThread: string;
   recipientAddresses: string[];
 }): Promise<{ routed: boolean; taskId?: string }> {
-  const token = findRouteTokenInRecipients(input.recipientAddresses);
+  const token = findRouteTokenInRecipients(received.recipientAddresses);
   if (!token) return { routed: false };
   const decoded = decodeTaskEmailRouteToken(token);
   if (!decoded) return { routed: false };
@@ -113,9 +112,17 @@ export async function applyInboundTaskEmailReply(input: {
     return { routed: false };
   }
 
-  const body = inboundBodyText(input.bodyText, input.bodyHtml);
+  const input = {
+    provider: received.provider,
+    externalEmailId: storable(received.externalEmailId),
+    from: withoutLinks(storable(received.from)),
+    subject: received.subject && withoutLinks(storable(received.subject)),
+    messageIdForThread: storable(received.messageIdForThread),
+  };
+  const body = inboundBodyText(received.bodyText, received.bodyHtml);
   const address = handoffAddress(task);
-  if (!address || !input.senderConfirmed || senderAddress(input.from) !== address) {
+  // The address as it came: one we had to tidy up first isn't the one we wrote to.
+  if (!address || !received.senderConfirmed || senderAddress(received.from) !== address) {
     await setAside(task, input, body);
     return { routed: false };
   }
