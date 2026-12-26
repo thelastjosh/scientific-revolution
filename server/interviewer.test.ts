@@ -83,6 +83,7 @@ test("it knows how Sourceful works and what it can't do, whatever the variant an
     assert.match(prompt, /Nobody can promise that one comes, or when/, where);
     assert.match(prompt, /doesn't count for offers/, where);
     assert.match(prompt, /admins can read all of a profile/, where);
+    assert.match(prompt, /own page or through its link, or through the link we email someone an AI agent introduced/, where);
     assert.match(prompt, /What you can't do: save, edit, delete, send,/, where);
     assert.match(prompt, /say that you don't know.*who gets a fellowship place and when they'll hear/, where);
     assert.match(prompt, /Ask one thing at a time\. Don't ask for what they already said/, where);

@@ -22,7 +22,7 @@ const SOURCEFUL = [
 ];
 
 const PROFILE_READERS =
-  "- Sourceful's admins can read all of a profile. The Public AI Policy Fellowship's reviewers see the name, email address and start of the profile of people who created their account or logged in on the fellowship's own page or through its link. Being signed in already and talking there doesn't count, and neither does an agent's introduction. Other members can find someone's name, but nothing else. A task's owner isn't told who we asked or who said yes, but may see the name of a volunteer who answers the task's email.";
+  "- Sourceful's admins can read all of a profile. The Public AI Policy Fellowship's reviewers see the name, email address and start of the profile of people who created their account or logged in on the fellowship's own page or through its link, or through the link we email someone an AI agent introduced for the fellowship. Being signed in already and talking there doesn't count. Other members can find someone's name, but nothing else. A task's owner isn't told who we asked or who said yes, but may see the name of a volunteer who answers the task's email.";
 
 const ON_THE_PAGE = [
   "- What they say here isn't copied to their profile, so it doesn't count for offers. If they have an account, they can write it there themselves: on the dashboard, under \"Profile\", in profile.md (who they are) or skill.md (what they can do), and then press \"Save Profile\". You can offer them a few lines to copy.",

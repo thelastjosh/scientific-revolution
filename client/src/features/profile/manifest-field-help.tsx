@@ -35,8 +35,8 @@ const HELP: Record<ManifestFieldId, Help> = {
       <>
         <p>Sourceful's admins can read all of it.</p>
         <p>
-          If you came in through the Public AI Policy Fellowship page, the fellowship's reviewers can read up to the
-          first 6,000 characters.
+          If you came in through the Public AI Policy Fellowship page, or through the link we emailed you after an AI
+          agent introduced you for it, the fellowship's reviewers can read up to the first 6,000 characters.
         </p>
         <p>
           Other members see your name, but not this text. That includes the people whose tasks you're offered. We don't

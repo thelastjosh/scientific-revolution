@@ -9,6 +9,8 @@ import { createUserEdge } from "./graph-service";
 import { getDb } from "./db";
 import { evaluateInviteValidity } from "./invite-lifecycle-service";
 import type { OnboardingInvite } from "@shared/schema";
+import { FELLOWSHIP_REVIEWERS_READ } from "@shared/fellowship-pilot";
+import { isAgentFellowshipInvite } from "./fellowship-pilot/invite";
 
 /** Whether this person came in through this invite, whatever has happened to it since. */
 export async function hasUsedInvite(inviteToken: string, userId: string): Promise<boolean> {
@@ -39,7 +41,10 @@ export function inviteForPage(invite: OnboardingInvite | null) {
       token: invite.token,
       firstName: invite.firstName,
       email: invite.email,
-      description: invite.description,
+      // Added here and not when the invite is made, so it's also there for links we emailed before.
+      description: isAgentFellowshipInvite(invite)
+        ? `${invite.description}\n\nIf you create an account or log in here, ${FELLOWSHIP_REVIEWERS_READ}`
+        : invite.description,
       researchSummary: invite.researchSummary,
     },
   };

@@ -2,6 +2,23 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Reviewers see the people an agent introduced
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While writing down what the interviewer should know, we saw that someone whose AI agent introduced them for the Public AI Policy Fellowship could do the interview and create an account, and the fellowship's reviewers would never see them. Their list only had people from the fellowship's own page.
+
+**What we weighed.**
+
+- *Who counts.* Only people who joined through a link that our page for agents made for the fellowship. An invite from a member doesn't count, whatever it says.
+- *What reviewers see.* The same as for everyone else, and "Introduced by an AI agent" beside the name. We leave out the agent's name and notes, because the person may not have confirmed them. What counts is what they write themselves.
+- *Telling people first.* Reviewers can read the start of these profiles, so we say so before someone joins. The page says it for links we emailed earlier too.
+
+**What changed.**
+
+- People introduced for the fellowship are on the reviewers' list once they join through their link, also those who did before today. Someone who came in both ways is listed once, with the earlier date.
+- The CSV has a new last column, "introduced_by_ai_agent".
+- The email, the page where you create your account, the help beside profile.md and the interviewer all say who can read what.
+- An agent can write "policy-fellowship" with a dash too. Before, we didn't recognize that as the fellowship.
+
 ## December 26, 2026 · The interviewer knows what Sourceful does
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading what the interviewer is told, we saw that it knew next to nothing about Sourceful. If you asked "What happens now?" or "Who will read this?", it had to guess, and people act on what it says. The dashboard's assistant had the same gap until yesterday.
