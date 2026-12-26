@@ -2,6 +2,22 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · If you posted a task, you can see that someone said yes
+
+**Where it came from.** The review of "After you say yes, you know what happens next", below. It signed in as the person who posted a task, just after a volunteer had said yes. The task had turned from draft to open, and nothing said why.
+
+**What we weighed.**
+
+- *Saying who.* For now the page says only that someone said yes. It tells you it doesn't show who, so you don't go looking.
+- *Saying that the volunteer has been emailed.* Often they have, but not always, so the page doesn't claim it.
+- *What happens to the note later.* You can put the task back to draft, offer it again or finish it, and that yes still happened. So the note stays and gives the date, instead of sounding like news.
+
+**What changed.**
+
+- In your list, the task says "Someone said yes on Dec 26, 2026". The review found that without the date, an old yes could look like the answer to a newer offer.
+- When you open the task, a sentence says that someone we offered it to said yes, and when.
+- If email replies come too, the list tells you about whichever came last, the yes or a reply. The task itself shows both, in the order they came.
+
 ## December 26, 2026 · Adding a link keeps what you wrote
 
 **Where it came from.** Trying out the interview as someone who already has an account. We wrote a profile by hand, added a link, and our own words were gone: the text from the page had taken the place of the bio, the profile and the relationship notes. A CV had the opposite problem. We said it would go on your profile, and it never did.

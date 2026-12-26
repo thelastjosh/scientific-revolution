@@ -11,8 +11,8 @@ export function openUntilText(expiresAt: string): string {
  * What someone reads once their offer is no longer open, one paragraph each.
  *
  * After a yes we send one email with the task, but not when email isn't set up, sending fails or the task's
- * email went out before. This page isn't told which it was, so it must stay true either way. Nobody tells the
- * person who posted the task: all they see is that it is now open.
+ * email went out before. This page isn't told which it was, so it must stay true either way. We don't
+ * message the person who posted the task. Their dashboard says that someone said yes and when, but not who.
  */
 export function closedText(status: string, expiresAt: string): string[] {
   switch (status) {
