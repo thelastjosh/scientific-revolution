@@ -2,6 +2,26 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Start the interview without a mouse
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. After the interview learned to speak to screen readers, we went through its first card with only a keyboard. The link box had no name, nothing showed when you were on "Choose file", and pressing one of the two opening buttons lost your place on the page.
+
+**What we weighed.**
+
+- *Where the keyboard goes after a button.* To what came up. If that's a card, you land on the whole card, and the next Tab goes into it. Going straight to its first box would open the keyboard on a phone. If the chat is what comes next, you land in the message box, except on a touch screen.
+- *A wrong address.* The message used to pop up in a corner and go away. Now it stays under the box. We take you back to the box on a phone too, because typing is the next thing to do there.
+- *What counts as an address.* Something with a dot in the site's name. "my website" or an email address gets a hint right away, without a lookup that can't work.
+- *Saying things once.* The chat already says when we start and finish reading a link or a CV, so the buttons don't say it again.
+
+**What changed.**
+
+- The link box and "Choose file" have names that a screen reader can say, with the kinds and size of file we take.
+- "Choose file" shows the same outline as the buttons around it. In high contrast mode, the card shows where you are too.
+- You can press Enter in the link box to add your link, and you keep your place while we read it.
+- An empty or wrong address is explained under the box, and what you typed stays.
+- After "Help me onboard", "Tell me more about Sourceful", "Continue interview" or "Create account", the keyboard goes on from what came up.
+- With a mouse, adding a link or a CV works and looks the same.
+
 ## December 26, 2026 · A CV you share counts right away
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the profile help says, we found that a CV or a link shared in the interview went onto your profile, but often didn't count when we looked for someone for a task. If you already had a bio, it only counted after you pressed "Save Profile" on the dashboard, and nothing there told you to. In a very long profile it didn't count even then.

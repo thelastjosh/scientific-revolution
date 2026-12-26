@@ -1,7 +1,7 @@
 /** Forgetting one link in the interview leaves the others where they are, also after a reload. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { withoutAddress } from "../client/src/features/onboarding/link-address";
+import { usableLink, withoutAddress } from "../client/src/features/onboarding/link-address";
 import {
   addingLink,
   newestLink,
@@ -233,4 +233,14 @@ test("after a failed save, the line says that it may be on the profile", () => {
     card!.text,
     "We've left out the link work.example.org. If it did reach your profile, you can take it off on your dashboard.",
   );
+});
+
+test("a link can be typed with or without https, and what can't be a public page isn't one", () => {
+  assert.equal(usableLink(" example.org "), "https://example.org");
+  assert.equal(usableLink("linkedin.com/in/ana-example"), "https://linkedin.com/in/ana-example");
+  assert.equal(usableLink("HTTP://example.org/a?b=c"), "HTTP://example.org/a?b=c");
+  assert.equal(usableLink("bücher.example:8080/a b"), "https://bücher.example:8080/a b");
+  for (const typed of ["", "  ", "https://", "example", "my website", "ana@example.org", "mailto:ana@example.org", "ftp://example.org", "https://example."]) {
+    assert.equal(usableLink(typed), null, typed);
+  }
 });
