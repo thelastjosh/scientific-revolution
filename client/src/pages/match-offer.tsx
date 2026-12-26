@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -49,6 +49,8 @@ export default function MatchOfferPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
+  const [answered, setAnswered] = useState(0);
+  const messages = useRef<HTMLDivElement>(null);
 
   // The email links only say which answer to suggest. Mail programs open links too,
   // so nothing is sent until the person presses a button here.
@@ -67,6 +69,13 @@ export default function MatchOfferPage() {
       .finally(() => setLoading(false));
   }, [token]);
 
+  // The buttons go away after an answer, and below a long task the message would be out of sight.
+  useEffect(() => {
+    if (!answered) return;
+    messages.current?.focus({ preventScroll: true });
+    messages.current?.scrollIntoView({ block: "start" });
+  }, [answered]);
+
   const answer = async (choice: Answer) => {
     setActing(true);
     setError(null);
@@ -82,6 +91,7 @@ export default function MatchOfferPage() {
       if (now?.proposal.status !== status) setError((e as Error).message);
     } finally {
       setActing(false);
+      setAnswered((n) => n + 1);
     }
   };
 
@@ -109,21 +119,22 @@ export default function MatchOfferPage() {
     <div className="min-h-screen p-6 max-w-lg mx-auto font-mono">
       <h1 className="text-lg uppercase tracking-widest mb-4">Task match offer</h1>
 
-      {error ? (
-        <Alert variant="destructive" className="mb-4">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {closed ? (
-        <Alert className="mb-4">
-          <AlertDescription className="space-y-2">
-            {closed.map((text) => (
-              <p key={text}>{text}</p>
-            ))}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <div ref={messages} tabIndex={-1} className="scroll-mt-6">
+        {error ? (
+          <Alert variant="destructive" className="mb-4">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        {closed ? (
+          <Alert className="mb-4">
+            <AlertDescription className="space-y-2">
+              {closed.map((text) => (
+                <p key={text}>{text}</p>
+              ))}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
 
       {offer ? (
         <div className="border border-border p-4 space-y-3">

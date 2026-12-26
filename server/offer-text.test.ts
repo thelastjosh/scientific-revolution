@@ -8,11 +8,15 @@ const future = new Date(Date.now() + 86_400_000).toISOString();
 const read = (status: string, at = future) => closedText(status, at).join(" ");
 
 test("after a yes, the email is a maybe and nobody is asked to wait for it", () => {
-  const text = read("accepted");
-  assert.match(text, /you may get an email/);
-  assert.match(text, /can't always send one/);
-  assert.match(text, /don't need to wait/);
-  assert.doesNotMatch(text, /you will|you'll|we sent|we've sent/i);
+  // Word for word, because a promise can be made in too many ways to look for. Before you change this, check in
+  // `acceptMatchProposal` and `sendTaskHandoffEmailIfNeeded` that the new words hold when no email goes out, and
+  // on the dashboard that they hold for what the person who posted the task sees.
+  assert.deepEqual(closedText("accepted", future), [
+    "You said yes to this task. Thank you!",
+    "What happens next: you may get an email from us with the task in it. It goes out as soon as you say yes, but we can't always send one.",
+    "If it isn't in your inbox or spam folder after a few minutes, you don't need to wait for it. The task is described below, so you can start from there. The link you used opens this page again.",
+    "We don't send a message to the person who posted the task. If you know who that is, it helps to tell them you said yes.",
+  ]);
 });
 
 test("after a no, or once it is over, there is nothing to do", () => {
@@ -26,7 +30,7 @@ test("after a no, or once it is over, there is nothing to do", () => {
 test("dates are written out", () => {
   for (const text of [openUntilText(past), read("expired", past)]) {
     assert.doesNotMatch(text, /\d{4}-\d{2}/);
-    assert.match(text, /January/);
+    assert.ok(text.includes(new Date(past).toLocaleString(undefined, { month: "long" })), text);
   }
 });
 
