@@ -2,6 +2,30 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · What you tell us in the interview can go on your profile
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Our first page invites you to tell your story by talking, without a CV or a link. We followed someone who does just that, and at the end their profile was still empty. No task could find them, and the fellowship's reviewers would have seen a name and an address. The chat even offered to "update your profile", and then nothing did.
+
+**What we weighed.**
+
+- *Who writes the text.* The interviewer, at the end of the conversation, in the same reply that wraps up. It doesn't take another call to the AI service. We ask it to use only what you said about yourself, and to leave out health, family and other people. It can still get something wrong, so you see the text in a box first, and can change every word.
+- *When someone else wrote notes about you.* If a friend or an agent introduced you with notes, the interviewer has read them, and they could slip into a text that says "I". So then we don't ask it for one. You start from your own answers instead.
+- *When the interviewer can't answer.* You can write the text yourself, from an empty box or from what you've said so far.
+- *Your words or an addition.* For matching, a CV counts a little less than your own words. This text counts as your own words, because you read it and said yes.
+- *The bio.* Reviewers mostly read the bio. If yours is a copy of your profile, for example of a CV you added first, it now goes on to this text. A bio that says something else stays as it is.
+
+**What changed.**
+
+- Near the end of the interview there's a box with a text about you. Under it, we say who can read it on your profile. Nothing goes there until you say yes.
+- After a yes, it goes below what you wrote, once, also if you press twice or reload the page.
+- Without an account, it waits until you create one. If you sign in to one you already have, we ask again first.
+- If saving fails, we say so, and your text is still there to try again.
+- Creating an account or signing in before you've answered brings the box back, so it isn't forgotten.
+- "Edit profile" is now "Write about yourself", and opens that box.
+- "Forget it" takes a link's address out of the text too.
+- Creating an account in the chat only sends along what you've sent.
+- The help beside profile.md says all this.
+
 ## December 26, 2026 · Start the interview without a mouse
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. After the interview learned to speak to screen readers, we went through its first card with only a keyboard. The link box had no name, nothing showed when you were on "Choose file", and pressing one of the two opening buttons lost your place on the page.

@@ -1,5 +1,5 @@
 /**
- * Puts a link or a CV on someone's profile without touching what they wrote.
+ * Puts a link, a CV or what someone told us in the interview on their profile, without touching what they wrote.
  *
  * New text goes below theirs, under its own heading. We read the profile right
  * before each save, and if we can't read it, we don't write anything.
@@ -10,8 +10,8 @@ import { saveProfileDraft } from "@/lib/dashboard-api";
 import { reached, SIGNED_OUT, whatWentWrong } from "@/lib/form-errors";
 
 export const profileAdditionSchema = z.object({
-  kind: z.enum(["link", "cv"]),
-  /** The page's address, or the file's name. */
+  kind: z.enum(["link", "cv", "interview"]),
+  /** The page's address, or the file's name. Empty for the interview. */
   source: z.string(),
   summary: z.string(),
   /** The account it was added in. Null when nobody was signed in: then we ask before it goes on a profile. */
@@ -51,9 +51,18 @@ export function cvAddition(
   return { kind: "cv", source: fileName ?? "cv", summary: storable(summary), addedBy };
 }
 
-/** The same page, or a CV that says the same. A page's summary can come out differently each time. */
+/** The text about them that they said yes to. */
+export function interviewAddition(text: string, addedBy: string | null): ProfileAddition {
+  return { kind: "interview", source: "", summary: storable(text.replace(/\r\n?/g, "\n")), addedBy };
+}
+
+/**
+ * The same page, or a CV that says the same. A page's summary can come out differently each time. An interview has
+ * one text about them, so a newer one takes its place.
+ */
 function sameAddition(a: ProfileAddition, b: ProfileAddition): boolean {
   if (a.kind !== b.kind) return false;
+  if (a.kind === "interview") return true;
   return a.kind === "link" ? a.source === b.source : a.summary === b.summary;
 }
 
@@ -70,16 +79,35 @@ export function withoutAddition(waiting: ProfileAddition[], addition: ProfileAdd
   return waiting.filter((other) => !sameAddition(other, addition));
 }
 
+/** The matcher leaves these headings out, so tell server/matchmaking/profile-text.ts about a new one. */
 function toMarkdown({ kind, source, summary }: ProfileAddition): string {
-  const heading =
-    kind === "link" ? `## Link-Derived Profile\nSource: ${source}` : `## CV Import\nSource file: ${source}`;
+  const heading = {
+    link: `## Link-Derived Profile\nSource: ${source}`,
+    cv: `## CV Import\nSource file: ${source}`,
+    interview: "## From the Interview",
+  }[kind];
   return summary ? `${heading}\n\n${summary}` : heading;
 }
 
 /** Looks for the line we would add, so it still counts if they moved it or wrote around it. */
 function alreadyThere(profile: string, addition: ProfileAddition): boolean {
+  if (addition.kind === "interview") {
+    const lines = (text: string) => `\n${text.split("\n").map((l) => l.trimEnd()).join("\n")}\n`;
+    return lines(profile).includes(lines(addition.summary));
+  }
   const line = addition.kind === "link" ? `Source: ${addition.source}` : addition.summary;
   return profile.split("\n").some((l) => l.trim() === line);
+}
+
+/**
+ * The fellowship's reviewers mostly read the bio. When it's a copy of a part of the profile, as after a CV or a save on
+ * the dashboard, it can go on to what they told us. Like the dashboard's own copy, it stops where the profile's first
+ * 6,000 characters do. A bio that says something else stays as it is.
+ */
+function longerBio(bio: string, profile: string): string | null {
+  const start = `\n${profile}`.indexOf(`\n${bio.trim()}`);
+  const longer = start < 0 ? "" : storable(profile.slice(start, MAX_BIO));
+  return longer.length > bio.length ? longer : null;
 }
 
 /** What to save, or null when it is on the profile already. */
@@ -103,12 +131,17 @@ export function mergeAddition(
       `There's no room: a profile can hold ${MAX_PROFILE.toLocaleString("en-US")} characters. Shorten it on your dashboard, then try again.`,
     );
   }
+  if (hasBio && addition.kind === "interview") {
+    const bio = longerBio(current.bio!, profileMarkdown);
+    return bio ? { bio, profileMarkdown } : { profileMarkdown };
+  }
   return hasBio
     ? { profileMarkdown }
     : { bio: storable(addition.summary.slice(0, MAX_BIO)), profileMarkdown };
 }
 
 export function nameOf(addition: ProfileAddition): string {
+  if (addition.kind === "interview") return "the text about you";
   return addition.kind === "link" ? `the link ${addition.source}` : `your CV (${addition.source})`;
 }
 

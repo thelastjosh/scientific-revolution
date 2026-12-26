@@ -27,6 +27,12 @@ export function isHomeOpeningMessageVariant(s: string): s is HomeOpeningMessageV
 /** Sent from profile preview “Edit” — chat agent replies with a short follow-up. */
 export const USER_EDIT_PROFILE_MESSAGE = "I'd like to edit my profile";
 
+/**
+ * The interviewer writes this line above a text for the person's profile. The page takes both out of the reply and
+ * puts the text in a box, where the person can change it and say yes or no.
+ */
+export const PROFILE_TEXT_LINE = "Text for your profile:";
+
 const EDIT_PROFILE_AGENT_REPLY =
   "Tell me what edits you'd like to make and I'll update your profile.";
 

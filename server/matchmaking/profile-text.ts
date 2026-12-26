@@ -1,6 +1,7 @@
 /**
  * What someone says about themselves, for the matcher, in two parts: their own words, and what we added from links and
- * CVs they shared. The matcher counts additions a little less.
+ * CVs they shared. The matcher counts additions a little less. The text from the interview counts as their own words:
+ * they read it, could change it, and said yes to it.
  *
  * It comes from profile.md. The bio is usually a copy of its first 6,000 characters from the last time they saved it
  * on the dashboard, and then it adds nothing. It counts for people who have no profile.md, and when it says something
@@ -30,7 +31,7 @@ export function aboutThemselves(user: {
  * What profile-additions.ts writes above an addition, and "CV Summary", which sign-up used to write. People can edit
  * these lines, so any number of # will do.
  */
-const ADDED_HEADING = /^#{0,6} ?(?:(Link-Derived Profile)|CV Import|CV Summary)$/i;
+const ADDED_HEADING = /^#{0,6} ?(?:(Link-Derived Profile)|(From the Interview)|CV Import|CV Summary)$/i;
 const HEADING = /^#{1,6} /;
 /** The dashboard's start for a profile without text of its own. */
 const SUMMARY_HEADING = /^#{1,6} ?Summary$/i;
@@ -46,7 +47,7 @@ function sortLines(text: string, name: string, own: string[], added: string[]): 
     const line = raw.trim();
     const heading = ADDED_HEADING.exec(line);
     if (heading) {
-      inside = heading[1] ? "link" : "cv";
+      inside = heading[1] ? "link" : heading[2] ? null : "cv";
       continue;
     }
     if (HEADING.test(line)) inside = null;

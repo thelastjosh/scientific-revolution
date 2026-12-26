@@ -2,6 +2,7 @@
 import type { LinkDerivedProfile } from "@shared/link-profile";
 import { splitDisplayNameForRegister } from "@shared/onboarding-opening";
 import { siteName, withoutAddress } from "./link-address";
+import type { AboutYou } from "./about-you";
 import type { ProfileAddition } from "./profile-additions";
 
 export type NamePrefill = {
@@ -18,15 +19,22 @@ type MaybeCard = {
   /** It's on their profile, so forgetting the same link later leaves this card alone. */
   linkSaved?: boolean;
   authRegisterNamePrefill?: NamePrefill;
+  about?: AboutYou;
 };
 
 const ADDING = "I'm adding a link: ";
 
 /** What the chat says for them when they add a link. Its card comes right after. */
 export const addingLink = (address: string) => ADDING + address;
+export const isAddingLink = (text: string) => text.startsWith(ADDING);
 
 const isAbout = (message: MaybeCard, addition: ProfileAddition) =>
   addition.kind === "link" && message.link?.sourceUrl === addition.source;
+
+/** Takes the forgotten link out of what is still waiting too: the text about them can have its address in it. */
+export function withoutAddressIn(waiting: ProfileAddition[], withoutIt: (text: string) => string): ProfileAddition[] {
+  return waiting.map((a) => (a.kind === "interview" ? { ...a, summary: withoutIt(a.summary) } : a));
+}
 
 /** The newest link that still has a card. */
 export function newestLink(messages: MaybeCard[]): LinkDerivedProfile | null {
@@ -39,7 +47,7 @@ export function withSavedCards<T extends MaybeCard>(messages: T[], addition: Pro
 
 /** What they typed, if this is the line we wrote when they added the link of the card after it. */
 function typedFor(card: MaybeCard | undefined, line: MaybeCard | undefined): string | null {
-  return card?.link && line?.role === "user" && line.text.startsWith(ADDING)
+  return card?.link && line?.role === "user" && isAddingLink(line.text)
     ? line.text.slice(ADDING.length)
     : null;
 }
@@ -68,10 +76,11 @@ export function addressRemover(
 
 /** After a failed save we can't be sure: it may have arrived, and only the answer got lost. */
 export function leftOutLine(addition: ProfileAddition, saveFailed: boolean): string {
-  const line =
-    addition.kind === "link"
-      ? `We've left out the link ${siteName(addition.source)}.`
-      : `We've left out your CV (${addition.source}).`;
+  const line = {
+    link: `We've left out the link ${siteName(addition.source)}.`,
+    cv: `We've left out your CV (${addition.source}).`,
+    interview: "We've left out the text about you.",
+  }[addition.kind];
   return saveFailed
     ? `${line} If it did reach your profile, you can take it off on your dashboard.`
     : line;
@@ -81,12 +90,19 @@ export function leftOutLine(addition: ProfileAddition, saveFailed: boolean): str
  * Forgets a link they don't want: its cards, the names a sign-up form took from it, and its address
  * wherever it was said. Other links and their own words stay. A short line takes each card's place:
  * without an answer, a reload would put "I'm adding a link" back in the message box.
+ *
+ * Or forgets the text about them that they said yes to. When it couldn't be saved, it stays in its card.
  */
 export function withoutLink<T extends MaybeCard>(
   messages: T[],
   addition: ProfileAddition,
   saveFailed = false,
 ): T[] {
+  if (addition.kind === "interview") {
+    return messages.map((m) =>
+      m.about ? { ...m, about: { ...m.about, answer: "no", ...(saveFailed ? {} : { text: "" }) } } : m,
+    );
+  }
   if (addition.kind !== "link") return messages;
   const withoutIt = addressRemover(messages, addition);
   const names = messages
@@ -101,6 +117,7 @@ export function withoutLink<T extends MaybeCard>(
     if (isAbout(m, addition) && !m.linkSaved) {
       return { ...m, link: undefined, text: leftOutLine(addition, saveFailed) };
     }
+    if (m.about) return { ...m, about: { ...m.about, text: withoutIt(m.about.text) } };
     const next = messages[i + 1];
     const typed = next && isAbout(next, addition) ? typedFor(next, m) : null;
     const text = typed === null ? withoutIt(m.text) : addingLink(siteName(typed));
