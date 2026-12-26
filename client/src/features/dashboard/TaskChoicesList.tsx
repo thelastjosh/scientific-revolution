@@ -168,6 +168,7 @@ function ChoiceItem({
           className="mt-0.5 h-4 w-4 shrink-0 accent-foreground"
         />
         <label
+          id={`${id}-name`}
           htmlFor={id}
           className={cn("min-w-0 flex-1 cursor-pointer text-sm break-words", !item.kept && "text-muted-foreground")}
         >
@@ -203,7 +204,7 @@ function ChoiceItem({
       ) : null}
 
       {editing ? (
-        <div className="space-y-2">
+        <div role="group" aria-labelledby={`${id}-name`} className="space-y-2">
           <label className="block space-y-1">
             <span className={SMALL_CAPS}>Title</span>
             <input

@@ -18,6 +18,37 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - If something was recorded and then didn't go through, it says so.
 - Only admins can open it, and nothing on the page changes or removes an entry.
 
+## December 26, 2026 · A task remembers every message we sent for it
+
+**Where it came from.** Reading the code behind "Your links stay in your email", just below. A task can go out by email and on Telegram at the same time. The Telegram step then saved an older copy of the task's history, and the note about the email was gone.
+
+**What we weighed.**
+
+- *Passing the newer copy along.* That would have fixed these two steps, but anything else noted while a message was on its way would still be lost. So each step now adds its own line to what is there, and never saves the whole list again.
+- *The same habit elsewhere.* We looked at everything that writes to a task's history or references. Two more places saved an old copy: references sent by an organization's agent, and starting the matching demo over. Both are fixed too.
+
+**What changed.**
+
+- A task that goes out by email and on Telegram keeps a note of both.
+- When someone answers the email, their answer joins the task.
+- Putting a task back to draft and opening it again doesn't send the same messages twice.
+
+## December 26, 2026 · The dashboard, by ear and in high contrast
+
+**Where it came from.** The review of "Every field on the dashboard has a name" found three small things left over for people who use a screen reader or high contrast mode.
+
+**What we weighed.**
+
+- *Telling found tasks apart.* We could have put the task's name into every field, as in "Title of Book the hall". That gets long, and you'd hear it again at each field. Grouping the fields under the task's name lets your screen reader say it when you arrive.
+- *High contrast.* That mode takes away soft outlines and background colors, which is how we showed where you are. We could have changed the look for everyone. Instead we draw a solid outline only when high contrast is on.
+
+**What changed.**
+
+- When several found tasks are open for editing, a screen reader can say which task a "Title" or "Description" belongs to.
+- In high contrast mode, you can see which field or button you're on. The pane you have open and the task you picked get a thicker border.
+- The button that closes a small pop-up message is now called "Close". It had no name before.
+- Without high contrast, everything looks the same.
+
 ## December 26, 2026 · Your time off isn't a task
 
 **Where it came from.** The review of "you need to" and "Ana said she will" (how we find tasks in notes you paste) turned up two lines that still came back as tasks: "Ana said she will take some time off to rest" and "start work on the 3rd of May". The same list of gaps had "you must ...", which we didn't read at all.
