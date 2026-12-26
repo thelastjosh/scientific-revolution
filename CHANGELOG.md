@@ -2,6 +2,25 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · "Forget it" forgets all of it
+
+**Where it came from.** The review of "Forgetting one link leaves the others alone", below, found a few places where a link you turned down in the interview still left something behind. "Leave it out", which you see when saving fails, kept the card. A sign-up form that was already open kept the name we had read from the page. And after the last "No, forget it", the keyboard was back at the top of the page.
+
+**What we weighed.**
+
+- *What to do with the link's address.* The whole address stayed in the chat. Now only the site's name does, so you can still see which link it was. If you wrote the address inside a message of your own, or in one you haven't sent yet, the site's name takes its place there too. All your other words stay.
+- *How exact to be.* A short link can lead to another page, so we look for both addresses. We also find one without "https://" or with a comma right after it. Another page on the same site is left alone.
+- *Where the keyboard goes.* To the next question if there is one, and otherwise to the message box, because that's where you go on. On a phone or tablet it stops just before the box, so the on-screen keyboard doesn't jump up. If you've already moved on to something else, we leave you there.
+
+**What changed.**
+
+- "Leave it out" now does the same as "No, forget it", for links and CVs: the card goes, and so does everything we read.
+- The address of a forgotten link is left out of the chat, and of what is saved from it.
+- An open sign-up form drops the name it took from a forgotten link. What you typed yourself stays.
+- Each question gets its own box, so pressing "No" twice by accident can't answer the next one too.
+- A screen reader hears once what was left out.
+- We no longer say that we use search snippets when you add a link.
+
 ## December 26, 2026 · Forgetting one link leaves the others alone
 
 **Where it came from.** The review of "Adding a link keeps what you wrote", below, noticed it. Someone adds two links in the interview, signs in, says yes to one and "No, forget it" to the other. The preview cards of both disappeared. The link they kept was safe on their profile, but it looked gone.

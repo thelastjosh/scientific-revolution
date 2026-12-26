@@ -8,8 +8,10 @@
  */
 import { z } from "zod";
 import { linkDerivedProfileSchema } from "@shared/link-profile";
+import { addressesOf, newestLink, withoutAddresses, withoutLink } from "./link-cards";
 import {
   cvAddition,
+  isSameCv,
   linkAddition,
   profileAdditionSchema,
   withoutAddition,
@@ -33,7 +35,7 @@ const messageSchema = z.object({
   /** Only in copies saved before each card kept its own link: they all show `linkProfile`. */
   linkProfileResult: z.boolean().optional(),
   authRegisterNamePrefill: z
-    .object({ firstName: z.string(), lastName: z.string() })
+    .object({ firstName: z.string(), lastName: z.string(), from: z.string().optional() })
     .optional(),
 });
 
@@ -131,13 +133,17 @@ function read(
       ...(linkProfile ? [linkAddition(linkProfile, null)] : []),
       ...(cv ? [cvAddition(cv.fileName, cv.summary, null)] : []),
     ];
-    const messages = interview.messages.map(({ linkProfileResult, ...m }) =>
-      linkProfileResult && linkProfile ? { ...m, link: linkProfile } : m,
-    );
-    return putUnansweredBack({ ...interview, messages, waiting });
+    return putUnansweredBack({ ...interview, messages: withOwnLinks(interview), waiting });
   } catch {
     return null;
   }
+}
+
+/** Gives each card in an older copy the link it shows. */
+function withOwnLinks({ messages, linkProfile }: Pick<SavedInterview, "messages" | "linkProfile">) {
+  return messages.map(({ linkProfileResult, ...m }) =>
+    linkProfileResult && linkProfile ? { ...m, link: linkProfile } : m,
+  );
 }
 
 /** Interviews from before signing in belong to the account from here on. Other accounts' are forgotten. */
@@ -162,12 +168,35 @@ export function claimSavedInterviews(userId: string, storage = tabStorage()): vo
 
 /** It's on their profile now. Goes straight to the saved copy, because the chat may have closed since. */
 export function forgetWaiting(addition: ProfileAddition, storage = tabStorage()): void {
+  changeSaved(storage, (saved) => ({
+    ...saved,
+    waiting: saved.waiting && withoutAddition(saved.waiting, addition),
+  }));
+}
+
+/** They don't want it. Takes it out of every interview in this tab, with all we read from it. */
+export function forgetAddition(addition: ProfileAddition, storage = tabStorage()): void {
+  changeSaved(storage, (saved) => {
+    const before = withOwnLinks(saved);
+    const messages = withoutLink(before, addition);
+    return {
+      ...saved,
+      messages,
+      draft: withoutAddresses(saved.draft, addressesOf(before, addition)),
+      linkProfile: newestLink(messages),
+      cv: saved.cv && isSameCv(saved.cv.summary, addition) ? null : saved.cv,
+      waiting: saved.waiting && withoutAddition(saved.waiting, addition),
+    };
+  });
+}
+
+type SavedRecord = z.infer<typeof recordSchema>;
+
+function changeSaved(storage: Storage | null, change: (saved: SavedRecord) => SavedRecord): void {
   for (const key of savedKeys(storage)) {
     try {
       const parsed = recordSchema.safeParse(JSON.parse(storage?.getItem(key) ?? ""));
-      if (!parsed.success || !parsed.data.waiting) continue;
-      const waiting = withoutAddition(parsed.data.waiting, addition);
-      storage?.setItem(key, JSON.stringify({ ...parsed.data, waiting }));
+      if (parsed.success) storage?.setItem(key, JSON.stringify(change(parsed.data)));
     } catch {
       /* unreadable, or storage is blocked */
     }

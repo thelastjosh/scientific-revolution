@@ -1,9 +1,16 @@
 /** Forgetting one link in the interview leaves the others where they are, also after a reload. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { newestLink, withoutCards, withSavedCards } from "../client/src/features/onboarding/link-cards";
+import { withoutAddress } from "../client/src/features/onboarding/link-address";
+import {
+  addingLink,
+  newestLink,
+  withoutLink,
+  withSavedCards,
+} from "../client/src/features/onboarding/link-cards";
 import { cvAddition, linkAddition } from "../client/src/features/onboarding/profile-additions";
 import {
+  forgetAddition,
   loadInterview,
   saveInterview,
   type SavedInterview,
@@ -22,15 +29,15 @@ const work = page("work");
 const garden = page("garden");
 
 let ids = 0;
-const added = (link: typeof work): Message[] => [
-  { id: String(ids++), role: "user", text: `I'm adding a link: ${link.sourceUrl}` },
+const added = (link: typeof work, typed = link.sourceUrl): Message[] => [
+  { id: String(ids++), role: "user", text: addingLink(typed) },
   { id: String(ids++), role: "assistant", text: "Here's a quick profile.", link },
 ];
 const cards = (messages: Message[]) => messages.flatMap((m) => (m.link ? [m.link.sourceUrl] : []));
 
-function afterReload(messages: Message[], linkProfile = newestLink(messages)) {
+function tabStorage(): Storage {
   const items = new Map<string, string>();
-  const storage = {
+  return {
     get length() {
       return items.size;
     },
@@ -40,6 +47,10 @@ function afterReload(messages: Message[], linkProfile = newestLink(messages)) {
     removeItem: (k: string) => void items.delete(k),
     clear: () => items.clear(),
   };
+}
+
+function afterReload(messages: Message[], linkProfile = newestLink(messages)) {
+  const storage = tabStorage();
   const rest = { openingLine: "Hello", draft: "", cv: null, waiting: [] };
   saveInterview(null, { ...rest, userId: "ana", messages, linkProfile }, storage);
   return loadInterview(null, "ana", storage)!;
@@ -48,7 +59,7 @@ function afterReload(messages: Message[], linkProfile = newestLink(messages)) {
 test("one link is saved and one is waiting: only the forgotten one's card goes", () => {
   for (const [saved, waiting] of [[work, garden], [garden, work]] as const) {
     const before = withSavedCards([...added(work), ...added(garden)], linkAddition(saved, null));
-    const messages = withoutCards(before, linkAddition(waiting, null));
+    const messages = withoutLink(before, linkAddition(waiting, null));
     assert.deepEqual(cards(messages), [saved.sourceUrl]);
     assert.equal(newestLink(messages), saved);
 
@@ -62,19 +73,124 @@ test("one link is saved and one is waiting: only the forgotten one's card goes",
 
 test("a link that is waiting too keeps its card, and a CV takes none away", () => {
   const messages = [...added(work), ...added(garden)];
-  assert.deepEqual(cards(withoutCards(messages, linkAddition(garden, null))), [work.sourceUrl]);
-  assert.deepEqual(withoutCards(messages, cvAddition("cv.pdf", work.summary, null)), messages);
+  assert.deepEqual(cards(withoutLink(messages, linkAddition(garden, null))), [work.sourceUrl]);
+  assert.deepEqual(withoutLink(messages, cvAddition("cv.pdf", work.summary, null)), messages);
 });
 
 test("the same link twice: both cards go, but not one from when it was saved", () => {
   const forgotten = linkAddition(work, null);
-  assert.deepEqual(cards(withoutCards([...added(work), ...added(work)], forgotten)), []);
+  assert.deepEqual(cards(withoutLink([...added(work), ...added(work)], forgotten)), []);
   const again = [...withSavedCards(added(work), forgotten), ...added(work)];
-  assert.deepEqual(withoutCards(again, forgotten)[1], again[1]);
-  assert.deepEqual(cards(withoutCards(again, forgotten)), [work.sourceUrl]);
+  assert.deepEqual(withoutLink(again, forgotten)[1], again[1]);
+  assert.deepEqual(cards(withoutLink(again, forgotten)), [work.sourceUrl]);
 });
 
 test("a chat saved before each card kept its own link still shows its cards", () => {
   const older = added(work).map(({ link, ...m }) => (link ? { ...m, linkProfileResult: true } : m));
   assert.deepEqual(cards(afterReload(older, work).messages), [work.sourceUrl]);
+});
+
+const KEY = "k3y-0f-ana";
+const shared = { ...page("files"), sourceUrl: `https://files.example.org/ana/cv?key=${KEY}` };
+const said = (role: Message["role"], text: string): Message => ({ id: String(ids++), role, text });
+
+test("a forgotten link's address is gone from the whole chat, and their own words stay", () => {
+  const typed = `https://short.example.org/${KEY}`;
+  const messages = [
+    ...added(work),
+    ...added(shared, typed),
+    said("user", `I sail. My CV is at ${typed}, and I also knit.`),
+    said("assistant", `Thanks! I see ${shared.sourceUrl}. What do you knit?`),
+  ];
+  const after = withoutLink(messages, linkAddition(shared, null));
+  assert.doesNotMatch(JSON.stringify(after), new RegExp(`${KEY}|About files`));
+  assert.deepEqual(after.slice(0, 2), messages.slice(0, 2));
+  assert.deepEqual(
+    after.slice(2).map((m) => m.text),
+    [
+      "I'm adding a link: short.example.org",
+      "We've left out the link files.example.org.",
+      "I sail. My CV is at short.example.org, and I also knit.",
+      "Thanks! I see files.example.org. What do you knit?",
+    ],
+  );
+});
+
+test("an address is found however it is written, and nothing else is touched", () => {
+  const address = `https://www.files.example.org/ana/cv?key=${KEY}`;
+  const site = "files.example.org";
+  for (const [before, after] of [
+    [`see files.example.org/ana/cv?key=${KEY}.`, `see ${site}.`],
+    [`HTTP://Files.Example.org/ana/cv/?key=${KEY}#top`, site],
+    [`[${address}](${address}), "${address}"`, `[${site}](${site}), "${site}"`],
+    [`(${address})\n${address}&page=2`, `(${site})\n${site}`],
+    [`${address},https://garden.example.org/`, `${site},https://garden.example.org/`],
+    [`\u770b${address}\u3002`, `\u770b${site}\u3002`],
+    ["it's files.example.org/ana/cv", `it's ${site}`],
+  ]) {
+    assert.equal(withoutAddress(before!, address), after);
+  }
+  for (const other of [
+    "ana@files.example.org",
+    "https://my.files.example.org/ana/cv",
+    "https://files.example.org.uk/ana/cv",
+    "https://files.example.org/ana/cv.pdf",
+    "https://files.example.org/ana/cv-2",
+    "https://files.example.org/ana/cv?key=another",
+    "no links at all",
+  ]) {
+    assert.equal(withoutAddress(other, address), other);
+  }
+  assert.equal(
+    withoutAddress("https://example.org/watch?v=2", "https://example.org/watch"),
+    "https://example.org/watch?v=2",
+  );
+  assert.equal(
+    withoutAddress("at https://b\u00fccher.example/ana now", "https://b\u00fccher.example/ana"),
+    "at xn--bcher-kva.example now",
+  );
+  assert.equal(withoutAddress("anything", "not an address"), "anything");
+});
+
+test("a sign-up form keeps a name only from a link that stays", () => {
+  const form = (firstName: string, from?: string): Message => ({
+    ...said("assistant", ""),
+    authCardMode: "register",
+    authRegisterNamePrefill: { firstName, lastName: "", from },
+  });
+  const messages = [
+    ...added(work),
+    ...added(garden),
+    form("work", work.sourceUrl),
+    form("garden", garden.sourceUrl),
+    form("garden"), // from before forms knew where a name came from
+    form("Ana"),
+  ];
+  const left = withoutLink(messages, linkAddition(garden, null)).slice(4);
+  assert.deepEqual(
+    left.map((m) => m.authRegisterNamePrefill?.firstName),
+    ["work", undefined, undefined, "Ana"],
+  );
+});
+
+test("forgetting takes a link or CV out of every saved chat in the tab", () => {
+  const storage = tabStorage();
+  const older = added(shared).map(({ link, ...m }) => (link ? { ...m, linkProfileResult: true } : m));
+  const cv = { fileName: "ana.pdf", summary: "Knots and maps", preview: "Knots and maps" };
+  const draft = `And ${shared.sourceUrl} too`;
+  const rest = { openingLine: "Hello", userId: "ana", cv, draft };
+  const waiting = [linkAddition(shared, "ana"), cvAddition(cv.fileName, cv.summary, "ana")];
+  saveInterview(null, { ...rest, messages: added(shared), linkProfile: shared, waiting }, storage);
+  saveInterview("invite", { ...rest, messages: older, linkProfile: shared, waiting }, storage);
+
+  forgetAddition(waiting[0]!, storage);
+  for (const invite of [null, "invite"]) {
+    const saved = loadInterview(invite, "ana", storage)!;
+    assert.doesNotMatch(JSON.stringify(saved), new RegExp(`${KEY}|About files`));
+    assert.equal(saved.draft, "And files.example.org too");
+    assert.deepEqual([saved.cv, saved.waiting], [cv, [waiting[1]]]);
+  }
+  forgetAddition(waiting[1]!, storage);
+  const saved = loadInterview(null, "ana", storage)!;
+  assert.deepEqual([saved.cv, saved.waiting], [null, []]);
 });

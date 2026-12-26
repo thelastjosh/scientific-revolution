@@ -17,7 +17,7 @@ type OnboardingAuthCardProps = {
   inviteProfile: InviteProfile;
   /** Only when we know that the invite works. Otherwise its address may be of no use to them. */
   inviteEmailFixed: boolean;
-  /** When opening Create account (e.g. from link-derived profile), prefill register name fields. */
+  /** A name we read from a link. When it goes, so does what we filled in, but not what they typed. */
   registerNamePrefill?: { firstName: string; lastName: string } | null;
   onLogin: (email: string, password: string, inviteToken?: string | null) => Promise<void>;
   onRegister: (payload: {
@@ -46,12 +46,12 @@ export function OnboardingAuthCard({
   const [loginEmail, setLoginEmail] = useState(inviteProfile?.email ?? "");
   const [loginPassword, setLoginPassword] = useState("");
 
-  const [firstName, setFirstName] = useState(
-    () => registerNamePrefill?.firstName ?? inviteProfile?.firstName ?? "",
-  );
-  const [lastName, setLastName] = useState(
-    () => registerNamePrefill?.lastName ?? "",
-  );
+  const [invitedAs] = useState(inviteProfile?.firstName ?? "");
+  /** Null until they type in it. */
+  const [typedFirstName, setTypedFirstName] = useState<string | null>(null);
+  const [typedLastName, setTypedLastName] = useState<string | null>(null);
+  const firstName = typedFirstName ?? registerNamePrefill?.firstName ?? invitedAs;
+  const lastName = typedLastName ?? registerNamePrefill?.lastName ?? "";
   const [registerEmail, setRegisterEmail] = useState(inviteProfile?.email ?? "");
   const [registerPassword, setRegisterPassword] = useState("");
 
@@ -147,7 +147,7 @@ export function OnboardingAuthCard({
                   name="firstName"
                   autoComplete="given-name"
                   value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
+                  onChange={(e) => setTypedFirstName(e.target.value)}
                   required
                 />
               </div>
@@ -158,7 +158,7 @@ export function OnboardingAuthCard({
                   name="lastName"
                   autoComplete="family-name"
                   value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
+                  onChange={(e) => setTypedLastName(e.target.value)}
                   required
                 />
               </div>
