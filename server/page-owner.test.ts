@@ -1,7 +1,7 @@
 /** What the page does when someone signs in or out. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createPageOwner } from "../client/src/features/auth/page-owner";
+import { asksToSignIn, createPageOwner, offerMayShow } from "../client/src/features/auth/page-owner";
 import { isAdminUser, isFellowshipReviewer, USER_ROLES } from "./admin-access";
 
 const ana = { id: "ana", role: "member" };
@@ -99,4 +99,30 @@ test("acts on news from another tab without asking, when the news is enough", ()
   assert.equal(openFor(ana).heard("ana"), "ask");
   assert.equal(openFor(null).heard("ana"), "ask");
   assert.equal(openFor(null).heard(null), "carry on");
+});
+
+const offer = "/match/offer/abc123";
+
+test("an offer stays when a session ends, and other pages ask for the sign-in", () => {
+  for (const path of [offer, `${offer}/`, "/Match/Offer/abc123"]) {
+    assert.equal(asksToSignIn(path, false), false, path);
+  }
+  for (const path of ["/", "/dashboard", "/admin", "/profile", "/match/offer/", `${offer}/more`, `/x${offer}`]) {
+    assert.equal(asksToSignIn(path, false), true, path);
+  }
+});
+
+test("asks for the sign-in when someone comes back to an offer after the session ended", () => {
+  assert.equal(asksToSignIn(offer, true), true);
+});
+
+test("an offer opened without signing in shows for whoever has the link", () => {
+  for (const here of ["unknown", null, "ana"]) assert.equal(offerMayShow(null, here), true);
+});
+
+test("an offer opened by someone signed in shows for them, and for nobody else", () => {
+  assert.equal(offerMayShow("ana", "ana"), true);
+  assert.equal(offerMayShow("ana", "unknown"), "wait");
+  assert.equal(offerMayShow("ana", null), false, "the session ended");
+  assert.equal(offerMayShow("ana", "bo"), false);
 });

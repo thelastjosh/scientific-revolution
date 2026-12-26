@@ -17,6 +17,39 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Each card shows its own link's details, and "Create account" on a card starts with the name on that card.
 - Nothing changes in what is saved to a profile.
 
+## December 26, 2026 · A translator is asked to translate
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The matcher only saw words that were exactly equal, in the letters a to z. A made-up "Translator, translating leaflets" shared nothing with a task that said "translate". Somebody who wrote their profile in Ukrainian, Greek or Arabic could never be asked at all, and "português" didn't match "portugues". The reviews of "Telling us more doesn't cost you a match", below, asked for this next.
+
+**What we weighed.**
+
+- *Our own rules, or a package or a model.* We wrote about twenty rules for English endings, with a list of forms that follow no rule ("taught") and a list of words that only look alike ("poster" and "post", "marketing" and "market"). It's quick, it costs nothing, and anyone can read why two words match. We went through the 30,000 most common English words to see what the rules bring together, and that's where most of the second list comes from.
+- *Who else gets asked.* More words match now, also by chance: "Model trains" for "Train new telephone volunteers". We tried 40 new tasks on a finished set of rules, with someone who fits and someone chosen to trip it up. Tried alone, 40 of those who fit are asked, where it was 21. Of the others it's 21, where it was 6. When the two are up against each other, the one who fits is asked for 32 tasks and the other for none, where it was 20 and 5. We think that's a good trade, because a real task has many people to choose from.
+- *A list of skills on separate lines.* A list of 45 skills was asked for 8 of 10 tasks. Each line now counts as two words or more when we look at how long a profile is, and it's 3 of 10. Joining the lines into one would have done more, but then one more line could cost you a task.
+- *Two mistakes that came with it.* "Clean driving licence" suddenly fit "Drive the minibus", and a developer fit a task that said "no developer needed". A driving licence on a profile now counts as one word of its own, and what a task says it doesn't need is left out.
+
+**What changed.**
+
+- Other forms of a word count as the same word: translate, translating, translation and translator, or garden, gardens and gardening. British and American spellings like "organise" and "organize" do too.
+- Profiles and tasks in other alphabets are read, and accents make no difference. Small words such as "for" and "we" are skipped in Russian, Ukrainian, Greek, Arabic, Hindi, Thai, Chinese and Japanese, and so are ones with an accent, like "für" and "não".
+- The benchmark has four new tasks and 14 new short profiles. All the earlier answers stayed the same, and 11 people with a short profile who fit are now asked and weren't before.
+- What it still can't do: match between languages, or see that two different forms of a word in Russian or Greek belong together. That one is for English only.
+
+## December 26, 2026 · Answer an offer without signing in again
+
+**Where it came from.** The review of "A fresh page when you sign in or out", below. You don't need an account to answer an offer of a task. But if you were signed in with an offer open and your sign-in ran out, "Sign in again" covered the page, and you had to do that before you could say yes or no.
+
+**What we weighed.**
+
+- *Which pages stay open.* Only the offer. Every other page is about your account, so it still asks you to sign in again.
+- *How long the offer stays.* As long as you're on it. When you leave it, the link in your email is the way back, and the back button isn't. That can cost you a click, and it keeps an offer with the person it was opened for.
+- *Loading the page again.* Our first version kept the offer. Now that counts as leaving too, so there is one rule.
+
+**What changed.**
+
+- If your sign-in runs out while you're reading an offer, the offer stays, and you can answer it.
+- If you sign out, or someone else signs in, a page with an offer open goes to the home page.
+
 ## December 26, 2026 · Tidier task references from agents
 
 **Where it came from.** Reading how an organization's software agent and Sourceful both write about the same task, after "A task's email isn't sent twice when our note about it is lost", below.
@@ -33,6 +66,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Messages an agent sent earlier are still recognized when it sends them again.
 - If a line of our own can't be added to the message log because its key is in use, the server log says so.
 - The [gateway guide](ARCHITECTURE-AGENT-GATEWAY.md) explains this for people who build agents.
+
 ## December 26, 2026 · After a yes, the page says whether the email went out
 
 **Where it came from.** When someone says yes to a task, we send them an email with it. The page they said yes on could only say that an email "may" come, because the server didn't tell it what became of the email. A volunteer couldn't know whether to look for it, or whether there was nothing to find.
