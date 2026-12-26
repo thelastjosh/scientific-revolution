@@ -1,6 +1,8 @@
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { isConnectorId } from "@shared/connectors/types";
+import { mayWrite } from "./db";
+import { revokeTelegramLink } from "./dm/connect";
 import { listCatalog } from "./connectors/registry";
 import {
   deleteUserConnector,
@@ -12,7 +14,6 @@ import {
 
 const upsertBodySchema = z.object({
   accountLabel: z.string().max(120).optional(),
-  chatId: z.string().max(32).optional(),
   credential: z.record(z.unknown()).optional(),
 });
 
@@ -38,6 +39,13 @@ function parseProviderParam(param: string, res: Response) {
 }
 
 export function registerConnectorRoutes(app: Express): void {
+  app.use("/api/connectors/mine/telegram", (req, res, next) => {
+    if (!mayWrite() && req.method !== "GET") {
+      return res.status(403).json({ message: "Telegram changes are off on previews." });
+    }
+    next();
+  });
+
   app.get("/api/connectors/catalog", (_req: Request, res: Response) => {
     res.json({ catalog: listCatalog() });
   });
@@ -54,19 +62,18 @@ export function registerConnectorRoutes(app: Express): void {
     if (!userId) return;
     const provider = parseProviderParam(req.params.provider, res);
     if (!provider) return;
+    if (provider === "telegram") {
+      return res.status(400).json({ message: "Please use Connect Telegram and tap Start in the bot." });
+    }
     const parsed = upsertBodySchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
-    const credential =
-      provider === "telegram"
-        ? { chatId: parsed.data.chatId ?? parsed.data.credential?.chatId }
-        : parsed.data.credential;
     const out = await upsertUserConnector({
       userId,
       provider,
       accountLabel: parsed.data.accountLabel ?? "",
-      credential,
+      credential: parsed.data.credential,
     });
     if (!out.ok) {
       return res.status(out.status ?? 400).json({ message: out.message });
@@ -83,6 +90,7 @@ export function registerConnectorRoutes(app: Express): void {
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
+    if (provider === "telegram" && parsed.data.status === "disabled") await revokeTelegramLink(userId);
     const out = await patchUserConnector({
       userId,
       provider,
@@ -100,6 +108,7 @@ export function registerConnectorRoutes(app: Express): void {
     if (!userId) return;
     const provider = parseProviderParam(req.params.provider, res);
     if (!provider) return;
+    if (provider === "telegram") await revokeTelegramLink(userId);
     const out = await deleteUserConnector(userId, provider);
     if (!out.ok) {
       return res.status(out.status ?? 400).json({ message: out.message });

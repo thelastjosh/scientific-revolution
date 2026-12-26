@@ -20,24 +20,27 @@ export async function fetchMyConnectors(): Promise<UserConnectorDto[]> {
   return data.connectors ?? [];
 }
 
-export async function upsertMyConnector(
-  provider: ConnectorId,
-  body: { accountLabel?: string; chatId?: string },
-): Promise<UserConnectorDto> {
-  const r = await fetch(`/api/connectors/mine/${encodeURIComponent(provider)}`, {
-    method: "PUT",
+export async function createTelegramConnectLink(): Promise<{
+  url: string;
+  expiresAt: string;
+}> {
+  const r = await fetch("/api/connectors/telegram/connect-link", {
+    method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
   });
   const data = (await r.json().catch(() => ({}))) as {
     message?: string;
-    connector?: UserConnectorDto;
+    url?: string;
+    expiresAt?: string;
   };
-  if (!r.ok || !data.connector) {
-    throw new Error(typeof data.message === "string" ? data.message : `Save failed (${r.status})`);
+  if (!r.ok || !data.url || !data.expiresAt) {
+    throw new Error(
+      typeof data.message === "string"
+        ? data.message
+        : `Could not create Telegram link (${r.status})`,
+    );
   }
-  return data.connector;
+  return { url: data.url, expiresAt: data.expiresAt };
 }
 
 export async function patchMyConnector(

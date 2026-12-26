@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ConnectorCatalogEntry, ConnectorId, UserConnectorDto } from "@shared/connectors/types";
 import {
+  createTelegramConnectLink,
   deleteMyConnector,
   fetchConnectorCatalog,
   fetchMyConnectors,
   patchMyConnector,
   testMyConnector,
-  upsertMyConnector,
 } from "@/lib/connectors-api";
 import { toast } from "@/hooks/use-toast";
 
@@ -30,35 +30,44 @@ function TelegramSetupCard({
   actionButtonClass: string;
   onSaved: () => void;
 }) {
-  const [label, setLabel] = useState(mine?.accountLabel ?? "My Telegram");
-  const [chatId, setChatId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<{
+    url: string;
+    expiresAt: string;
+    previous?: string;
+  } | null>(null);
+  const connected = mine?.status === "active";
 
   useEffect(() => {
-    setLabel(mine?.accountLabel ?? "My Telegram");
-  }, [mine?.accountLabel, mine?.id]);
-
-  const save = async () => {
-    if (!chatId.trim() && !mine) {
-      toast({
-        title: "Chat ID required",
-        description: "Paste your Telegram numeric chat ID to connect.",
-        variant: "destructive",
-      });
+    if (!pending) return;
+    if (connected && mine?.updatedAt !== pending.previous) {
+      setPending(null);
       return;
     }
+    const poll = window.setInterval(onSaved, 3000);
+    const expire = window.setTimeout(() => {
+      setPending(null);
+      toast({ title: "Telegram link expired", description: "You can get a fresh link here." });
+    }, Date.parse(pending.expiresAt) - Date.now());
+    return () => {
+      window.clearInterval(poll);
+      window.clearTimeout(expire);
+    };
+  }, [pending, connected, mine?.updatedAt, onSaved]);
+
+  const connect = async () => {
+    // Open during the click so the browser can keep the dashboard open while we fetch the link.
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
     setBusy(true);
     try {
-      await upsertMyConnector("telegram", {
-        accountLabel: label,
-        chatId: chatId.trim() || undefined,
-      });
-      setChatId("");
-      toast({ title: "Telegram connector saved" });
-      onSaved();
+      const link = await createTelegramConnectLink();
+      setPending({ ...link, previous: mine?.updatedAt });
+      if (tab) tab.location.replace(link.url);
     } catch (e) {
+      tab?.close();
       toast({
-        title: "Could not save",
+        title: "Couldn’t open Telegram",
         description: (e as Error).message,
         variant: "destructive",
       });
@@ -87,6 +96,7 @@ function TelegramSetupCard({
     setBusy(true);
     try {
       await patchMyConnector("telegram", { status: "disabled" });
+      setPending(null);
       toast({ title: "Telegram connector disabled" });
       onSaved();
     } catch (e) {
@@ -104,6 +114,7 @@ function TelegramSetupCard({
     setBusy(true);
     try {
       await deleteMyConnector("telegram");
+      setPending(null);
       toast({ title: "Telegram connector removed" });
       onSaved();
     } catch (e) {
@@ -123,55 +134,39 @@ function TelegramSetupCard({
         <p className="text-xs uppercase tracking-widest text-muted-foreground">{catalog.label}</p>
         <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">{catalog.setupHint}</p>
       </div>
-      {mine ? (
-        <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
-          Status: <span className="text-foreground">{mine.status}</span>
-          {" · "}
-          {mine.credentialRefPreview}
-        </p>
-      ) : null}
-      <label className="block space-y-1">
-        <span className="text-[10px] uppercase tracking-widest text-muted-foreground">Label</span>
-        <input
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-          className="w-full border border-border bg-transparent px-2 py-2 text-xs"
-        />
-      </label>
-      <label className="block space-y-1">
-        <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-          Chat ID {mine ? "(leave blank to keep current)" : ""}
-        </span>
-        <input
-          value={chatId}
-          onChange={(e) => setChatId(e.target.value)}
-          placeholder="e.g. 123456789"
-          className="w-full border border-border bg-transparent px-2 py-2 text-xs font-mono"
-        />
-      </label>
+      <div role="status" className="space-y-1 text-xs">
+        {pending ? (
+          <>
+            <p>Waiting for Telegram…</p>
+            <p>
+              <a href={pending.url} target="_blank" rel="noopener noreferrer" className="underline">
+                Open Telegram
+              </a>{" "}
+              and tap Start within 10 minutes.
+            </p>
+          </>
+        ) : mine ? (
+          <p>{connected ? "Connected" : "Disabled"} · {mine.accountLabel} · {mine.credentialRefPreview}</p>
+        ) : null}
+      </div>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void save()}
-          className={actionButtonClass}
-        >
-          {busy ? "Saving…" : mine ? "Update" : "Connect"}
+        <button type="button" disabled={busy} onClick={() => void connect()} className={actionButtonClass}>
+          {pending ? "Get a fresh link" : mine ? "Reconnect Telegram" : "Connect Telegram"}
         </button>
-        {mine?.status === "active" ? (
+        {connected ? (
           <button type="button" disabled={busy} onClick={() => void test()} className={actionButtonClass}>
             Send test
           </button>
         ) : null}
+        {connected ? (
+          <button type="button" disabled={busy} onClick={() => void disable()} className={actionButtonClass}>
+            Disable
+          </button>
+        ) : null}
         {mine ? (
-          <>
-            <button type="button" disabled={busy} onClick={() => void disable()} className={actionButtonClass}>
-              Disable
-            </button>
-            <button type="button" disabled={busy} onClick={() => void remove()} className={actionButtonClass}>
-              Remove
-            </button>
-          </>
+          <button type="button" disabled={busy} onClick={() => void remove()} className={actionButtonClass}>
+            Disconnect
+          </button>
         ) : null}
       </div>
     </div>
@@ -201,9 +196,9 @@ export function ConnectorsPane({ actionButtonClass }: ConnectorsPaneProps) {
     queryFn: fetchMyConnectors,
   });
 
-  const invalidate = () => {
+  const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["connectors-mine"] });
-  };
+  }, [queryClient]);
 
   const catalog = catalogQuery.data ?? [];
   const mine = mineQuery.data ?? [];
@@ -213,8 +208,7 @@ export function ConnectorsPane({ actionButtonClass }: ConnectorsPaneProps) {
       <div className="space-y-1">
         <p className="text-xs uppercase tracking-widest text-muted-foreground">Connectors</p>
         <p className="text-[11px] text-muted-foreground leading-relaxed">
-          Link outbound channels for task handoffs. When you open a task, Sail notifies your active
-          connectors (email via notify address, Telegram here).
+          Choose where Sourceful sends task handoffs when you open a task.
         </p>
       </div>
 

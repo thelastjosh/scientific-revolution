@@ -59,12 +59,14 @@ export async function findUserConnector(userId: string, provider: ConnectorId) {
   return { row, adapter, address: validated.address, payload: validated.normalized };
 }
 
+type ConnectorDb = Pick<NonNullable<ReturnType<typeof getDb>>, "select" | "insert" | "update">;
+
 export async function upsertUserConnector(input: {
   userId: string;
   provider: ConnectorId;
   accountLabel: string;
   credential: unknown;
-}): Promise<{ ok: true; connector: UserConnectorDto } | { ok: false; message: string; status?: number }> {
+}, db: ConnectorDb | undefined = getDb()): Promise<{ ok: true; connector: UserConnectorDto } | { ok: false; message: string; status?: number }> {
   if (!isConnectorAvailableForSetup(input.provider)) {
     return { ok: false, message: "Connector is not available for setup", status: 400 };
   }
@@ -74,7 +76,6 @@ export async function upsertUserConnector(input: {
   const validated = adapter.validateSetup(input.credential);
   if (!validated.ok) return { ok: false, message: validated.message, status: 400 };
 
-  const db = getDb();
   if (!db) return { ok: false, message: "database_not_configured", status: 503 };
 
   const credentialRef = JSON.stringify(validated.normalized);
