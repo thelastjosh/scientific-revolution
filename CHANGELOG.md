@@ -2,6 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · One description of a task
+
+**Where it came from.** Building "They wrote back", just below. Four places in our code each wrote out what a task looks like to its owner, so every change to the page meant four edits that had to match.
+
+**What we weighed.**
+
+- *A list of what goes in, or of what stays out.* We list what goes in. When we start keeping something new about a task, it reaches the page only if someone adds it for the page.
+- *How far to trim.* Fields that nothing on the page reads are the ones to drop, but we kept the plain facts about a task, such as when it was made, since they're likely to be shown one day.
+
+**What changed.**
+
+- The dashboard, the task list, and making or saving a task all describe a task the same way, from one place in the code.
+- That description is trimmed to what the page uses. The page looks and works as it did, and what we store is the same.
+
 ## December 26, 2026 · They wrote back
 
 **Where it came from.** The review of "We tell you when a reply came that we couldn't confirm", a few entries below. If someone's first reply couldn't be confirmed and they wrote again, the task's owner kept reading about the first one, and nothing said that a good one had arrived.

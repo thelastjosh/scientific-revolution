@@ -65,7 +65,7 @@ import { registerRoleRoutes } from "./routes/role-routes";
 import { registerFellowshipPilotRoutes } from "./routes/fellowship-pilot-routes";
 import { registerAgentRoutes } from "./routes/agent-routes";
 import { registerHumanCheckRoutes } from "./human-check";
-import { assertUserOrganizationMember, isOrganizationMember, mayInviteInto, visibleTaskHistory } from "./task-organization";
+import { assertUserOrganizationMember, isOrganizationMember, mayInviteInto, taskForOwner } from "./task-organization";
 import {
   adminSendTestEmail,
   adminSendTestWorkspaceMessage,
@@ -586,25 +586,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       .from(networkTasks)
       .where(eq(networkTasks.ownerUserId, req.userId))
       .orderBy(asc(networkTasks.createdAt));
-    res.json({
-      tasks: rows.map((t) => ({
-        id: t.id,
-        title: t.title,
-        description: t.description,
-        status: t.status,
-        organizationId: t.organizationId ?? null,
-        ownerUserId: t.ownerUserId,
-        assigneeUserId: t.assigneeUserId ?? null,
-        sourceSessionId: t.sourceSessionId ?? null,
-        rawSourceDoc: t.rawSourceDoc ?? null,
-        extractedBy: t.extractedBy ?? null,
-        deliveryChannels: t.deliveryChannels ?? [],
-        externalRefs: t.externalRefs ?? [],
-        history: visibleTaskHistory(t.history),
-        createdAt: t.createdAt.toISOString(),
-        updatedAt: t.updatedAt.toISOString(),
-      })),
-    });
+    res.json({ tasks: rows.map(taskForOwner) });
   });
 
   app.post("/api/tasks", async (req: Request, res: Response) => {
@@ -622,25 +604,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       organizationId: parsed.data.organizationId ?? null,
       deliveryChannels: parsed.data.deliveryChannels,
     });
-    res.status(201).json({
-      task: {
-        id: row.id,
-        title: row.title,
-        description: row.description,
-        status: row.status,
-        organizationId: row.organizationId ?? null,
-        ownerUserId: row.ownerUserId,
-        assigneeUserId: row.assigneeUserId ?? null,
-        sourceSessionId: row.sourceSessionId ?? null,
-        rawSourceDoc: row.rawSourceDoc ?? null,
-        extractedBy: row.extractedBy ?? null,
-        deliveryChannels: row.deliveryChannels ?? [],
-        externalRefs: row.externalRefs ?? [],
-        history: visibleTaskHistory(row.history),
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt.toISOString(),
-      },
-    });
+    res.status(201).json({ task: taskForOwner(row) });
   });
 
   app.put("/api/tasks/:id", async (req: Request, res: Response) => {
@@ -692,25 +656,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       logFailure("task-handoff", e);
     }
 
-    res.json({
-      task: {
-        id: row.id,
-        title: row.title,
-        description: row.description,
-        status: row.status,
-        organizationId: row.organizationId ?? null,
-        ownerUserId: row.ownerUserId,
-        assigneeUserId: row.assigneeUserId ?? null,
-        sourceSessionId: row.sourceSessionId ?? null,
-        rawSourceDoc: row.rawSourceDoc ?? null,
-        extractedBy: row.extractedBy ?? null,
-        deliveryChannels: row.deliveryChannels ?? [],
-        externalRefs: row.externalRefs ?? [],
-        history: visibleTaskHistory(row.history),
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt.toISOString(),
-      },
-    });
+    res.json({ task: taskForOwner(row) });
   });
 
   app.get("/api/admin/summary", requireRole("admin"), async (req: Request, res: Response) => {
