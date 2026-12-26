@@ -71,7 +71,7 @@ function offerWords({ task, proposal, candidate, reasons, organizationDisplayNam
     <p>Hi ${escapeHtml(candidate.firstName)},</p>
     <p>${whoWeAre}</p>
     <p>${intro}</p>
-    <p><b>${escapeHtml(task.title)}</b></p>
+    <p style="overflow-wrap:anywhere"><b>${escapeHtml(task.title)}</b></p>
     <p>${escapeLines(task.description)}</p>
     ${organizationDisplayName ? `<p>Organization: <b>${escapeHtml(organizationDisplayName)}</b></p>` : ""}
     ${whyYou.length > 0 ? `<p>Why you:</p><ul>${whyYou.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
@@ -83,7 +83,7 @@ function offerWords({ task, proposal, candidate, reasons, organizationDisplayNam
     <p>${howToAnswer}</p>
     <p>${until}</p>
     <p>${noPressure}</p>
-    <p style="font-size:12px;color:#666">The page without an answer picked: <a href="${escapeHtml(urls.offerPage)}">${escapeHtml(urls.offerPage)}</a></p>
+    <p style="font-size:12px;color:#666;overflow-wrap:anywhere">The page without an answer picked: <a href="${escapeHtml(urls.offerPage)}">${escapeHtml(urls.offerPage)}</a></p>
   `;
   const text = [
     `Hi ${oneLine(candidate.firstName)},`,

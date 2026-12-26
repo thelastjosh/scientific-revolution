@@ -11,6 +11,8 @@ Object.assign(process.env, {
   APP_BASE_URL: "https://example.org",
   EMAIL_PROVIDER: "resend",
   RESEND_API_KEY: "re_not_a_key",
+  // A server far from UTC, set before the email's code loads. Its times must not depend on this.
+  TZ: "Pacific/Kiritimati",
   // Nobody answers here. The offer goes out the same when its log can't be written.
   POSTGRES_URL: "postgres://nobody@localhost:1/none",
 });
@@ -172,25 +174,17 @@ test("what people typed is shown as they typed it, never as code", async () => {
   assert.ok(text.includes(`\n\nMap Bcc: eve@example.org ${nasty}\n\n`));
 });
 
-test("the time to answer by is right wherever the server or the reader is", async () => {
-  const zone = process.env.TZ;
-  try {
-    for (const TZ of ["Pacific/Kiritimati", "America/Los_Angeles", "UTC"]) {
-      process.env.TZ = TZ;
-      for (const [at, written] of [
-        ["2026-12-31T23:59:59.999Z", "Thursday, December 31, 2026 at 23:59 UTC"],
-        ["2027-01-01T00:00:00.000Z", "Friday, January 1, 2027 at 00:00 UTC"],
-        ["2027-07-04T14:05:30.000Z", "Sunday, July 4, 2027 at 14:05 UTC"],
-      ] as const) {
-        const { html, text } = await offerEmail({ expiresAt: new Date(at) });
-        for (const body of [html, text]) {
-          assert.ok(body.includes(`You can answer until ${written} (Coordinated Universal Time), as long as`), `${TZ} ${at}`);
-        }
-      }
+test("the time to answer by is in UTC, wherever the server is", async () => {
+  assert.equal(new Date("2027-01-01T00:00:00Z").getHours(), 14, "this test runs far from UTC");
+  for (const [at, written] of [
+    ["2026-12-31T23:59:59.999Z", "Thursday, December 31, 2026 at 23:59 UTC"],
+    ["2027-01-01T00:00:00.000Z", "Friday, January 1, 2027 at 00:00 UTC"],
+    ["2027-07-04T14:05:30.000Z", "Sunday, July 4, 2027 at 14:05 UTC"],
+  ] as const) {
+    const { html, text } = await offerEmail({ expiresAt: new Date(at) });
+    for (const body of [html, text]) {
+      assert.ok(body.includes(`You can answer until ${written} (Coordinated Universal Time), as long as`), at);
     }
-  } finally {
-    if (zone === undefined) delete process.env.TZ;
-    else process.env.TZ = zone;
   }
 });
 
