@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A translator is asked to translate
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. The matcher only saw words that were exactly equal, in the letters a to z. A made-up "Translator, translating leaflets" shared nothing with a task that said "translate". Somebody who wrote their profile in Ukrainian, Greek or Arabic could never be asked at all, and "português" didn't match "portugues". The reviews of the entry below asked for this next.
+
+**What we weighed.**
+
+- *Our own rules, or a package or a model.* We wrote about twenty rules for English endings, with a list of forms that follow no rule ("taught") and a list of words that only look alike ("poster" and "post", "marketing" and "market"). It's quick, it costs nothing, and anyone can read why two words match. We went through the 30,000 most common English words to see what the rules bring together, and that's where most of the second list comes from.
+- *Who else gets asked.* More words match now, also by chance: "Model trains" for "Train new telephone volunteers". We tried 40 new tasks on a finished set of rules, with someone who fits and someone chosen to trip it up. Tried alone, 40 of those who fit are asked, where it was 21. Of the others it's 21, where it was 6. When the two are up against each other, the one who fits is asked for 32 tasks and the other for none, where it was 20 and 5. We think that's a good trade, because a real task has many people to choose from.
+- *A list of skills on separate lines.* A list of 45 skills was asked for 8 of 10 tasks. Each line now counts as two words or more when we look at how long a profile is, and it's 3 of 10. Joining the lines into one would have done more, but then one more line could cost you a task.
+- *Two mistakes that came with it.* "Clean driving licence" suddenly fit "Drive the minibus", and a developer fit a task that said "no developer needed". A driving licence now counts as one word of its own, and what a task says it doesn't need is left out.
+
+**What changed.**
+
+- Other forms of a word count as the same word: translate, translating, translation and translator, or garden, gardens and gardening. British and American spellings like "organise" and "organize" do too.
+- Profiles and tasks in other alphabets are read, and accents make no difference. Small words such as "for" and "we" are skipped in Russian, Ukrainian, Greek, Arabic, Chinese and Japanese.
+- The benchmark has four new tasks and 14 new short profiles. All the earlier answers stayed the same, and 11 people with a short profile who fit are now asked and weren't before.
+- What it still can't do: match between languages, or see that two different forms of a word in Russian or Greek belong together. That one is for English only.
+
 ## December 26, 2026 · Telling us more doesn't cost you a match
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Trying the matcher on longer profiles, we found that the more you told us about yourself, the less likely you were to be asked. We counted the words you share with a task out of all the words of both, so every extra line sank the score. A made-up translator was a clear match with one line about translating. After adding a CV, they lost the task to someone who had only written that they like Portuguese food.
