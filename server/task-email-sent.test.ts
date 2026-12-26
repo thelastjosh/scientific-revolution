@@ -215,10 +215,12 @@ test("an email that went to someone else doesn't count", async () => {
   // Nor does one to the volunteer who had it before.
   const other = await newTask();
   answers = ["takes it"];
-  assert.equal(await yes(await offerTo(other, "ada")), true);
+  const adas = await offerTo(other, "ada");
+  assert.equal(await yes(adas), true);
   await save(other, { status: "draft" });
   answers = [422];
   assert.equal(await yes(await offerTo(other, "ben")), false);
+  assert.equal(await opened(adas), undefined, "the page says it isn't hers any more, and nothing about the email");
 });
 
 test("a task handed over by Telegram says nothing about the email", async () => {
