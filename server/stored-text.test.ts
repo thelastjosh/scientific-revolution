@@ -71,6 +71,7 @@ test("everything else stays as it was written", () => {
     "I offer 3 hours. Write to reply-to me@example.org", "https://example.org/offer/abc",
     "Call 555 0100 1234 5678 9012 3456 7890 1234 5678 9012 3456 7890 1234 5678 9012 3456 or 555 0199",
     "550e8400-e29b-41d4-a716-446655440000 550e8400-e29b-41d4-a716-446655440001", "add a bed, a cafe and a face",
+    `${"2019 | 1200\n".repeat(8)}A few more to come`, `Added:\n${"2019 | 1200\n".repeat(8)}Add a bed too`,
   ]) assert.equal(withoutLinks(text), text);
   assert.equal(withoutLinks(`add ${key} bed`), "add [removed] bed");
   assert.equal(inboundBodyText(null, "<p>Fish &amp; chips &lt;3 &eacute;</p>"), "Fish & chips <3 &eacute;");
@@ -84,4 +85,6 @@ test("a long reply is read quickly", () => {
     inboundBodyText(null, long(text));
   }
   assert.ok(Date.now() - start < 10_000);
+  // Short words of hex digits, more of them than fit in one go.
+  for (const text of ["a ", "1 ", "ab\n"]) assert.equal(inboundBodyText(text.repeat(5_000_000), null).length <= 100_000, true);
 });

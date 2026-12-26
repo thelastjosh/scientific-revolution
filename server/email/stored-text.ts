@@ -17,15 +17,18 @@ const KEY = /[0-9a-f]{64,}/gi;
 /** Whole words of hex digits, one after the other. */
 const PIECES = new RegExp(`(?<![0-9a-z])[0-9a-f]+(?:${GAP}+[0-9a-f]+(?![0-9a-z]))+`, "giu");
 
-/** The same key in pieces. A list of numbers has no letters, so it stays. */
+/** The same key in pieces. More than a third of its digits are letters, so a list of numbers stays. */
 function withoutBrokenKey(pieces: string): string {
   const digits = pieces.replace(/[^0-9a-f]/gi, "");
-  return digits.length >= 64 && /[a-f]/i.test(digits) ? "[removed]" : pieces;
+  return digits.length >= 64 && digits.replace(/\d/g, "").length >= 8 ? "[removed]" : pieces;
 }
+
+/** Far more than we keep of any text, and as much as the patterns above can take in one go. */
+const LONGEST = 1_000_000;
 
 /** Someone's words without the personal links we sent them, which only need to be in the email itself. */
 export function withoutLinks(text: string): string {
-  return text.replace(REPLY_ADDRESS, "[reply address]").replace(KEY, "[removed]").replace(PIECES, withoutBrokenKey);
+  return text.slice(0, LONGEST).replace(REPLY_ADDRESS, "[reply address]").replace(KEY, "[removed]").replace(PIECES, withoutBrokenKey);
 }
 
 const HALF_CHARACTER = new RegExp("\\p{Surrogate}", "gu");
