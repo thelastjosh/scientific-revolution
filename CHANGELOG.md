@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Emails that say what comes next
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. We read our first emails the way someone would who has never heard of us. An invite had a name and a link, and could pass for spam. The one after the interview said "your workspace is ready", with no link to it.
+
+**What we weighed.**
+
+- *Whose words are whose.* A note from the person who invites you used to stand among our own sentences. Now it says who wrote it, each line is marked, and it comes last, so our words are read first however long the note is.
+- *A note nobody wrote.* The dashboard puts a line of its own on every invite. We leave it out of the email, because calling it a note from your friend wouldn't be true.
+- *When the link stops working.* We say it only when there is a date or a number of people. The date is in UTC, since we don't know where you are, and "at the latest", since whoever invited you can cancel sooner.
+- *What we can promise.* A task may fit you, or none may. The email says that, and that an empty profile gets no offers.
+
+**What changed.**
+
+- An invite says who invited you, what Sourceful is, that a chat of about ten minutes with our AI interviewer comes first, and that it's fine to ignore it. If it's also for an organization, it says that you'd become a member there.
+- The email after the interview links to your dashboard, and says where to change your profile and how we offer tasks.
+- Both have a plain text version with the same words and the whole address of each link.
+- They go to the same people at the same moments as before.
+
 ## December 26, 2026 · What you tell us in the interview can go on your profile
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Our first page invites you to tell your story by talking, without a CV or a link. We followed someone who does just that, and at the end their profile was still empty. No task could find them, and the fellowship's reviewers would have seen a name and an address. The chat even offered to "update your profile", and then nothing did.
