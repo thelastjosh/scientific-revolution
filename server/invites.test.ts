@@ -253,6 +253,30 @@ test("an invite that no longer works still leaves the person with an account", a
   }
 });
 
+test("an invite remembers who came in through it, and tells only them", async () => {
+  const token = await invite("remembered", { maxUses: 1 });
+  const used = async (cookie: string, of = token) => {
+    const r = await call("GET", `/api/invites/${of}/used`, cookie);
+    assert.equal(r.status, 200);
+    return r.body;
+  };
+  const { cookie } = await register("remembered", token);
+  const other = await register("other", token);
+  // It says so however the invite stopped working.
+  for (const change of [{}, { expiresAt: new Date(Date.now() - DAY) }, { revokedAt: new Date() }]) {
+    if (Object.keys(change).length) {
+      await db.update(onboardingInvites).set(change).where(eq(onboardingInvites.token, token));
+    }
+    assert.deepEqual(await used(cookie), { used: true });
+    assert.deepEqual(await used(other.cookie), { used: false });
+  }
+  assert.deepEqual(await used(cookie, `no-such-invite-${run}`), { used: false });
+  assert.deepEqual(await used(cookie, "x".repeat(200)), { used: false });
+  const signedOut = await call("GET", `/api/invites/${token}/used`);
+  assert.equal(signedOut.status, 401);
+  assert.deepEqual(signedOut.body, { message: "Sign in required" });
+});
+
 test("a shared invite works for everyone who has the link", async () => {
   const token = await invite("shared", { maxUses: null });
   for (let i = 1; i <= 5; i++) {

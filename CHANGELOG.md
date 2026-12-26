@@ -2,6 +2,24 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · If your invite link doesn't work, we say so
+
+**Where it came from.** Trying invite links on a copy of the site. Someone who opened one that had expired, was used up or was cancelled saw the ordinary home page. Only after "Help me onboard" did a line such as "INVITE STATUS: EXPIRED TIME" turn up, and a link with a piece missing said nothing at all.
+
+**What we weighed.**
+
+- *One sentence for everything.* Simpler, but what helps is different each time. If part of the link is missing, opening it again may be enough. If it was used up, it may have been you who used it.
+- *Not letting people in.* No. You can always carry on without an invite, and the note says so.
+- *People who come back.* An invite for one person stops working once that person has used it. If you're logged in and came in through it, it did its job, so we don't mention it.
+- *When we can't tell.* If the check itself goes wrong, we say that, and don't call your invite bad.
+
+**What changed.**
+
+- A note above the first message says that the invite doesn't work, why, and what you can do. There is one for each case: expired, already used, cancelled, or a link that isn't complete.
+- An invite that works no longer shows "INVITE STATUS: VALID", since there's nothing you need to do about it.
+- The fellowship page brings its own invite, so its note doesn't tell you to ask whoever sent it.
+- Which invites work hasn't changed.
+
 ## December 26, 2026 · You can zoom in on your phone
 
 **Where it came from.** Much of our text is small, and the site told phones not to let you make it bigger. On many Android phones, pinching did nothing at all.

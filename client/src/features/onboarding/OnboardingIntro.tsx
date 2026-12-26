@@ -18,7 +18,6 @@ type OnboardingIntroProps = {
   cvPreview?: string | null;
   /** Server is fetching the URL and building a profile */
   linkBusy?: boolean;
-  inviteValidity?: "valid" | "expired_time" | "exhausted_uses" | "revoked" | "not_found";
 };
 
 export function OnboardingIntro({
@@ -32,7 +31,6 @@ export function OnboardingIntro({
   cvUploadError = null,
   cvPreview = null,
   linkBusy = false,
-  inviteValidity = "not_found",
 }: OnboardingIntroProps) {
   const [linkField, setLinkField] = useState("");
   const greeting = onboardingGreetingLine(inviteFirstName);
@@ -83,14 +81,6 @@ export function OnboardingIntro({
       </p>
 
       <ul className="space-y-4 text-left border-l-2 border-border pl-4 ml-0.5">
-        {inviteValidity !== "not_found" ? (
-          <li>
-            <p className="text-xs uppercase tracking-widest text-muted-foreground">
-              Invite status:{" "}
-              <span className="text-foreground">{inviteValidity.replace("_", " ")}</span>
-            </p>
-          </li>
-        ) : null}
         <li className="space-y-2">
           <p
             className="text-muted-foreground font-normal"

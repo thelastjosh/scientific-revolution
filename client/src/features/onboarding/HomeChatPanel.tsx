@@ -9,6 +9,7 @@ import { ProfileSummaryDrawer } from "./ProfileSummaryDrawer";
 import { InlineProfilePreview } from "./InlineProfilePreview";
 import { ProfilePreviewFollowUp } from "./ProfilePreviewFollowUp";
 import { shouldShowOnboardingBlock } from "./onboarding-intent";
+import { inviteNotice, type InviteSource } from "./invite-notice";
 import { CV_ACCEPT, cvFileProblem } from "@shared/cv-file";
 import { shouldShowInChatProfilePreview } from "@shared/onboarding-interview-end";
 import {
@@ -56,17 +57,17 @@ import { PREVIEW_TITLE_FONT_REM } from "./home-chat-font";
 import { OnboardingIntro } from "./OnboardingIntro";
 import { HumanCheckNote } from "./HumanCheckNote";
 import { useAuth } from "@/features/auth/auth-context";
-import { fetchMe } from "@/lib/auth-api";
+import { fetchMe, usedInvite } from "@/lib/auth-api";
 import {
   applyInvite,
   extractCvFromUpload,
   fetchOnboardingBootstrap,
   graduateOnboardingToWorkspace,
+  type InviteValidity,
   type LinkDerivedProfile,
   postOnboardingChat,
   postProfileFromLink,
   saveOnboardingContext,
-  validateInvite,
 } from "@/lib/onboarding-api";
 
 export type ChatMessage = {
@@ -96,13 +97,16 @@ const ENTRY_ACTION_PROMPTS = [
 ] as const;
 
 type HomeChatPanelProps = {
+  /** Null without an invite. Empty when the link has nothing where its invite should be. */
   inviteToken?: string | null;
+  inviteSource?: InviteSource;
   onUserMessage?: (messageIndex: number, text: string) => void;
   onResetHome?: () => void;
 };
 
 export function HomeChatPanel({
-  inviteToken = null,
+  inviteToken: givenInvite = null,
+  inviteSource = "link",
   onUserMessage,
   onResetHome,
 }: HomeChatPanelProps) {
@@ -111,6 +115,7 @@ export function HomeChatPanel({
   const { user, loading: authLoading, known: authKnown, away, refresh, login, register, logout } = useAuth();
   const userId = user?.id ?? null;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const inviteToken = givenInvite || null;
   const inviteKey = inviteToken ?? "";
   /** What the server sent for an invite; null until it answers. */
   const [bootstrapped, setBootstrapped] = useState<{
@@ -140,9 +145,9 @@ export function HomeChatPanel({
     description: string | null;
     researchSummary: string | null;
   } | null>(null);
-  const [inviteValidity, setInviteValidity] = useState<
-    "valid" | "expired_time" | "exhausted_uses" | "revoked" | "not_found"
-  >("not_found");
+  const [inviteValidity, setInviteValidity] = useState<InviteValidity | "unchecked">("unchecked");
+  /** Whether the person signed in came in through this invite before. */
+  const [inviteUse, setInviteUse] = useState<{ of: string; used: boolean | "unchecked" } | null>(null);
   const [cvSummary, setCvSummary] = useState<string | null>(null);
   const [cvManifestPreview, setCvManifestPreview] = useState<string | null>(null);
   const [cvFileName, setCvFileName] = useState<string | null>(null);
@@ -161,6 +166,7 @@ export function HomeChatPanel({
   );
   const [previewSession, setPreviewSession] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const cvFileRef = useRef<HTMLInputElement>(null);
   const inChatProfilePreviewShownRef = useRef(false);
@@ -255,12 +261,7 @@ export function HomeChatPanel({
         } else if (window.location.hash.startsWith("#resume=")) {
           setBootstrapError("That interview link is unavailable. You can start a new conversation here.");
         }
-        if (inviteToken) {
-          const liveValidity = await validateInvite(inviteToken);
-          if (!cancelled) setInviteValidity(liveValidity);
-        } else {
-          setInviteValidity(bootstrap.inviteValidity ?? "not_found");
-        }
+        setInviteValidity(bootstrap.inviteValidity ?? "unchecked");
         if (isHomeOpeningMessageVariant(bootstrap.openingMessage)) {
           setEntryOpeningLine(bootstrap.openingMessage);
         } else {
@@ -268,10 +269,14 @@ export function HomeChatPanel({
         }
       } catch {
         if (cancelled) return;
-        setBootstrapError("Could not load invite context; chat still works.");
+        if (window.location.hash.startsWith("#resume=")) {
+          setBootstrapError(
+            "We couldn't open your interview just now. Reload the page to try again, or start a new conversation here.",
+          );
+        }
         setInviteFirstName(null);
         setInviteProfile(null);
-        setInviteValidity("not_found");
+        setInviteValidity("unchecked");
       } finally {
         if (!cancelled) setBootstrapped({ inviteKey, interview });
       }
@@ -280,6 +285,47 @@ export function HomeChatPanel({
       cancelled = true;
     };
   }, [inviteToken, inviteKey, changeWaiting]);
+
+  // An invite that stopped working after it brought someone here is nothing to tell them about.
+  const askInviteUse =
+    ready && userId && inviteToken && ["expired_time", "exhausted_uses", "revoked"].includes(inviteValidity)
+      ? `${userId} ${inviteToken}`
+      : null;
+  useEffect(() => {
+    if (!askInviteUse || !inviteToken) return;
+    let cancelled = false;
+    usedInvite(inviteToken)
+      .catch(() => "unchecked" as const)
+      .then((used) => {
+        if (!cancelled) setInviteUse({ of: askInviteUse, used });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [askInviteUse, inviteToken]);
+  const usedByThem = () => {
+    if (askInviteUse) return inviteUse?.of === askInviteUse ? inviteUse.used : "asking";
+    // Until we know who is here, we can't tell if it was theirs.
+    return authKnown ? false : "unchecked";
+  };
+  const notice =
+    ready && givenInvite !== null
+      ? inviteNotice({
+          validity: inviteValidity,
+          source: inviteSource,
+          signedIn: Boolean(user),
+          used: usedByThem(),
+        })
+      : null;
+  /** The first page scrolls along as it types, which would take the note off a small screen. */
+  const keepNoticeInView = notice !== null && messages.length === 0;
+  useEffect(() => {
+    if (!keepNoticeInView) return;
+    cancelAnimationFrame(scrollRaf.current);
+    scrollRaf.current = 0;
+    noticeRef.current?.scrollIntoView({ block: "nearest" });
+  }, [keepNoticeInView]);
+  const scrollWithEntry = keepNoticeInView ? undefined : scheduleScrollToBottom;
 
   // Pick up where this person left off, once we know who they are.
   useEffect(() => {
@@ -854,6 +900,15 @@ export function HomeChatPanel({
             Loading…
           </p>
         )}
+        {notice && (
+          <p
+            ref={noticeRef}
+            role="status"
+            className="text-sm leading-relaxed break-words border border-border p-3"
+          >
+            {notice}
+          </p>
+        )}
         {bootstrapError && ready && (
           <p className="text-xs text-muted-foreground border border-border border-dashed p-2">
             {bootstrapError}
@@ -872,7 +927,7 @@ export function HomeChatPanel({
                 text={entryOpeningLine}
                 messageKey={`entry-preview-${previewSession}-${entryOpeningLine}`}
                 msPerChar={5}
-                onProgress={scheduleScrollToBottom}
+                onProgress={scrollWithEntry}
               />
             </p>
             <p
@@ -882,7 +937,7 @@ export function HomeChatPanel({
                 text={SOURCEFUL_ABOUT_TEXT}
                 messageKey={`entry-about-${previewSession}`}
                 msPerChar={3}
-                onProgress={scheduleScrollToBottom}
+                onProgress={scrollWithEntry}
               />
             </p>
             <div className="flex flex-wrap gap-2">
@@ -925,7 +980,6 @@ export function HomeChatPanel({
                     cvFileName={cvFileName}
                     cvUploadError={cvUploadError}
                     cvPreview={cvManifestPreview}
-                    inviteValidity={inviteValidity}
                     onContinueInterview={() => {
                       void submitUserText("Continue interview");
                     }}
