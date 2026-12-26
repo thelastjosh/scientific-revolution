@@ -66,6 +66,7 @@ function isUtf8(content: Buffer): boolean {
 export function characterSet(content: Buffer, contentType: string, isPage: boolean): string {
   if (content[0] === 0xff && content[1] === 0xfe) return "utf-16le";
   if (content[0] === 0xfe && content[1] === 0xff) return "utf-16be";
+  if (content[0] === 0xef && content[1] === 0xbb && content[2] === 0xbf) return "utf-8";
   const set = setInType(contentType) ?? (isPage ? setInPage(content) : null) ?? "utf-8";
   // In UTF-16 every tag, space and digit has a zero byte.
   if (set.startsWith("utf-16")) return content.subarray(0, FIRST_PART).includes(0) ? set : "utf-8";

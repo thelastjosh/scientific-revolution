@@ -514,6 +514,15 @@ test("a page is read in the character set it names", async (t) => {
   }
   put("text/html; charset=utf-16", page(name, about, "<meta charset=utf-16>"));
   await check("UTF-8 that's called UTF-16", name, about);
+  // Some Windows editors start a file with a mark that says UTF-8, and it counts before any name.
+  for (const set of ["iso-8859-1", "windows-1251", "gbk"]) {
+    for (const [type, head] of [[`text/html; charset=${set}`, ""], ["text/html", `<meta charset=${set}>`]] as const) {
+      put(type, `\ufeff${page("Jane Doe", "Gardener", head)}`);
+      await check(`plain letters after a UTF-8 mark, called ${set}`, "Jane Doe", "Gardener");
+    }
+    put(`text/plain; charset=${set}`, "\ufeffJane Doe, gardener");
+    assert.equal((await profile("/cv.txt")).summary, "Jane Doe, gardener", set);
+  }
   // Nobody says, or nobody we understand: UTF-8, as before.
   for (const type of ["text/html", "text/html; charset=", "text/html; charset=made-up"]) {
     put(type, page(name, about));
@@ -548,6 +557,7 @@ test("coded characters on a page are shown as what they stand for", async (t) =>
     ["&Lstrok;ucja Dvo&rcaron;&aacute;k", "Łucja Dvořák"],
     ["Zo&euml M&uuml;ller", "Zoë Müller"],
     ["Anne-Marie O&#146;Neil - Home", "Anne-Marie O’Neil"],
+    ["Jane Doe--Home", "Jane Doe"],
     ["&lt;b&gt; explained", "<b> explained"],
     ["&amp;lt; explained", "&lt; explained"],
     ["R&D at A&B; a?x=1&lang=en &constructor;", "R&D at A&B; a?x=1&lang=en &constructor;"],

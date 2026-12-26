@@ -9,7 +9,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.**
 
 - *Whom to believe.* Older pages use other character sets than most of the web does now, and say so in up to three places, not always the same. We follow the order browsers do: how the file starts, then the server, then the page.
-- *When a page is plainly newer than its server says.* Some servers name one old set for every page they have. If a page reads well as UTF-8, the set most of the web uses, we read it that way, so no page that came out right before gets worse.
+- *When a page is plainly newer than its server says.* Some servers name one old set for every page they have. If a page reads well as UTF-8, the set most of the web uses, we read it that way, so pages like that still come out right.
 - *Not guessing.* A page that names no set, or one we don't know, is read as before.
 - *Pictures stay out.* In some older sets almost any bytes look like letters. So we check whether something is words before we read it that way.
 

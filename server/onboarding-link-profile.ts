@@ -116,7 +116,7 @@ function fallbackProfile(
   let summary = "Little readable text was returned (the site may require login or block automated access).";
   if (cv) summary = pageText.slice(0, MAX_CV_SUMMARY).trim();
   else if (snippet) summary = `From page text: ${snippet}…`;
-  return { displayName: title?.split(/[|–—]|\s-|-\s/)[0]?.trim() || host, title, summary };
+  return { displayName: title?.split(/[|–—]|--|\s-|-\s/)[0]?.trim() || host, title, summary };
 }
 
 export type LinkProfileBuildResult = {
