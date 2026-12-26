@@ -279,6 +279,9 @@ interface Signal {
   reason: string;
   /** Someone said they would do it, or it is labelled. Counts even under an agenda or a list of decisions. */
   firm: boolean;
+  /** Not for whoever is away, even in their own list. */
+  nobody?: boolean;
+  away?: string | null;
 }
 
 interface Found extends Signal {
@@ -538,13 +541,14 @@ function startsClause(tokens: Token[], i: number): boolean {
 // Judging one sentence
 
 const PRONOUNS = words("he she they");
+const PRONOUNS_OR_I = words("he she they i");
 
 const SAID = words("said says mentioned confirmed promised agreed told");
 /** "Go home", "start in May", "meet the conditions": what will happen or has to be true, not a job. */
 const NOT_A_JOB =
   /^(?:go (?!through\b|over\b|and\b)|(?:start|stop|finish|move|run|walk|return|close|open) (?:in|on|at|to|late|later|early|soon|home|back|again|next|this|from|around)\b|meet (?!with\b)|turn \d)/i;
 /** What can come after time off. "Take the day off the rota" and "take the holiday rota" are jobs. */
-const NOT_A_THING = String.raw`(?=[^\p{L}\d\s'’-]|$|[-–—]{2}| [-–—] | \(| (?:and|but|or|so|then|soon|again|early|late|later|today|tomorrow|in|on|at|by|before|after|until|once|when|while|with|for|because|since|as|if|during|over|around|together|instead|(?:this|next) (?:\p{L}{1,20} )?(?:day|week|weekend|month|term|year|time|spring|summer|autumn|winter|${DAY}|${MONTH}))(?![\p{L}\d])| to (?!(?:the|a|an|our|my|your|his|her|their) ))`;
+const NOT_A_THING = String.raw`(?=[^\p{L}\d\s'’-]|$|[-–—]{2}| [-–—] | \(| (?:and|but|or|so|then|soon|again|early|late|later|today|tomorrow|in|on|at|by|before|after|until|once|when|while|with|without|for|because|since|as|if|during|over|around|together|instead|(?:this|next) (?:\p{L}{1,20} )?(?:day|week|weekend|month|term|year|time|spring|summer|autumn|winter|${DAY}|${MONTH}))(?![\p{L}\d])| to (?!(?:the|a|an|our|my|your|his|her|their) ))`;
 const A_FEW = String.raw`(?:a|an|the|some|any|his|her|their|my|our|this|next|another|few|couple|lot|bit|rest|all|most|much|more|of|whole|entire|full|half|extra|long|first|last|one|two|three|four|five|six|ten|\d{1,2}|nice|well|earned|deserved|much-needed|well-earned|well-deserved|unpaid)`;
 const DAYS = String.raw`(?:time|hours?|mornings?|afternoons?|evenings?|nights?|days?|weeks?|weekends?|months?|terms?|semesters?|years?|(?:${CALENDAR}|${DAY}|${MONTH})(?: (?:and|to|or) (?:${CALENDAR}|${DAY}|${MONTH}))?(?: (?:morning|afternoon|evening))?|the \d{1,2}(?:st|nd|rd|th))`;
 /** "Take some time off to rest", "take Friday off", but not "take Friday off the rota". */
@@ -611,25 +615,58 @@ const PLAIN = words(`
   end good better well tired ill sick unwell poorly busy exhausted nice little
   work school college uni university house family friend friends kids children baby parents mum mom dad mother father sister brother
   partner wife husband son daughter grandma grandad doctor dentist hospital appointment surgery operation wedding funeral birthday
-  anniversary honeymoon exam exams revision health personal reasons sun sea beach air fresh sabbatical course job`);
+  anniversary honeymoon exam exams revision health personal reasons sun sea beach air fresh sabbatical course job
+  ok okay right alright fine that's must`);
 /** "Her best friend's wedding": these have another word behind them. */
 const HER_BIG = words("best old big older younger little final own new dear next first last whole");
 const A_DAY = new RegExp(`^(?:${DAY}|${MONTH})s?$`, "i");
+/** "But will attend the course", "and her sister will look after the house": everyday words, but it may be a job. */
+const EVERYDAY_JOB = /^(?:attend|visit|see|start|finish|take|get|look after|care for) (?:the|our) (?:\S{1,20} )?(?:courses?|jobs?|work|house|school|college|university|uni)(?![\w'’-])/i;
+/** What someone will do, unless it's only the reason: "so she can finish the course", "because she will". */
+const WILL_DO = words("will can should must shall");
+const REASONS = words("because since as if when until");
+/** "Don't worry", "don't know when she's back": no one has to do anything. */
+const NO_MATTER = words("worry panic mind know think ask");
+
+/** "And won't send the slides" says what doesn't happen. "Don't forget the slides" and "never let them slip" ask for something. */
+function refuses(tokens: Token[], i: number): boolean {
+  const { lower } = tokens[i]!;
+  if (!/^(?:not|never|cannot)$|n't$/.test(lower)) return false;
+  const after = skipFillers(tokens, i + 1);
+  const next = tokens[tokens[after]?.lower === "to" ? after + 1 : after]?.lower ?? "";
+  if (/^(?:forget|forgetting|let|letting)$/.test(next)) return false;
+  // "We mustn't leave the desk empty", "we should not leave it". "She mustn't travel" is about her.
+  const must = ["must", "should"].includes(tokens[i - 1]?.lower ?? "") ? i - 1 : /^(?:mustn't|shouldn't)$/.test(lower) ? i : -1;
+  if (must >= 0) return ["he", "she"].includes(tokens[must - 1]?.lower ?? "");
+  // "Don't leave the desk empty" is an order. In "they don't work on Fridays", someone comes first.
+  const order = (["don't", "never"].includes(lower) && startsClause(tokens, i)) || (lower === "not" && tokens[i - 1]?.lower === "do" && startsClause(tokens, i - 1));
+  return !order || NO_MATTER.has(next);
+}
 
 /** Is this only about when and why, from one token to another? Names of people we know never are. */
 function isPlain(tokens: Token[], from: number, to: number, people: People): boolean {
   let refused = false;
+  let reason = false;
   for (let i = from; i < to; i += 1) {
     const { word, lower, raw } = tokens[i]!;
     const before = tokens[i - 1]?.lower ?? "";
     const mine = OWN.has(before) || (OWN.has(tokens[i - 2]?.lower ?? "") && (HER_BIG.has(before) || before.endsWith("'s")));
     // "To Spain", "at Hillside".
     const place = looksLikeName(word) && ["to", "in", "at", "from", "around", "near"].includes(before);
-    const plain = !word || PLAIN.has(lower) || OWN.has(lower) || /^\d/.test(word) || A_DAY.test(word) || mine || place;
-    // "And won't send the slides".
-    if (/^(?:not|never|cannot|without)$|n't$/.test(lower)) refused = true;
-    else if (people.known.has(lower) || (!plain && !refused)) return false;
+    const unpaid = before === "without" && ["pay", "notice"].includes(lower);
+    const plain = !word || unpaid || (lower === "do" && tokens[i + 1]?.lower === "not") || PLAIN.has(lower) || OWN.has(lower) || /^\d/.test(word) || A_DAY.test(word) || mine || place;
+    if (refuses(tokens, i)) refused = true;
+    if (REASONS.has(lower) || (lower === "so" && PRONOUNS_OR_I.has(tokens[i + 1]?.lower ?? "") && ["can", "could"].includes(tokens[i + 2]?.lower ?? ""))) reason = true;
+    const does = WILL_DO.has(lower) || (lower === "to" && ["needs", "need", "has", "have"].includes(before));
+    if (does && !reason && !refused) {
+      const verb = skipFillers(tokens, i + 1);
+      const what = tokens.slice(verb, Math.min(verb + 6, to)).map((t) => t.raw).join(" ");
+      if (EVERYDAY_JOB.test(what) && readNews(what) !== "yes") return false;
+    }
+    if (!refused && !plain) return false;
+    if (people.known.has(lower)) return false;
     if (/[,;:.!?–—]$/.test(raw) || ["and", "but", "so", "then"].includes(lower)) refused = false;
+    if (/[,;:.!?–—]$/.test(raw) || ["and", "but", "then"].includes(lower)) reason = false;
   }
   return true;
 }
@@ -637,19 +674,19 @@ function isPlain(tokens: Token[], from: number, to: number, people: People): boo
 interface Job {
   verb: number;
   sure: boolean;
-  /** Something else is said beside the news. If we find no other job in it, we keep the line, without an owner. */
-  spare?: true;
+  /** Someone's news, and we read no job of theirs. What comes from this token on may still hold one. */
+  after?: number;
   /** We can't tell whose job it is, and the person who is away shouldn't get it by mistake. */
   nobody?: true;
 }
 
 /**
- * Where the job starts, or null when personal news is all it says. "Take Friday off and send the slides on
- * Monday" still has a job in it. If there may be one we can't read ("and bake the cakes"), the whole line stays.
- * It's only left out when nothing but when and why is left. With `plan`, starting work may be the plan rather than news: "the painters will start work on Monday". The
- * caller checks NOT_A_JOB, because "I'll go to the shop" does count.
+ * Where the job starts. "Take Friday off and send the slides on Monday" still has a job in it. If there may be one
+ * we can't read ("and bake the cakes"), the whole line stays. If neither, `after` says where the news ends, and
+ * `readCommitments` looks at what is left once every other job is known. With `plan`, starting work may be the plan
+ * rather than news: "the painters will start work on Monday". The caller checks NOT_A_JOB, because "I'll go to the shop" does count.
  */
-function readJob(text: string, tokens: Token[], verb: number, people: People, plan = false): Job | null {
+function readJob(text: string, tokens: Token[], verb: number, people: People, plan = false): Job {
   const from = tokens[verb]!.start;
   const rest = text.slice(from, from + 200);
   const news = readNews(rest);
@@ -666,11 +703,15 @@ function readJob(text: string, tokens: Token[], verb: number, people: People, pl
     // "With Bo to run the stall" is for Bo.
     const purpose = first && tokens[j]!.lower === "to" && isPlain(tokens, tail, j, people);
     if (!purpose && !joins(j)) continue;
+    // Once something else has been said, "and send the slides" may be for someone else.
+    if (!isPlain(tokens, tail, j, people)) break;
     if (!purpose) first = false;
     let next = j;
     while (["and", "then", "but", "so", "plus", "to", ""].includes(tokens[next]?.lower ?? "x")) next += 1;
     // "Off, please cover the desk" asks someone else.
-    if (tokens[next]?.lower === "please" && isVerb(tokens[next + 1])) return null;
+    if (tokens[next]?.lower === "please" && isVerb(tokens[next + 1])) break;
+    // So does "off, do not forget the bins".
+    if (tokens[next]?.lower === "do" && tokens[next + 1]?.lower === "not") break;
     next = skipFillers(tokens, next);
     const promised = readPromise(tokens, next);
     if (promised) next = promised.verb;
@@ -686,8 +727,22 @@ function readJob(text: string, tokens: Token[], verb: number, people: People, pl
       return isVerb(word) && !ends ? { verb: next, sure: promised?.kind === "will" } : whole;
     }
   }
-  // "And the volunteers will bake", "while Bo covers the desk", "the slides to be sent by Bo". A question is read as a request.
-  return text.endsWith("?") || isPlain(tokens, tail, Math.min(tokens.length, tail + 60), people) ? null : { ...whole, spare: true };
+  // "And the volunteers will bake", "while Bo covers the desk", "the slides to be sent by Bo".
+  return { ...whole, after: tail };
+}
+
+/** Words that only lead up to the next job: "so we agreed that" Bo will cover the desk. */
+const LEADS_UP = words(`
+  and but so then or plus also while for with that we i you all everyone it he she they need needs want wants have has had ask asked agreed decided
+  think guess reckon hope hopefully said please can could will okay ok`);
+
+/** Is there more between someone's news and the next job than when, why, and the words that lead up to that job? */
+function saysMore(tokens: Token[], from: number, to: number, people: People, atEnd: boolean): boolean {
+  let end = Math.min(to, from + 60);
+  if (!atEnd && end === to) {
+    while (end > from && (!tokens[end - 1]!.word || LEADS_UP.has(tokens[end - 1]!.lower) || people.known.has(tokens[end - 1]!.lower))) end -= 1;
+  }
+  return !isPlain(tokens, from, end, people);
 }
 
 /** "You must find it hard" and "you must think we're slow" are guesses about someone. */
@@ -741,8 +796,8 @@ function readYouNeed(text: string, tokens: Token[], people: People, i: number, a
   if (!must && (tokens[need]?.lower !== "need" || tokens[need + 1]?.lower !== "to")) return null;
   const first = skipFillers(tokens, need + (must ? 1 : 2));
   if (!isVerb(tokens[first]) || (must && MUST_BE_SO.test(text.slice(tokens[first]!.start, tokens[first]!.start + 60)))) return null;
-  const job = NOT_A_JOB.test(text.slice(tokens[first]!.start, tokens[first]!.start + 60)) ? null : readJob(text, tokens, first, people);
-  if (!job) return null;
+  if (NOT_A_JOB.test(text.slice(tokens[first]!.start, tokens[first]!.start + 60))) return null;
+  const job = readJob(text, tokens, first, people);
   const { verb } = job;
   const rest = text.slice(tokens[verb]!.start, tokens[verb]!.start + 200);
   const who = named ? addressed.who : null;
@@ -759,13 +814,18 @@ function readYouNeed(text: string, tokens: Token[], people: People, i: number, a
   };
 }
 
+const BESIDE_NEWS = "It says someone is away, and there may be something to do beside that.";
+
 /** "Priya to send the deck", "we agreed that Sam will book a room and I'll email the speakers". */
 function readCommitments(text: string, tokens: Token[], people: People, speaker: string | null): Signal[] {
-  const hits: Array<{ from: number; verb: number; signal: Omit<Signal, "title"> }> = [];
-  let spare: { at: number; hit: (typeof hits)[number] } | null = null;
+  let hits: Array<{ from: number; verb: number; signal: Omit<Signal, "title">; title?: string }> = [];
+  /** Someone's news, and where it ends. What comes after it may be a job too. */
+  const news: Array<{ hit: (typeof hits)[number]; after: number }> = [];
   const add = (job: Job, hit: (typeof hits)[number]) => {
-    const signal = job.nobody ? { ...hit.signal, who: null, reason: "It says someone is away, and there may be something to do beside that." } : hit.signal;
-    if (job.spare) spare ??= { at: hits.length, hit: { ...hit, signal } };
+    const signal = job.nobody
+      ? { ...hit.signal, who: null, away: hit.signal.who, nobody: true, reason: BESIDE_NEWS }
+      : hit.signal;
+    if (job.after !== undefined) news.push({ hit: { ...hit, signal }, after: job.after });
     else hits.push({ ...hit, signal });
   };
   const topic = tokens.slice(0, 4).findIndex((t) => t.raw.endsWith(":"));
@@ -790,8 +850,7 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
       const promise = readPromise(tokens, i + 1);
       if (!promise || (promise.kind === "to") !== (lower === "me") || !isVerb(tokens[promise.verb])) continue;
       if (PRONOUNS.has(lower) && (hits.length > 0 || promise.kind !== "will")) continue;
-      const job: Job | null = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, people, !me);
-      if (!job) { i = promise.verb; continue; }
+      const job: Job = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, people, !me);
       const who = me ? speaker : null;
       const soft = promise.kind === "should" || promise.kind === "can";
       const confidence = soft || !job.sure || PRONOUNS.has(lower) ? "low" : who ? "high" : "medium";
@@ -815,7 +874,8 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
     }
 
     // "Joel is comparing quotes and will pick one": the name comes earlier.
-    const carried = lower === "will" && tokens[i - 1]?.lower === "and" && !people.known.has("will") && subject;
+    // Not after their time off: "Ana will take Friday off, Bo is on the desk and will open up".
+    const carried = lower === "will" && news.length === 0 && tokens[i - 1]?.lower === "and" && !people.known.has("will") && subject;
     const owner = carried ? { ...subject, next: i } : readOwner(tokens, i, people);
     if (!owner || (asked && lower === "the")) continue;
     // "Ana said she will chase them".
@@ -824,8 +884,9 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
       const would = tokens[said.next]?.lower === "would";
       const promise = would ? { verb: skipFillers(tokens, said.next + 1), kind: "will" } : readPromise(tokens, said.next);
       const verb = promise?.kind === "will" ? tokens[promise.verb] : undefined;
-      const job = verb && isVerb(verb) && !text.endsWith("?") && !NOT_A_JOB.test(text.slice(verb.start, verb.start + 60)) ? readJob(text, tokens, promise!.verb, people) : null;
-      if (job) {
+      const job = verb && isVerb(verb) && !NOT_A_JOB.test(text.slice(verb.start, verb.start + 60)) ? readJob(text, tokens, promise!.verb, people) : null;
+      // "Has Ana said she will send them?" asks for nothing, but "she will take Friday off, who will cover the desk?" may.
+      if (job && (job.after !== undefined || !text.endsWith("?"))) {
         // One person and "they" could be about someone else.
         const sure = owner.known && !would && (said.pronoun !== "they" || / and |^the /.test(owner.who));
         add(job, { from: i, verb: job.verb, signal: { who: owner.who, confidence: !job.sure ? "low" : sure ? "high" : "medium", reason: `It says ${owner.who} will do it.`, firm: job.sure } });
@@ -841,8 +902,7 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
     const fits = isVerb(verb) || (anyVerb && verb !== undefined && verb.word.length > 2 && LOWER_WORD.test(verb.word) && !NOT_ACTIONS.has(verb.lower));
     if (!promise || !fits) continue;
     // "Ana to take Friday off" was written down as something to do.
-    const job: Job | null = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, people, true);
-    if (!job) { i = promise.verb; continue; }
+    const job: Job = promise.kind === "to" ? { verb: promise.verb, sure: true } : readJob(text, tokens, promise.verb, people, true);
     const soft = promise.kind === "should" || promise.kind === "can";
     add(job, {
       from: i,
@@ -856,14 +916,24 @@ function readCommitments(text: string, tokens: Token[], people: People, speaker:
     });
     i = job.verb;
   }
-  // Typescript can't see that `add` sets `spare`.
-  const kept = spare as { at: number; hit: (typeof hits)[number] } | null;
-  if (kept && hits.length === kept.at) hits.push(kept.hit);
+  if (news.length > 0) {
+    // "Ana will take Friday off, please cover the desk".
+    const request = hits.length === 0 ? readRequest(text, tokens, people) : null;
+    if (request) hits.push({ from: request.from, verb: request.verb, signal: request.signal, title: request.signal.title });
+    // Each job runs on to the next one, so only what stands between the news and the next job can get lost.
+    const starts = [...hits, ...news.map((n) => n.hit)].map((hit) => hit.from).sort((a, b) => a - b);
+    let next = 0;
+    for (const { hit, after } of news) {
+      while (next < starts.length && starts[next]! < after) next += 1;
+      if (saysMore(tokens, after, starts[next] ?? tokens.length, people, next === starts.length)) hits.push(hit);
+    }
+    hits = hits.sort((a, b) => a.from - b.from);
+  }
   return hits
-    .map(({ verb, signal }, n) => ({
+    .map(({ verb, signal, title }, n) => ({
       ...signal,
       // "Ana said she will send the slides, and that Bo will print them".
-      title: n + 1 < hits.length ? text.slice(tokens[verb]!.start, tokens[hits[n + 1]!.from]!.start).replace(/ (?:and|but) that $/, "") : text.slice(tokens[verb]!.start),
+      title: title ?? (n + 1 < hits.length ? text.slice(tokens[verb]!.start, tokens[hits[n + 1]!.from]!.start).replace(/ (?:and|but) that $/, "") : text.slice(tokens[verb]!.start)),
     }))
     // "I need to call the printer, I'll do that today" is one task. "We will meet again in May" is none.
     .filter((signal) => !/^(?:do|get) (?:it|that|this|so)\b(?! (?:from|to|into|with)\b).{0,30}$|^meet (?:again|on|at|in|next)\b/i.test(signal.title));
@@ -883,7 +953,7 @@ function plainVerb(token: Token | undefined): string | null {
 }
 
 /** "Can you send the file?", "Please review", "Don't forget to book the room", "Let's". */
-function readRequest(text: string, tokens: Token[], people: People): Signal | null {
+function readRequest(text: string, tokens: Token[], people: People): { from: number; verb: number; signal: Signal } | null {
   for (let i = 0; i < tokens.length; i += 1) {
     if (!startsClause(tokens, i) && !["please", "if", "any"].includes(tokens[i]!.lower)) continue;
     let j = i;
@@ -920,13 +990,14 @@ function readRequest(text: string, tokens: Token[], people: People): Signal | nu
     else if (at(0) === "let's" || at(0) === "lets") [verb, suggestion] = [skipFillers(tokens, j + 1), true];
     else if (at(0) === "can" && at(1) === "we" && tokens[skipFillers(tokens, j + 2) + 1]) [verb, suggestion] = [skipFillers(tokens, j + 2), true];
     if (verb < 0 || !(plain || isVerb(tokens[verb])) || (suggestion && SMALL_TALK.test(text.slice(tokens[verb]!.start, tokens[verb]!.start + 40)))) continue;
-    return {
+    const signal: Signal = {
       title: plain ? plain + text.slice(tokens[verb]!.start + tokens[verb]!.word.length) : text.slice(tokens[verb]!.start),
       who,
       confidence: suggestion ? "low" : "medium",
       reason: reason || (suggestion ? "Someone suggests doing it, but it isn't settled." : who ? `It asks ${who} to do it.` : "It asks someone to do it."),
       firm: false,
     };
+    return { from: i, verb, signal };
   }
   return null;
 }
@@ -1388,7 +1459,7 @@ function readSignals(text: string, people: People, speaker: string | null, inLis
   const commitments = readCommitments(text, tokens, people, speaker);
   const single = commitments.length > 0
     ? null
-    : readRequest(text, tokens, people) ?? readInstruction(text, tokens, people, inList) ?? readNeed(text, tokens);
+    : readRequest(text, tokens, people)?.signal ?? readInstruction(text, tokens, people, inList) ?? readNeed(text, tokens);
   const found = (single ? [single] : commitments).filter((s) => (s.who && s.who !== speaker) || !LET_BE.test(s.title));
   const unsure = tokens.some((t) => HEDGES.has(t.lower));
   return unsure
@@ -1406,6 +1477,10 @@ function ownerAtEnd(text: string, people: People): string | null {
   const owner = readOwner(tokens, 0, people);
   return owner && owner.known && owner.next === tokens.length ? owner.who : null;
 }
+
+/** Keeps the signals that are clear enough. What we couldn't read beside one of them stays too, so it isn't lost. */
+const clearOnes = (signals: Signal[], clear: (s: Signal) => boolean) =>
+  signals.some(clear) ? signals.filter((s) => clear(s) || s.nobody) : [];
 
 function judgeBlock(block: Block, people: People): Found[] {
   const { section } = block;
@@ -1427,7 +1502,7 @@ function judgeBlock(block: Block, people: People): Found[] {
 
     // Later sentences in a bullet usually explain the first one, so they have to be plain about it.
     let signals = block.item && n > 0
-      ? judgeSentence(text, people, block.speaker, false).filter((s) => s.confidence !== "low")
+      ? clearOnes(judgeSentence(text, people, block.speaker, false), (s) => s.confidence !== "low")
       : judgeSentence(text, people, block.speaker, block.item || listed);
     if (listed && n === 0 && signals.length === 0) {
       const tokens = tokenize(text);
@@ -1436,7 +1511,7 @@ function judgeBlock(block: Block, people: People): Found[] {
         signals = [{ title: text.slice(tokens[owner.next]!.start), who: owner.who, confidence: "high", reason: `It's listed under “${section.name}”.`, firm: true }];
       }
     }
-    if (section.kind === "quiet" && !block.checkbox) signals = signals.filter((s) => s.firm);
+    if (section.kind === "quiet" && !block.checkbox) signals = clearOnes(signals, (s) => s.firm);
     if (block.item && n === 0) {
       const isGroup = block.hasChildren && (signals.length === 0 || block.text.endsWith(":"));
       if (block.checkbox) {
@@ -1472,10 +1547,13 @@ function judgeBlock(block: Block, people: People): Found[] {
       // "By Friday, Sam to ..." and "Call the printer, I'll do that today" say it outside the title.
       const after = text.slice(Math.max(0, text.indexOf(signal.title)));
       const due = readDue(signal.title) ?? (signals.length === 1 ? readDue(after) ?? readDue(text, true) ?? ONLY_A_DEADLINE.exec(parts[n + 1]?.text.slice(0, 80) ?? "")?.[1] ?? null : null);
+      const atEnd = ownerAtEnd(text, people);
       out.push({
         ...signal,
+        // Beside a job we could read, this is only a maybe, even in a to-do list.
+        ...(signal.nobody && signals.length > 1 ? { confidence: "low" as const, reason: BESIDE_NEWS } : {}),
         title,
-        who: signal.who ?? block.owner ?? ownerAtEnd(text, people),
+        who: signal.who ?? (signal.nobody ? atEnd === signal.away || signal !== signals[signals.length - 1] ? null : atEnd : block.owner ?? atEnd),
         due,
         lines: [...lines],
         context: block.text.length <= 400 ? block.text : text,

@@ -643,15 +643,18 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (parsed.data.deliveryChannels !== undefined) setPayload.deliveryChannels = parsed.data.deliveryChannels;
 
     const ownTask = and(eq(networkTasks.id, req.params.id), eq(networkTasks.ownerUserId, req.userId));
-    const [row] = await db.transaction(async (tx) => {
+    const { before, row } = await db.transaction(async (tx) => {
+      // Read again with the task held: of two requests that open it at once, only one finds it closed.
+      const [before] = await tx.select({ status: networkTasks.status }).from(networkTasks).where(ownTask).for("update");
       await stopOfferIfOver(tx, req.params.id, setPayload);
-      return tx.update(networkTasks).set(setPayload).where(ownTask).returning();
+      const [row] = await tx.update(networkTasks).set(setPayload).where(ownTask).returning();
+      return { before, row };
     });
-    if (!row) return res.status(404).json({ message: "Task not found" });
+    if (!before || !row) return res.status(404).json({ message: "Task not found" });
 
     try {
-      await sendTaskHandoffEmailIfNeeded({ task: row, previousStatus: existing.status });
-      await sendConnectorHandoffsIfNeeded({ task: row, previousStatus: existing.status });
+      await sendTaskHandoffEmailIfNeeded({ task: row, previousStatus: before.status });
+      await sendConnectorHandoffsIfNeeded({ task: row, previousStatus: before.status });
     } catch (e) {
       logFailure("task-handoff", e);
     }
