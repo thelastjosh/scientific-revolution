@@ -69,17 +69,3 @@ test("acts on news from another tab without asking, when the news is enough", ()
   assert.equal(openFor(null).heard("ana"), "ask");
   assert.equal(openFor(null).heard(null), "carry on");
 });
-
-test("if we couldn't ask at first, nobody may mean that the last person's session ended", () => {
-  const page = createPageOwner("ana");
-  page.noAnswer();
-  assert.equal(page.ask()(null), "session ended");
-  assert.equal(page.signedIn(ana), "carry on");
-
-  const other = createPageOwner("ana");
-  other.noAnswer();
-  other.ask()(null);
-  assert.equal(other.signedIn(bo), "start fresh");
-
-  assert.equal(createPageOwner("ana").ask()(null), "carry on");
-});

@@ -1,11 +1,7 @@
 /**
  * Keeps track of who this page is open for, and says what to do when that changes.
  */
-type Person = {
-  id: string;
-  /** Null when we only know who was here last. */
-  role: string | null;
-};
+type Person = { id: string; role: string };
 
 /** "unknown" until the server has told us. That isn't the same as nobody (null). */
 type Owner = Person | null | "unknown";
@@ -20,19 +16,15 @@ type Settled =
   /** Someone signed in since we asked, so this no longer says who is here. */
   | "too late";
 
-/** `lastHere` is the account that was signed in last in this browser, if they didn't sign out. */
-export function createPageOwner(lastHere: string | null = null) {
+export function createPageOwner() {
   // Stays as it was when we can't ask who is here, for example offline.
   let owner: Owner = "unknown";
   let turn = 0;
-  let missedAnAnswer = false;
 
   const settle = (person: Person | null): Settled => {
-    // Nobody now, but we couldn't ask before, and their session may have ended since.
-    if (owner === "unknown" && !person && missedAnAnswer && lastHere) owner = { id: lastHere, role: null };
     if (owner && owner !== "unknown") {
       if (!person) return "session ended";
-      if (owner.id !== person.id || (owner.role ?? person.role) !== person.role) return "start fresh";
+      if (owner.id !== person.id || owner.role !== person.role) return "start fresh";
     }
     owner = person && { id: person.id, role: person.role };
     return "carry on";
@@ -44,10 +36,6 @@ export function createPageOwner(lastHere: string | null = null) {
     ask() {
       const asked = turn;
       return (person: Person | null): Settled => (asked === turn ? settle(person) : "too late");
-    },
-    /** We asked, and couldn't find out. */
-    noAnswer() {
-      missedAnAnswer = true;
     },
     /** Someone just signed in here. */
     signedIn(person: Person): Settled {
