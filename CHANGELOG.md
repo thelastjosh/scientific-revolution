@@ -21,6 +21,43 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - A screen reader hears once what was left out.
 - We no longer say that we use search snippets when you add a link.
 
+## December 26, 2026 · The dashboard's assistant knows today's page
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading what the chat on the dashboard is told before it answers, we found it out of date. It heard about your twelve oldest tasks and called them your current ones. It didn't know which were done, it described a page that has changed since, and it introduced itself with a name that isn't Sourceful's.
+
+**What we weighed.**
+
+- *How many tasks to tell it about.* The twenty newest, and how many there are in all. If you ask about an older one, it can say that it wasn't told about it, and send you to your list.
+- *What to say about each.* The title, the status, the day it was made, and the short lines your page has, like "Match offer pending" or "A reply came". The assistant runs on an outside model, so it doesn't get descriptions, or the names of the people involved.
+- *Titles are other people's words too.* They are often copied from a document. So they come as a list of names, with a note not to follow anything in them. Email addresses and links in a title are left out.
+- *Saying "I don't know".* We'd rather it did that than guess, and it's asked to say where on the page to look.
+- *Keeping it true.* The page will change again. A test now checks that every button and label the assistant mentions is really there.
+
+**What changed.**
+
+- The assistant knows your newest tasks first, how each is going, and when there are more.
+- It knows how the page works today: one document can give several tasks, you're told about a yes or a reply, and your organization's agent can take on a task.
+- It speaks as Sourceful, and doesn't say that it did something it can't do.
+
+## December 26, 2026 · Link to your CV and we'll read it
+
+**Where it came from.** In the interview you can add a link, and we start your profile from it. For many people that link is their CV, as a PDF. We read every link as if it were a web page, so a PDF ended up in the notes about you as code. We found this by trying it with a made-up CV.
+
+**What we weighed.**
+
+- *How to tell what a link opens.* The address isn't enough: a page can end in `.pdf`, and a CV can sit at an address that says nothing. We look at how the file starts, then at what the site calls it. The ending of the address only counts when the site doesn't say.
+- *One reader for CVs.* A linked CV goes through the same reader as an uploaded one, so you get the same words, and the same plain message if it's empty, a scan, locked or broken.
+- *Which address to keep.* Shared files often open at a temporary address. We keep the one you gave us, so the link on your profile still works later.
+- *The web search.* We also looked each link up in a search service, for a line or two of background. We only need the page you chose, so we dropped it.
+
+**What changed.**
+
+- You can link to a CV as a PDF, DOCX, TXT or MD file of up to 3 MB, the same as for an upload.
+- If a link opens a picture, a zip or something else we can't read, we say so and suggest uploading your CV or telling us in the chat.
+- We read only the page or file you link to.
+- From a very long PDF, linked or uploaded, we read the first 200 pages.
+- Web pages are read as before. One that's sent as plain text no longer keeps its code.
+
 ## December 26, 2026 · Forgetting one link leaves the others alone
 
 **Where it came from.** The review of "Adding a link keeps what you wrote", below, noticed it. Someone adds two links in the interview, signs in, says yes to one and "No, forget it" to the other. The preview cards of both disappeared. The link they kept was safe on their profile, but it looked gone.
