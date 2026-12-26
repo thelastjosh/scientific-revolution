@@ -1,5 +1,5 @@
 import type { NetworkTask } from "@shared/schema";
-import { emailEvents, networkTasks, users } from "@shared/schema";
+import { emailEvents, users } from "@shared/schema";
 import { getOutboundFromEmail } from "./from-address";
 import { getEmailProvider } from "./email-provider";
 import { sendAppEmail } from "./send-app-email";
@@ -11,6 +11,7 @@ import { getDb } from "../db";
 import { eq } from "drizzle-orm";
 import { encodeTaskEmailRouteToken, replyLocalPartFromToken } from "../task-email-route-token";
 import {
+  noteHandoff,
   resolveOrganizationIdForTask,
   taskHandoffAlreadySent,
 } from "../task-organization";
@@ -212,29 +213,18 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       payload: { outboundId, provider, messageId },
     });
 
-    const db = getDb();
-    if (db) {
-      const refs = [...(task.externalRefs ?? []), { system: provider, id: `handoff:${outboundId}` }];
-      const hist = [
-        ...(task.history ?? []),
-        {
-          kind: "handoff_email_sent",
-          at: new Date().toISOString(),
-          to,
-          outboundId,
-          provider,
-          messageId,
-        },
-      ];
-      await db
-        .update(networkTasks)
-        .set({
-          externalRefs: refs,
-          history: hist,
-          updatedAt: new Date(),
-        })
-        .where(eq(networkTasks.id, task.id));
-    }
+    await noteHandoff(
+      task.id,
+      {
+        kind: "handoff_email_sent",
+        at: new Date().toISOString(),
+        to,
+        outboundId,
+        provider,
+        messageId,
+      },
+      { system: provider, id: `handoff:${outboundId}` },
+    );
 
     await logEmailEvent({
       userId: task.ownerUserId,
