@@ -76,15 +76,13 @@ export const asksToSignIn = (path: string, comingBack: boolean) => comingBack ||
 
 /**
  * Whether an offer may show, when the browser may be returning to it. `openedBy` is who was signed in
- * when it was opened, if anyone. "wait" until we know who is here.
+ * when it was opened, if anyone: then it's only for them, and the link opens it for anybody else.
+ * "wait" until we know who is here.
  */
 export function offerMayShow(
   openedBy: string | null,
   here: string | null | "unknown",
-  reloaded: boolean,
 ): boolean | "wait" {
   if (!openedBy || here === openedBy) return true;
-  if (here === "unknown") return "wait";
-  // Loading the page again keeps what was on the screen. The back button could be anyone's.
-  return here === null && reloaded;
+  return here === "unknown" ? "wait" : false;
 }

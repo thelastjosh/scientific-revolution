@@ -48,11 +48,6 @@ async function postOfferAction(token: string, action: Answer): Promise<boolean |
   throw new Error(answerErrorText(r?.status, data?.message));
 }
 
-const wasReloaded = () => {
-  const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-  return visit?.type === "reload";
-};
-
 function LoadingOffer() {
   return (
     <div className="min-h-screen flex items-center justify-center p-6 font-mono text-sm">
@@ -63,14 +58,14 @@ function LoadingOffer() {
 
 /**
  * An offer can be answered without signing in. If someone was signed in when they opened it, this
- * visit in the browser's history remembers who, and the back button returns only them to it.
+ * visit in the browser's history remembers who, and only they can return to it.
  */
 export default function MatchOfferPage() {
   const { user, known } = useAuth();
   const [, setLocation] = useLocation();
   const state = useHistoryState() as { openedBy?: string } | null;
   const openedBy = state?.openedBy ?? null;
-  const mayShow = offerMayShow(openedBy, user?.id ?? (known ? null : "unknown"), wasReloaded());
+  const mayShow = offerMayShow(openedBy, user?.id ?? (known ? null : "unknown"));
 
   useEffect(() => {
     if (user && !openedBy) window.history.replaceState({ ...state, openedBy: user.id }, "");

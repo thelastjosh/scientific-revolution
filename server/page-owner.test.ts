@@ -117,17 +117,12 @@ test("asks for the sign-in when someone comes back to an offer after the session
 });
 
 test("an offer opened without signing in shows for whoever has the link", () => {
-  for (const here of ["unknown", null, "ana"]) assert.equal(offerMayShow(null, here, false), true);
+  for (const here of ["unknown", null, "ana"]) assert.equal(offerMayShow(null, here), true);
 });
 
-test("an offer opened by someone signed in shows for them, and not for the next person", () => {
-  assert.equal(offerMayShow("ana", "ana", false), true);
-  assert.equal(offerMayShow("ana", "unknown", false), "wait");
-  assert.equal(offerMayShow("ana", null, false), false, "the back button, after the session ended");
-  for (const reloaded of [true, false]) assert.equal(offerMayShow("ana", "bo", reloaded), false);
-});
-
-test("loading an offer again after the session ended keeps it", () => {
-  assert.equal(offerMayShow("ana", "unknown", true), "wait");
-  assert.equal(offerMayShow("ana", null, true), true);
+test("an offer opened by someone signed in shows for them, and for nobody else", () => {
+  assert.equal(offerMayShow("ana", "ana"), true);
+  assert.equal(offerMayShow("ana", "unknown"), "wait");
+  assert.equal(offerMayShow("ana", null), false, "the session ended");
+  assert.equal(offerMayShow("ana", "bo"), false);
 });

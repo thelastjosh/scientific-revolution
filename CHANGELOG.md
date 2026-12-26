@@ -10,7 +10,7 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 - *Which pages stay open.* Only the offer. Every other page is about your account, so it still asks you to sign in again.
 - *How long the offer stays.* As long as you're on it. When you leave it, the link in your email is the way back, and the back button isn't. That can cost you a click, and it keeps an offer with the person it was opened for.
-- *Loading the page again.* You keep the offer, just as if you had stayed on it.
+- *Loading the page again.* Our first version kept the offer. Now that counts as leaving too, so there is one rule.
 
 **What changed.**
 
