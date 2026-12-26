@@ -20,6 +20,62 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - The fellowship review page asks you to sign in first, as the admin page does, and brings you back.
 - If we can't reach the server to check, the page stays as it is, and so does what you were typing.
 
+## December 26, 2026 · Adding a link keeps what you wrote
+
+**Where it came from.** Trying out the interview as someone who already has an account. We wrote a profile by hand, added a link, and our own words were gone: the text from the page had taken the place of the bio, the profile and the relationship notes. A CV had the opposite problem. We said it would go on your profile, and it never did.
+
+**What we weighed.**
+
+- *Asking first.* We could have asked "Replace your profile?" each time. But nobody adds a link to lose what they wrote, so there's no good reason to offer that. New text now always goes below yours, under its own heading.
+- *Relationship notes.* A link used to write the name of the page there. That says nothing about the people you know, and the link is on your profile already, so your notes are left alone.
+- *Adding the same thing again.* A page's summary can come out a little differently each time, so we go by the page's address. For a CV, we go by what it says.
+- *Signing in to an account you already have.* We first added what was waiting right away. But your profile has a life of its own by then, so now we ask before we add anything to it. A new account starts empty, so there we don't.
+- *Emptying a field.* If you clear a field on your dashboard, it stays clear. The server can't tell a slip from a decision, so we made the part that adds things careful instead.
+
+**What changed.**
+
+- A link or a CV goes on your profile below what you wrote. Only an empty bio is filled in.
+- This works if you're signed in or make an account. If you add something first and then sign in to an account you already have, we ask about each thing, and "No" forgets it.
+- If you add several, all of them are kept, not only the last.
+- We read your profile right before saving. If we can't read it, we don't write anything. If saving fails, we say so, and you can try again or leave it out.
+- If your profile is full, we tell you, and it stays whole.
+- We only talk about making an account to people who aren't signed in.
+
+## December 26, 2026 · When a form can't be saved, it says what to fix
+
+**Where it came from.** Trying the dashboard with the kind of slips people make. If you cleared your first name and pressed Save, the message was "[object Object]". Making an account with half an email address said "Invalid input". And without a connection, the button said "Saving..." and nothing else, for as long as you cared to wait.
+
+**What we weighed.**
+
+- *Where to fix it.* The server already says which field is wrong, only not in words for people. We turn that into sentences on the page, in one place that signing up, signing in and the dashboard share. What the server accepts hasn't changed.
+- *Passing on what the server says.* If it's a sentence written for you, you see it as it is. Codes, error pages and notes about our setup stay out, and you get a plain sentence.
+- *Saving by itself once you're back online.* That is what the dashboard quietly did. But you couldn't tell, and closing the tab lost your words. Now it tells you straight away, and you press Save again.
+
+**What changed.**
+
+- The message names each field and what to do, such as "First name can't be empty. Last name is too long. Keep it to 50 characters or fewer."
+- If you've been signed out, it says so, and how to carry on without losing what you typed.
+- If there's no connection, or something breaks on our side, it says that. What you typed stays in the form.
+- These messages stay up for ten seconds instead of five, so there's time to read them. Screen readers say them out loud, as before.
+
+## December 26, 2026 · After you say yes, you know what happens next
+
+**Where it came from.** Reading the offer page the way a volunteer would. If you said yes, it answered "You've accepted this task." and stopped there. Until then it said "Status: pending · expires 2026-01-02", which is how computers talk to each other.
+
+**What we weighed.**
+
+- *Promising the email.* A yes sends the volunteer an email with the task, but not always: email may be switched off, sending may fail, or the task's email may have gone out before. The page isn't told which it was. So it says an email may come, and that nobody has to wait for it.
+- *Telling the page whether it went out.* That would be clearer still, and needs a change behind the page. We left it for later, so this one stays small.
+- *What the person who posted the task sees.* Our first version said they could see that someone said yes. The review signed in as them and found only that the task was now open. So we took it out, and say what is true today.
+
+**What changed.**
+
+- After a yes, the page thanks you, says what may land in your inbox, and that you can start from the description if nothing does. It also says we don't message the person who posted the task, so it helps to tell them if you know them.
+- After a no, it thanks you, and you're done.
+- After either, the page moves to that message, so it isn't out of sight above a long task.
+- The last moment to answer is written out, like "January 2, 2027 at 1:40 AM", in your own time zone.
+- If the link is wrong, the connection drops or something breaks on our side, you read a plain sentence about what to do. If your yes came in and only our reply got lost, the page notices and shows your yes.
+
 ## December 26, 2026 · Back to the page you came for
 
 **Where it came from.** Reading through how signing in works. If someone sent you a link to a person's profile and you had to sign in first, you always ended up on your dashboard, and had to go and find the link again. The profile page even said so: "Once you're signed in, open this link again."
