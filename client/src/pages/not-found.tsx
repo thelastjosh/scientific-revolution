@@ -10,7 +10,6 @@ export default function NotFound() {
   return (
     <main className="min-h-screen flex items-center justify-center p-6 bg-background text-foreground font-mono">
       {/* Every address answers 200 with the same HTML, so ask search engines to skip this one. */}
-      <title>Page not found · Sourceful</title>
       <meta name="robots" content="noindex" />
 
       <div className="w-full max-w-lg border border-border p-6 space-y-4">

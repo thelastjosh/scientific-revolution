@@ -1463,7 +1463,7 @@ export function HomeChatPanel({
             // screen we do, so that the keyboard makes room for the answer.
             disabled={!ready || (busy && window.matchMedia("(pointer: coarse)").matches)}
             readOnly={busy}
-            className="w-full min-h-[2.5rem] max-h-24 resize-none bg-transparent border-0 pl-9 pr-14 py-1.5 text-xs leading-snug text-left placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus:shadow-[inset_0_-1px_0_hsl(var(--foreground))] rounded-none font-mono disabled:opacity-50 read-only:opacity-50"
+            className="w-full min-h-[2.5rem] max-h-24 resize-none bg-transparent border-0 pl-9 pr-14 py-1.5 text-xs leading-snug text-left placeholder:text-muted-foreground focus:outline-hidden focus:ring-0 focus:shadow-[inset_0_-1px_0_hsl(var(--foreground))] rounded-none font-mono disabled:opacity-50 read-only:opacity-50"
           />
           <button
             type="button"

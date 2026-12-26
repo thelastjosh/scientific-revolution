@@ -22,6 +22,76 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 
 We checked this in a browser, by what it hands to a screen reader. We haven't tried it with a real one yet. If you use one, we'd love to hear how it goes.
 
+## December 26, 2026 · When your agent tells us your last name, we keep it
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While making the form for AI agents clearer, we saw that an agent could give the last name of the person it introduces, and that we then dropped it without a word. So people were asked for something their agent had already told us.
+
+**What we weighed.**
+
+- *Where it goes.* Into the agent's notes, with a line that says the agent gave it. The person sees the notes when they create their account, and the interviewer goes through them with the person.
+- *Filling it in for them.* We left the last name on the sign-up card empty. It's what an agent said, and the name on your account should be the one you give yourself.
+- *The email.* It stays as it was, with only a first name and the agent's name in it.
+
+**What changed.**
+
+- A last name from an agent is in the notes, marked as from the agent and not confirmed. If it's wrong, tell the interviewer, and what you say counts.
+- Without a last name, the notes read as before.
+- A last name with a web address in it is sent back with a clear message, as a first name already was.
+
+## December 26, 2026 · Every page has a name in your browser
+
+**Where it came from.** Looking through Sourceful with several tabs open. Only the profile page and the "page not found" page had a title. For every other page, the browser tab, your history and a saved bookmark showed just the address, and a screen reader had no name to read out.
+
+**What we weighed.**
+
+- *What a title may say.* Titles stay in your browser's history, where the next person at the same computer can read them. So a title says what kind of page it is, and never whose: no names, no tasks, and nothing from an invitation or an offer link.
+- *One list, or a title in each page.* We keep one list, by address. That way the title is already right while a page is still loading, and there is never more than one. A test checks that every page is on it.
+- *When your sign-in runs out.* The page is then hidden behind "Sign in again", so that's what the tab says too, until you're back.
+
+**What changed.**
+
+- Every page has a title, such as "Sign in · Sourceful", "Dashboard · Sourceful" or "Task offer · Sourceful". It follows you when you move to another page or go back.
+- While Sourceful itself is still loading, the tab says "Sourceful" instead of the address.
+
+## December 26, 2026 · The admin page on matching says what its numbers mean
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the admin page on matching again, we saw two numbers that didn't go together. With two people who said yes, two who said no and four who hadn't answered yet, it showed 25% accepted and 50% declined. Everything else on the page was in the matcher's own words, such as "Propose", "Avg conf." and "Top score 0.05 below threshold 0.12".
+
+**What we weighed.**
+
+- *A share of what.* Yes, no and "ran out without an answer" are now shares of the offers that are over, so they add up to 100%. Someone who is still thinking about it hasn't said anything yet, so those offers stand beside the shares, as a number.
+- *When someone drops out later.* Their yes still counts. These numbers are about how people answer, and not about who has the task today.
+- *When our email couldn't be sent.* Nobody was asked, so that isn't an offer. The page says how often it happened, and not to whom.
+- *No numbers yet.* 0% would look like everyone said no. When there is nothing to count, the page says that instead.
+- *Keeping the scores.* Admins need them, so they stay, inside a sentence that says what they mean.
+
+**What changed.**
+
+- The page explains what a run, an offer and a score are, and each share says what it's a share of.
+- Each run says why it chose someone or nobody, in a sentence.
+- Times and days are the ones where you are. They were UTC, without saying so.
+- The numbers in the chart are in a table too, for screen readers and anyone who prefers to read them.
+- The box for test runs shows only where the made-up people for testing are.
+- If the latest runs can't be loaded, the page says so. Before, it said "No runs yet".
+
+## December 26, 2026 · Your name, spelled your way
+
+**Where it came from.** Building and reviewing "Link to your CV and we'll read it", below. We tried made-up pages like the ones many universities still have, and Zoë Müller from Köln came out as "Zo� M�ller, Universit�t K�ln". That name is also what we fill in on the sign-up card, so it was a poor hello.
+
+**What we weighed.**
+
+- *Whom to believe.* Older pages use other character sets than most of the web does now, and say so in up to three places, not always the same. We follow the order browsers do: how the file starts, then the server, then the page.
+- *When a page is plainly newer than its server says.* Some servers name one old set for every page they have. If a page reads well as UTF-8, the set most of the web uses, we read it that way, so pages like that still come out right.
+- *Not guessing.* A page that names no set, or one we don't know, is read as before.
+- *Pictures stay out.* In some older sets almost any bytes look like letters. So we check whether something is words before we read it that way.
+
+**What changed.**
+
+- Names and words on a page you link to come out right in Greek, Cyrillic, Hebrew, Arabic, Thai, Chinese, Japanese, Korean and accented letters, also on older pages. The same goes for a linked text file, if its server says which set it's in.
+- Characters that a page writes as a code are shown as themselves: `Ana&#8217;s lab &amp; garden` is now "Ana’s lab & garden".
+- The name we suggest from a page's title keeps its hyphen, so Anne-Marie is no longer just Anne.
+- A PDF or Word CV that writes about web code, such as `</p>`, keeps everything in angle brackets, an email address included.
+
 ## December 26, 2026 · A zoomed-in interview opens at its top
 
 **Where it came from.** When we made it possible to zoom in on every page, the review of that change found that at 400% the front page opened a little way down. "Sourceful" and "Login" were out of view, and you had to find out that you could scroll up. While we looked into it, we saw something else: if you scrolled up to read while an answer was being typed out, at any size, the chat pulled you back down.
