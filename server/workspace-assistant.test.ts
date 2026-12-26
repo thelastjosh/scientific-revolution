@@ -230,14 +230,18 @@ test("addresses and links in a title stay with us", () => {
     "See https://example.org/?invite=abc123, then call",
     "Answer example.org/offer/abc123 today",
     "Open www.example.org",
-    "Tea and/or coffee @ 5pm, version 2.0",
+    "Try example.org?x=1 or example.org#x or example.org:5000/?x=1 now",
+    "Ask ana\uFF20example.org",
+    "Is it on example.org? Tea and/or coffee @ 5pm, version 2.0",
   )).map((t) => t.title);
   assert.deepEqual(titles, [
     "Write to [email address] about chairs",
     "See [link] then call",
     "Answer [link] today",
     "Open [link]",
-    "Tea and/or coffee @ 5pm, version 2.0",
+    "Try [link] or [link] or [link] now",
+    "Ask [email address]",
+    "Is it on example.org? Tea and/or coffee @ 5pm, version 2.0",
   ]);
 });
 
@@ -258,6 +262,8 @@ test("it speaks as Sourceful, and knows what an admin sees only when it helps on
   assert.match(admin, /also see email addresses and bios/);
   assert.match(member, /They see names only/);
   assert.doesNotMatch(member, /admin/i);
+  assert.doesNotMatch(member, /open task|draft open/, '"open" is a status, so it never means the task on the screen');
+  assert.match(member, /Without one, nobody gets the task from us, also after a yes/);
 });
 
 test("the buttons and labels it names are on the page", () => {
