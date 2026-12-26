@@ -37,26 +37,44 @@ export function withSavedCards<T extends MaybeCard>(messages: T[], addition: Pro
   return messages.map((m) => (isAbout(m, addition) ? { ...m, linkSaved: true } : m));
 }
 
-/** Where the page is, and what they typed to get there: a short link can lead somewhere else. */
-export function addressesOf(messages: MaybeCard[], addition: ProfileAddition): string[] {
-  if (addition.kind !== "link") return [];
-  const typed = messages.flatMap((m, i) => {
-    const before = messages[i - 1];
-    return isAbout(m, addition) && before?.role === "user" && before.text.startsWith(ADDING)
-      ? [before.text.slice(ADDING.length)]
-      : [];
+/** What they typed, if this is the line we wrote when they added the link of the card after it. */
+function typedFor(card: MaybeCard | undefined, line: MaybeCard | undefined): string | null {
+  return card?.link && line?.role === "user" && line.text.startsWith(ADDING)
+    ? line.text.slice(ADDING.length)
+    : null;
+}
+
+/** Takes a link's address out of a text, but not the addresses of links that stay in the chat. */
+export function addressRemover(
+  messages: MaybeCard[],
+  addition: ProfileAddition,
+): (text: string) => string {
+  if (addition.kind !== "link") return (text) => text;
+  // Where the page is, and what they typed to get there: a short link can lead somewhere else.
+  const forgotten = new Set([addition.source]);
+  const kept = new Set<string>();
+  messages.forEach((m, i) => {
+    if (!m.link) return;
+    const typed = typedFor(m, messages[i - 1]);
+    const addresses = isAbout(m, addition) ? forgotten : kept;
+    addresses.add(m.link.sourceUrl);
+    if (typed) addresses.add(typed);
   });
-  return Array.from(new Set([addition.source, ...typed]));
+  // One can be typed for both. Then it goes.
+  const staying = Array.from(kept).filter((address) => !forgotten.has(address));
+  return (text) =>
+    Array.from(forgotten).reduce((said, address) => withoutAddress(said, address, staying), text);
 }
 
-export function withoutAddresses(text: string, addresses: string[]): string {
-  return addresses.reduce(withoutAddress, text);
-}
-
-export function leftOutLine(addition: ProfileAddition): string {
-  return addition.kind === "link"
-    ? `We've left out the link ${siteName(addition.source)}.`
-    : `We've left out your CV (${addition.source}).`;
+/** After a failed save we can't be sure: it may have arrived, and only the answer got lost. */
+export function leftOutLine(addition: ProfileAddition, saveFailed: boolean): string {
+  const line =
+    addition.kind === "link"
+      ? `We've left out the link ${siteName(addition.source)}.`
+      : `We've left out your CV (${addition.source}).`;
+  return saveFailed
+    ? `${line} If it did reach your profile, you can take it off on your dashboard.`
+    : line;
 }
 
 /**
@@ -64,9 +82,13 @@ export function leftOutLine(addition: ProfileAddition): string {
  * wherever it was said. Other links and their own words stay. A short line takes each card's place:
  * without an answer, a reload would put "I'm adding a link" back in the message box.
  */
-export function withoutLink<T extends MaybeCard>(messages: T[], addition: ProfileAddition): T[] {
+export function withoutLink<T extends MaybeCard>(
+  messages: T[],
+  addition: ProfileAddition,
+  saveFailed = false,
+): T[] {
   if (addition.kind !== "link") return messages;
-  const addresses = addressesOf(messages, addition);
+  const withoutIt = addressRemover(messages, addition);
   const names = messages
     .filter((m) => isAbout(m, addition))
     .map((m) => splitDisplayNameForRegister(m.link!.displayName));
@@ -75,11 +97,13 @@ export function withoutLink<T extends MaybeCard>(messages: T[], addition: Profil
       ? from === addition.source
       : names.some((n) => n.firstName === firstName && n.lastName === lastName);
 
-  return messages.map((m) => {
+  return messages.map((m, i) => {
     if (isAbout(m, addition) && !m.linkSaved) {
-      return { ...m, link: undefined, text: leftOutLine(addition) };
+      return { ...m, link: undefined, text: leftOutLine(addition, saveFailed) };
     }
-    const text = withoutAddresses(m.text, addresses);
+    const next = messages[i + 1];
+    const typed = next && isAbout(next, addition) ? typedFor(next, m) : null;
+    const text = typed === null ? withoutIt(m.text) : addingLink(siteName(typed));
     if (m.authRegisterNamePrefill && isFromIt(m.authRegisterNamePrefill)) {
       return { ...m, text, authRegisterNamePrefill: undefined };
     }

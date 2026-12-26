@@ -183,14 +183,54 @@ test("forgetting takes a link or CV out of every saved chat in the tab", () => {
   saveInterview(null, { ...rest, messages: added(shared), linkProfile: shared, waiting }, storage);
   saveInterview("invite", { ...rest, messages: older, linkProfile: shared, waiting }, storage);
 
-  forgetAddition(waiting[0]!, storage);
+  forgetAddition(waiting[0]!, false, storage);
   for (const invite of [null, "invite"]) {
     const saved = loadInterview(invite, "ana", storage)!;
     assert.doesNotMatch(JSON.stringify(saved), new RegExp(`${KEY}|About files`));
     assert.equal(saved.draft, "And files.example.org too");
     assert.deepEqual([saved.cv, saved.waiting], [cv, [waiting[1]]]);
   }
-  forgetAddition(waiting[1]!, storage);
+  forgetAddition(waiting[1]!, false, storage);
   const saved = loadInterview(null, "ana", storage)!;
   assert.deepEqual([saved.cv, saved.waiting], [null, []]);
+});
+
+test("an address with a space, a quote or a < in it is found too", () => {
+  for (const odd of ["Ana CV.pdf", 'Ana"CV.pdf', "a<b", "Ana (new) CV.pdf"]) {
+    const typed = `https://files.example.org/${odd}?key=${KEY}`;
+    const link = { ...shared, sourceUrl: new URL(typed).href };
+    for (const source of [link.sourceUrl, "https://elsewhere.example.org/"]) {
+      const messages = [
+        ...added({ ...link, sourceUrl: source }, typed),
+        said("user", `It's ${typed}, and files.example.org/${odd}?key=${KEY} too`),
+        said("assistant", `I see ${link.sourceUrl}.`),
+      ];
+      const after = withoutLink(messages, linkAddition({ ...link, sourceUrl: source }, null));
+      assert.doesNotMatch(JSON.stringify(after), new RegExp(KEY));
+      assert.equal(after[0]!.text, "I'm adding a link: files.example.org");
+      assert.equal(after[2]!.text, "It's files.example.org, and files.example.org too");
+    }
+  }
+});
+
+test("a link that stays keeps its address, also when it's the same page", () => {
+  const kept = { ...work, sourceUrl: "https://files.example.org/ana/cv" };
+  const messages = [
+    ...added(kept),
+    ...added(shared),
+    said("user", `Both ${kept.sourceUrl} and ${shared.sourceUrl}`),
+  ];
+  const after = withoutLink(messages, linkAddition(shared, null));
+  assert.deepEqual(after.slice(0, 2), messages.slice(0, 2));
+  assert.equal(after[4]!.text, `Both ${kept.sourceUrl} and files.example.org`);
+  const other = withoutLink(messages, linkAddition(kept, null));
+  assert.deepEqual(other.slice(2, 4), messages.slice(2, 4));
+});
+
+test("after a failed save, the line says that it may be on the profile", () => {
+  const [, card] = withoutLink(added(work), linkAddition(work, null), true);
+  assert.equal(
+    card!.text,
+    "We've left out the link work.example.org. If it did reach your profile, you can take it off on your dashboard.",
+  );
 });

@@ -32,10 +32,9 @@ import {
 } from "./profile-additions";
 import {
   addingLink,
-  addressesOf,
+  addressRemover,
   leftOutLine,
   newestLink,
-  withoutAddresses,
   withoutLink,
   withSavedCards,
   type NamePrefill,
@@ -182,8 +181,8 @@ export function HomeChatPanel({
   const [saving, setSaving] = useState(false);
   const [saveProblem, setSaveProblem] = useState<{ addition: ProfileAddition; text: string } | null>(null);
   const savingRef = useRef<Promise<void> | null>(null);
-  /** Addresses of links they said no to, so an answer that is still on its way can't bring one back. */
-  const forgottenRef = useRef<string[]>([]);
+  /** One for each link they said no to, so an answer that is still on its way can't bring it back. */
+  const forgottenRef = useRef<((said: string) => string)[]>([]);
   /** Read out by screen readers. The number tells two of the same line apart. */
   const [leftOut, setLeftOut] = useState({ count: 0, line: "" });
   /** They answered a question below the chat, and its buttons are gone with the keyboard's place. */
@@ -531,15 +530,30 @@ export function HomeChatPanel({
   const toAskAbout =
     ready && userId && !creatingAccount ? waiting.find((a) => a.addedBy === null) : undefined;
 
+  const asked = saving ? undefined : (saveProblem?.addition ?? toAskAbout);
+  const askedKey = asked && [Boolean(saveProblem), asked.kind, asked.source, asked.summary].join(" ");
+  /** A new question comes up right where they clicked, so a second click must not answer it. */
+  const [settledKey, setSettledKey] = useState<string>();
+  const settled = settledKey === askedKey;
+  useEffect(() => {
+    if (!askedKey) return;
+    const timer = setTimeout(() => setSettledKey(askedKey), 700);
+    return () => {
+      clearTimeout(timer);
+      setSettledKey(undefined);
+    };
+  }, [askedKey]);
+  const answerClass = `${navButtonClass} aria-disabled:opacity-50`;
+
   const sayYes = (addition: ProfileAddition) => {
     answeredRef.current = true;
     changeWaiting(waitingRef.current.map((a) => (a === addition ? { ...a, addedBy: userId } : a)));
     void saveWaiting();
   };
 
-  const sayNo = (addition: ProfileAddition) => {
+  const sayNo = (addition: ProfileAddition, saveFailed = false) => {
     answeredRef.current = true;
-    forgetAddition(addition);
+    forgetAddition(addition, saveFailed);
     changeWaiting(withoutAddition(waitingRef.current, addition));
     if (cvSummary && isSameCv(cvSummary, addition)) {
       setCvSummary(null);
@@ -547,11 +561,11 @@ export function HomeChatPanel({
       setCvFileName(null);
       setCvUploadState("idle");
     }
-    const addresses = addressesOf(messages, addition);
-    forgottenRef.current = [...forgottenRef.current, ...addresses];
-    setMessages((prev) => withoutLink(prev, addition));
-    setDraft((prev) => withoutAddresses(prev, addresses));
-    setLeftOut(({ count }) => ({ count: count + 1, line: leftOutLine(addition) }));
+    const withoutIt = addressRemover(messages, addition);
+    forgottenRef.current = [...forgottenRef.current, withoutIt];
+    setMessages((prev) => withoutLink(prev, addition, saveFailed));
+    setDraft(withoutIt);
+    setLeftOut(({ count }) => ({ count: count + 1, line: leftOutLine(addition, saveFailed) }));
   };
 
   // Back after signing in again: try once more what we couldn't save.
@@ -676,7 +690,7 @@ export function HomeChatPanel({
     setMessages(history);
     const forgottenBefore = forgottenRef.current.length;
     const withoutForgotten = (said: string) =>
-      withoutAddresses(said, forgottenRef.current.slice(forgottenBefore));
+      forgottenRef.current.slice(forgottenBefore).reduce((text, withoutIt) => withoutIt(text), said);
 
     setChatLoading(true);
     try {
@@ -1179,18 +1193,21 @@ export function HomeChatPanel({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
+                aria-disabled={!settled}
                 onClick={() => {
+                  if (!settled) return;
                   answeredRef.current = true;
                   void saveWaiting();
                 }}
-                className={navButtonClass}
+                className={answerClass}
               >
                 Try again
               </button>
               <button
                 type="button"
-                onClick={() => sayNo(saveProblem.addition)}
-                className={navButtonClass}
+                aria-disabled={!settled}
+                onClick={() => settled && sayNo(saveProblem.addition, true)}
+                className={answerClass}
               >
                 Leave it out
               </button>
@@ -1199,8 +1216,8 @@ export function HomeChatPanel({
         )}
         {toAskAbout && !saving && !saveProblem && (
           <div
-            // A new question is a new box, so the "No" they just pressed can't answer it too.
-            key={`${toAskAbout.kind} ${toAskAbout.source}`}
+            // A new question is a new box, so the "No" they just pressed doesn't keep the focus.
+            key={askedKey}
             role="status"
             className="text-xs mb-2 border border-border px-2 py-1.5 space-y-2"
           >
@@ -1208,10 +1225,20 @@ export function HomeChatPanel({
               Add {nameOf(toAskAbout)} to your profile? It was added before you signed in.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => sayYes(toAskAbout)} className={navButtonClass}>
+              <button
+                type="button"
+                aria-disabled={!settled}
+                onClick={() => settled && sayYes(toAskAbout)}
+                className={answerClass}
+              >
                 Yes, add it
               </button>
-              <button type="button" onClick={() => sayNo(toAskAbout)} className={navButtonClass}>
+              <button
+                type="button"
+                aria-disabled={!settled}
+                onClick={() => settled && sayNo(toAskAbout)}
+                className={answerClass}
+              >
                 No, forget it
               </button>
             </div>

@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import { linkDerivedProfileSchema } from "@shared/link-profile";
-import { addressesOf, newestLink, withoutAddresses, withoutLink } from "./link-cards";
+import { addressRemover, newestLink, withoutLink } from "./link-cards";
 import {
   cvAddition,
   isSameCv,
@@ -175,14 +175,18 @@ export function forgetWaiting(addition: ProfileAddition, storage = tabStorage())
 }
 
 /** They don't want it. Takes it out of every interview in this tab, with all we read from it. */
-export function forgetAddition(addition: ProfileAddition, storage = tabStorage()): void {
+export function forgetAddition(
+  addition: ProfileAddition,
+  saveFailed: boolean,
+  storage = tabStorage(),
+): void {
   changeSaved(storage, (saved) => {
     const before = withOwnLinks(saved);
-    const messages = withoutLink(before, addition);
+    const messages = withoutLink(before, addition, saveFailed);
     return {
       ...saved,
       messages,
-      draft: withoutAddresses(saved.draft, addressesOf(before, addition)),
+      draft: addressRemover(before, addition)(saved.draft),
       linkProfile: newestLink(messages),
       cv: saved.cv && isSameCv(saved.cv.summary, addition) ? null : saved.cv,
       waiting: saved.waiting && withoutAddition(saved.waiting, addition),

@@ -9,15 +9,15 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 **What we weighed.**
 
 - *What to do with the link's address.* The whole address stayed in the chat. Now only the site's name does, so you can still see which link it was. If you wrote the address inside a message of your own, or in one you haven't sent yet, the site's name takes its place there too. All your other words stay.
-- *How exact to be.* A short link can lead to another page, so we look for both addresses. We also find one without "https://" or with a comma right after it. Another page on the same site is left alone.
+- *How exact to be.* A short link can lead to another page, so we look for both addresses. We also find one without "https://" or with a comma right after it. Another page on the same site is left alone, and so is a link you keep.
 - *Where the keyboard goes.* To the next question if there is one, and otherwise to the message box, because that's where you go on. On a phone or tablet it stops just before the box, so the on-screen keyboard doesn't jump up. If you've already moved on to something else, we leave you there.
 
 **What changed.**
 
-- "Leave it out" now does the same as "No, forget it", for links and CVs: the card goes, and so does everything we read.
+- "Leave it out" now does the same as "No, forget it", for links and CVs: the card goes, and so does everything we read. If the save may have reached your profile after all, the chat says so.
 - The address of a forgotten link is left out of the chat, and of what is saved from it.
 - An open sign-up form drops the name it took from a forgotten link. What you typed yourself stays.
-- Each question gets its own box, so pressing "No" twice by accident can't answer the next one too.
+- A new question waits a moment before it takes an answer, so a double click on "No" can't answer the next one too.
 - A screen reader hears once what was left out.
 - We no longer say that we use search snippets when you add a link.
 
