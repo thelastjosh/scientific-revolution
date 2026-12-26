@@ -14,11 +14,12 @@
  */
 import { and, count, eq, gte, like } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { FELLOWSHIP_INVITE } from "@shared/fellowship-pilot";
+import { FELLOWSHIP_INVITE, FELLOWSHIP_REVIEWERS_READ } from "@shared/fellowship-pilot";
 import { emailEvents, onboardingInvites, organizations } from "@shared/schema";
 import {
   AGENT_INTRO_LINK_DAYS,
   AGENT_INVITE_LABEL_PREFIX,
+  AGENT_INVITE_TOKEN_PREFIX,
   type AgentIntroInput,
   type AgentIntroResult,
 } from "@shared/agent-intro";
@@ -51,8 +52,8 @@ function appBaseUrl(): string {
 }
 
 function isFellowship(opportunity: string | undefined): boolean {
-  const o = opportunity?.toLowerCase() ?? "";
-  return o.includes(FELLOWSHIP_INVITE.token) || o.includes("policy fellowship");
+  // Agents write "policy-fellowship" as well, like in the page's address and the name we give them for it.
+  return /policy[\s_-]+fellowship/i.test(opportunity ?? "");
 }
 
 function researchSummary(input: AgentIntroInput, when: Date): string {
@@ -119,16 +120,18 @@ async function sendPersonEmail(input: AgentIntroInput, token: string, expiresAt:
   // Only fixed text, the person's first name and the agent's name go in the
   // email; the agent's notes stay with the invite until the person opens it.
   const replyNote = replyTo ? "You can also reply here to tell us your story." : "";
+  const readers = fellowship ? `If you create an account or log in through your link, ${FELLOWSHIP_REVIEWERS_READ}` : "";
   const html = `
     <p>Hi ${first},</p>
     <p>An AI agent called <b>${agent}</b> told us it's helping you, and shared a few notes about you${
       fellowship ? " for the Public AI Policy Fellowship" : ""
     }. Thank you for finding us.</p>
     <p>Sourceful is a small, community-run place for people who want to help with public-interest work. We'd love to hear from you directly. When you're ready, open your private link and spend about ten minutes telling us your story in your own words. Your agent's notes will be there for you to check, correct or ignore.</p>
+    ${readers ? `<p>${readers}</p>` : ""}
     <p><a href="${link}">Continue as yourself</a></p>
     ${replyNote ? `<p>${replyNote}</p>` : ""}
     <p>The link is just for you and works until ${escapeHtml(until)}.</p>
-    <p>If you didn't ask an agent to do this, you can ignore this email. Nothing happens unless you respond, and nothing is shared with anyone.</p>
+    <p>If you didn't ask an agent to do this, you can ignore this email. If you don't respond, nothing happens and nothing is shared with anyone.</p>
     <p>Warmly,<br/>The Sourceful team</p>
   `;
   const text = [
@@ -140,12 +143,13 @@ async function sendPersonEmail(input: AgentIntroInput, token: string, expiresAt:
     "",
     "Sourceful is a small, community-run place for people who want to help with public-interest work. We'd love to hear from you directly. When you're ready, open your private link and spend about ten minutes telling us your story in your own words. Your agent's notes will be there for you to check, correct or ignore.",
     "",
+    ...(readers ? [readers, ""] : []),
     `Continue as yourself: ${link}`,
     "",
     replyNote,
     `The link is just for you and works until ${until}.`,
     "",
-    "If you didn't ask an agent to do this, you can ignore this email. Nothing happens unless you respond, and nothing is shared with anyone.",
+    "If you didn't ask an agent to do this, you can ignore this email. If you don't respond, nothing happens and nothing is shared with anyone.",
     "",
     "Warmly,",
     "The Sourceful team",
@@ -175,7 +179,7 @@ async function inviteByEmail(db: Db, input: AgentIntroInput, eventId: string, no
     .filter(Boolean)
     .join(" ");
 
-  const token = `agent-${nanoid(24)}`;
+  const token = `${AGENT_INVITE_TOKEN_PREFIX}${nanoid(24)}`;
   await db.insert(onboardingInvites).values({
     token,
     creatorUserId: null,

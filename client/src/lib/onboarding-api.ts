@@ -14,6 +14,8 @@ export type OnboardingBootstrap = {
     email: string | null;
     description: string | null;
     researchSummary: string | null;
+    /** Who can read their profile once they join through this invite, when we have to tell them first. */
+    whoWillRead: string | null;
   } | null;
 };
 

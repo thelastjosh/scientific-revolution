@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { csvCell } from "@/lib/csv";
+import { fellowshipCsv } from "@/lib/fellowship-csv";
 import type { FellowshipPerson } from "@shared/fellowship-pilot";
 
 const btnCls = "rounded-none uppercase tracking-wider text-[10px] h-7 px-2";
@@ -22,13 +22,7 @@ export default function FellowshipReviewPage() {
   });
 
   const exportCsv = () => {
-    const header = ["name", "email", "joined", "bio", "profile_url"];
-    const lines = (people ?? []).map((p) =>
-      [p.name, p.email, p.joinedAt, p.bio, `${window.location.origin}/node/${p.userId}`]
-        .map(csvCell)
-        .join(","),
-    );
-    const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv" });
+    const blob = new Blob([fellowshipCsv(people ?? [], window.location.origin)], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -56,8 +50,8 @@ export default function FellowshipReviewPage() {
       <header className="space-y-1">
         <h1 className="text-lg uppercase tracking-widest">People from the fellowship call</h1>
         <p className="text-xs text-muted-foreground">
-          Everyone here started a Sourceful interview from the Public AI Policy Fellowship page and
-          created a profile. Each of them wants to be part of public AI.
+          Everyone here has an account, and came in through the Public AI Policy Fellowship page or
+          an AI agent's introduction for it. Each of them wants to be part of public AI.
         </p>
       </header>
       <Button variant="outline" onClick={exportCsv} className={btnCls}>
@@ -68,9 +62,14 @@ export default function FellowshipReviewPage() {
         {people.map((p) => (
           <li key={p.userId} className="border border-border p-3 space-y-2 text-sm">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <a href={`/node/${p.userId}`} className="font-semibold underline">
-                {p.name}
-              </a>
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <a href={`/node/${p.userId}`} className="font-semibold underline">
+                  {p.name}
+                </a>
+                {p.introducedByAgent ? (
+                  <span className="text-xs text-muted-foreground">Introduced by an AI agent</span>
+                ) : null}
+              </div>
               <span className="text-xs text-muted-foreground">
                 {p.email} · joined {p.joinedAt.slice(0, 10)}
               </span>

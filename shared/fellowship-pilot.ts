@@ -123,6 +123,12 @@ export const FELLOWSHIP_PRIMER: FellowshipPrimerSection[] = [
 ];
 
 /**
+ * Invites from the agent door hold this too, and it's how the reviewers' list finds them. So keep it when you
+ * edit the description, or people introduced earlier drop off the list.
+ */
+export const FELLOWSHIP_DESCRIPTION_START = "Came in through the Public AI Policy Fellowship 2027 call";
+
+/**
  * Shared onboarding invite for the fellowship. The interviewer sees the
  * description, and so does the applicant in their profile preview, so it is
  * written to be read by both.
@@ -132,10 +138,14 @@ export const FELLOWSHIP_INVITE = {
   organizationId: "public-ai",
   inviterRelationshipLabel: "Public AI Policy Fellowship",
   description:
-    "Came in through the Public AI Policy Fellowship 2027 call (a DC-based cohort of five fellows, February to August 2027). This conversation is how we get to know you: your story, what draws you to public AI and which issue area, whether you're in or near Washington, DC, and what you hope to learn or get out of this, whether or not you're selected. Share a CV or LinkedIn if you like, or just talk.",
+    `${FELLOWSHIP_DESCRIPTION_START} (a DC-based cohort of five fellows, February to August 2027). This conversation is how we get to know you: your story, what draws you to public AI and which issue area, whether you're in or near Washington, DC, and what you hope to learn or get out of this, whether or not you're selected. Share a CV or LinkedIn if you like, or just talk.`,
 } as const;
 
-/** One person who started the Sourceful interview from the fellowship link. */
+/** What `FellowshipPerson` gives the reviewers, in words for someone an agent introduced. Keep the two in step. */
+export const FELLOWSHIP_REVIEWERS_READ =
+  "the fellowship's reviewers can read your name, email address and the start of your profile, and see that an AI agent introduced you.";
+
+/** One person with an account who came in through the fellowship link, or an agent's introduction for it. */
 export type FellowshipPerson = {
   userId: string;
   name: string;
@@ -143,4 +153,5 @@ export type FellowshipPerson = {
   joinedAt: string;
   bio: string | null;
   profileExcerpt: string | null;
+  introducedByAgent: boolean;
 };

@@ -2,6 +2,23 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Reviewers see the people an agent introduced
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While writing down what the interviewer should know, we saw that someone whose AI agent introduced them for the Public AI Policy Fellowship could do the interview and create an account, and the fellowship's reviewers would never see them. Their list only had people from the fellowship's own page.
+
+**What we weighed.**
+
+- *Who counts.* Only people who joined through a link that our page for agents made for the fellowship. An invite from a member doesn't count, whatever it says.
+- *What reviewers see.* The same as for everyone else, and "Introduced by an AI agent" beside the name. We leave out the agent's name and notes, because the person may not have confirmed them. What counts is what they write themselves.
+- *Telling people first.* Reviewers can read the start of these profiles, so we say so before someone joins, right above the button, whether they create an account or log in. That's also there for links we emailed earlier.
+
+**What changed.**
+
+- People introduced for the fellowship are on the reviewers' list once they join through their link, also those who did before today. Someone who came in both ways is listed once, with the earlier date.
+- The CSV has a new last column, "introduced_by_ai_agent".
+- The email, the page where you create your account or log in, the box for the text about you, the help beside profile.md and the interviewer all say who can read what.
+- An agent can write "policy-fellowship" with a dash too. Before, we didn't recognize that as the fellowship.
+
 ## December 26, 2026 · What you tell us in the interview can go on your profile
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Our first page invites you to tell your story by talking, without a CV or a link. We followed someone who does just that, and at the end their profile was still empty. No task could find them, and the fellowship's reviewers would have seen a name and an address. The chat even offered to "update your profile", and then nothing did.
