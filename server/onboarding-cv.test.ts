@@ -4,12 +4,14 @@ import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import { crc32, deflateRawSync, gzipSync } from "node:zlib";
 import {
+  CV_BUSY,
   CV_EMPTY,
   CV_MAX_BYTES,
   CV_NO_TEXT,
   CV_NOT_TEXT,
   CV_OLD_WORD,
   CV_TOO_BIG,
+  CV_TOO_MANY,
   CV_UNREADABLE_DOCX,
   CV_UNREADABLE_PDF,
   CV_WRONG_TYPE,
@@ -19,6 +21,7 @@ import {
 import { extractCvText } from "./onboarding-cv-service";
 import { buildProfileFromPublicUrl } from "./onboarding-link-profile";
 import { readPublicPage } from "./public-page";
+import { limitReading } from "./reading-limit";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -176,6 +179,68 @@ const picture = Buffer.concat([
   Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"),
   deflateRawSync(Buffer.from(Array.from({ length: 500 }, (_, i) => `${i * 7919}`).join(" "))),
 ]);
+
+test("several CVs at once are all read", async () => {
+  const names = ["one", "two", "three", "four", "five", "six"];
+  const read6 = await Promise.all(names.map((name, i) =>
+    i % 2 ? read(`${name}.docx`, docx(name)) : read(`${name}.pdf`, pdf(`BT /F1 12 Tf 20 100 Td (${name}) Tj ET`))));
+  assert.deepEqual(read6.map((cv) => cv.summary), names);
+});
+
+test("a file that's too much to read gets the usual message, and the server carries on", async (t) => {
+  const errors = t.mock.method(console, "error", () => {});
+  const huge = docx("Ada</w:t></w:r></w:p><w:p><w:r><w:t>".repeat(500_000));
+  let longest = 0;
+  let last = performance.now();
+  const beat = setInterval(() => {
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+  }, 10);
+  try {
+    await assert.rejects(read("cv.docx", huge), { status: 400, message: CV_UNREADABLE_DOCX });
+  } finally {
+    clearInterval(beat);
+  }
+  assert.ok(longest < 1_000, `others waited ${Math.round(longest)} ms`);
+  assert.deepEqual(errors.mock.calls.map((c) => c.arguments), [["[onboarding-cv] docx stopped"]]);
+  assert.equal((await read("cv.docx", docx(words))).summary, words);
+});
+
+test("CVs are still read when the reader can't start", async (t) => {
+  const errors = t.mock.method(console, "error", () => {});
+  const node = process.execPath;
+  process.execPath = "/nowhere/node";
+  t.after(() => void (process.execPath = node));
+  assert.equal((await read("cv.pdf", sample)).summary, words);
+  assert.equal((await read("cv.docx", docx(words))).summary, words);
+  await assert.rejects(read("cv.docx", "PK not a zip"), { status: 400, message: CV_UNREADABLE_DOCX });
+  assert.match(String(errors.mock.calls[0]!.arguments), /reader didn't start/);
+});
+
+test("one person can add plenty of files and links, but not without end", () => {
+  let time = 0;
+  const limit = limitReading(() => time);
+  const open: { end: () => void }[] = [];
+  const ask = (from: { userId?: string; address?: string }, method = "POST", done = true) => {
+    let answer: unknown[] = [];
+    const res = { status: (code: number) => ({ json: (body: unknown) => void (answer = [code, body]) }), end() {} };
+    const req = { method, userId: from.userId, socket: { remoteAddress: from.address } };
+    limit(req as never, res as never, () => void (answer = ["read"]));
+    open.push(res);
+    if (done) open.splice(0).forEach((each) => each.end());
+    return answer;
+  };
+  const ada = { userId: "ada", address: "192.0.2.1" };
+  for (let i = 0; i < 4; i++) assert.deepEqual(ask(ada, "POST", false), ["read"]);
+  assert.deepEqual(ask(ada, "POST", false), [429, { message: CV_BUSY }], "four are still being read");
+  assert.deepEqual(ask({ userId: "grace" }), ["read"], "and that's no trouble for others");
+  for (let i = 0; i < 36; i++) assert.deepEqual(ask(ada), ["read"]);
+  assert.deepEqual(ask(ada), [429, { message: CV_TOO_MANY }]);
+  assert.deepEqual(ask(ada, "GET"), ["read"]);
+  assert.deepEqual(ask({ address: "192.0.2.1" }), ["read"], "someone else on the same connection");
+  time += 10 * 60_000;
+  assert.deepEqual(ask(ada), ["read"], "ten minutes later");
+});
 
 /** Opens links to a site on this machine. Any other connection is noted, and fails the test. */
 async function site(t: TestContext, listener: RequestListener) {

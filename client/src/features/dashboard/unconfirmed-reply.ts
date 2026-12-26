@@ -1,4 +1,5 @@
 import type { Task } from "@shared/network-feed";
+import { EMAIL_NEEDS_ORGANIZATION, unsentEmail } from "@shared/task-email";
 
 /** The email replies to a task, oldest first. */
 function emailReplies(history: Task["history"]) {
@@ -35,14 +36,42 @@ function afterYes(history: Task["history"]): string {
     : "If you put the task back to draft for a small edit, set the status to open and save, and it stays theirs. If you submit it for matching instead, we look for someone else, and it's no longer theirs.";
 }
 
+/** Whether the volunteer who last said yes still has the task, as far as the history says. */
+function yesHolds(history: Task["history"]): boolean {
+  return history.findLast((h) => h.kind === "match_accepted" || h.kind === "match_released")?.kind === "match_accepted";
+}
+
 /**
- * What a task's owner reads once someone has said yes, or an email reply came that we filed with the task.
- * The page shows this as one note, so with both, they go in the order they came.
+ * That the task's email surely didn't go out, when, and what the owner can do. Never to whom or why: how they and
+ * the volunteer reach each other isn't settled yet.
+ */
+function unsentText(history: Task["history"]): string | null {
+  const unsent = unsentEmail(history);
+  if (!unsent) return null;
+  const failed = `Our email with this task didn't go out${onDate(new Date(String(unsent.at)))}.`;
+  if (unsent.kind === EMAIL_NEEDS_ORGANIZATION) {
+    return `${failed} We only write to a notify email when the task has an organization, or you belong to one. Once you do, set the status to draft and save, then to open and save, and we'll try again. Finding a volunteer works without an organization: set the status to draft and save, then submit the task for matching.`;
+  }
+  const stillThere = yesHolds(history) ? " The person who said yes can still read the task on the page where they answered." : "";
+  return `${failed}${stillThere} To try again, set the status to draft and save, then to open and save. If it fails again, ask an admin.`;
+}
+
+/**
+ * What a task's owner reads when the task's email didn't go out, once someone has said yes, or when an email reply
+ * came that we filed with the task. The page shows this as one note. The email comes first, because the owner can
+ * do something about it.
+ */
+export function confirmedReplyText(history: Task["history"]): string | null {
+  return [unsentText(history), yesAndReplyText(history)].filter(Boolean).join(" ") || null;
+}
+
+/**
+ * A yes and the replies we filed, in the order they came.
  *
  * Only the volunteer's own reply has a name. One without may be from the task's notify address, so after a yes
  * we say that it may not be the volunteer's.
  */
-export function confirmedReplyText(history: Task["history"]): string | null {
+function yesAndReplyText(history: Task["history"]): string | null {
   const yes = lastYes(history);
   if (!yes) return filedReplyText(history);
   const said = `Someone we offered this task to said yes${onDate(yes)}.`;
@@ -97,10 +126,22 @@ export function unconfirmedReplyText(history: Task["history"]): string | null {
 }
 
 /**
- * The short line in the task list, about whichever came last: a reply or a yes. The yes has its date here too,
- * or an old one would look like the answer to a newer offer.
+ * The short line in the task list: whichever came last, a reply or a yes, and whether the task's email didn't go
+ * out. While that holds, a yes needs no date of its own, because nobody was asked since.
  */
 export function replyLine(history: Task["history"]): string | null {
+  const news = latestNews(history);
+  const unsent = unsentEmail(history);
+  if (!unsent) return news;
+  const when = onDate(new Date(String(unsent.at)));
+  const failed = yesHolds(history)
+    ? `Someone said yes, but our email with the task didn't go out${when}`
+    : `Our email with this task didn't go out${when}`;
+  return news?.startsWith("A reply came") ? `${news}. ${failed}` : failed;
+}
+
+/** The yes has its date here too, or an old one would look like the answer to a newer offer. */
+function latestNews(history: Task["history"]): string | null {
   const yes = lastYes(history);
   const lastReply = emailReplies(history).at(-1);
   if (yes && (!lastReply || yes > lastReply.at)) {

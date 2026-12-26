@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from "express";
-import { AGENT_INTRO_LINK_DAYS, AGENT_INTRO_PATH, agentIntroSchema } from "@shared/agent-intro";
+import { AGENT_INTRO_LINK_DAYS, AGENT_INTRO_PATH, agentIntroProblems, agentIntroSchema } from "@shared/agent-intro";
 import { HUMAN_CHECK_MAX_NUMBER } from "@shared/human-check";
 import { FELLOWSHIP_INVITE } from "@shared/fellowship-pilot";
 import { AgentIntroError, createAgentIntroduction } from "../agents/agent-intro-service";
@@ -33,13 +33,15 @@ function agentGuide() {
           opportunity: `optional, e.g. "${FELLOWSHIP_INVITE.token}" for the Public AI Policy Fellowship`,
           about: "required, 40 to 4000 characters: who they are and what they care about, in your words",
           hopes: "optional: what they hope to learn, do or find",
-          links: "optional: up to 5 public URLs (CV, LinkedIn, personal site)",
+          links: "optional: up to 5 public URLs (CV, LinkedIn, personal site), with or without https://",
           personAskedForThis: "required, must be true: the person asked you to do this",
           proofOfWork: "required: from step 2",
         },
       },
     ],
     whatHappensNext: `We email the person a private link that works for ${AGENT_INTRO_LINK_DAYS} days. When they open it, our interviewer sees your notes and checks them with the person. You won't receive the link, and one introduction per person per day is enough.`,
+    ifSomethingNeedsFixing:
+      "A 400 means nothing was sent. message says what to fix, and fields lists it as [{ field, message }], where field is the place in your JSON, e.g. person.email, or links.0 for the first link. Then send it again with a fresh proofOfWork, because each challenge works once. If the body isn't valid JSON, you get only message.",
     please: [
       "Only introduce someone who asked you to.",
       "Write what you actually know; the person will see and correct it.",
@@ -56,15 +58,20 @@ export function registerAgentRoutes(app: Express): void {
   app.post(AGENT_INTRO_PATH, async (req: Request, res: Response) => {
     const body = req.body as { proofOfWork?: unknown } | undefined;
     if (!verifyHumanCheckPayload(body?.proofOfWork)) {
-      return res.status(400).json({
-        message:
-          "Please include a fresh proofOfWork (see GET /api/agents for the three steps). Each challenge works once and lasts 10 minutes.",
-      });
+      const message =
+        "Please include a fresh proofOfWork (see GET /api/agents for the three steps). Each challenge works once and lasts 10 minutes.";
+      return res.status(400).json({ message, fields: [{ field: "proofOfWork", message }] });
     }
     const parsed = agentIntroSchema.safeParse(body);
     if (!parsed.success) {
+      const fields = agentIntroProblems(parsed.error);
       return res.status(400).json({
-        message: "A few fields need another look. See GET /api/agents for the shape.",
+        message: [
+          "This introduction wasn't sent, because a few things need another look.",
+          ...fields.map((f) => `${f.field}: ${f.message}`),
+          "Then send it again with a fresh proofOfWork. See GET /api/agents for the shape.",
+        ].join(" "),
+        fields,
         issues: parsed.error.flatten(),
       });
     }

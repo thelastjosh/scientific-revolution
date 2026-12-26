@@ -56,6 +56,7 @@ import { sendConnectorHandoffsIfNeeded } from "./connectors/task-handoff-service
 import { sendAdminTest } from "./connectors/connector-service";
 import { registerConnectorRoutes } from "./connector-routes";
 import { extractCvText } from "./onboarding-cv-service";
+import { limitReading } from "./reading-limit";
 import { registerNetworkRoutes } from "./network-routes";
 import { registerAgentOfferRoutes } from "./agent-offer-routes";
 import { stopOfferIfOver } from "./agent-offer-service";
@@ -206,6 +207,7 @@ function maskCredentialRef(ref: string | null | undefined): string {
 export async function registerRoutes(app: Express): Promise<void> {
   // First, so the human check runs before the routes it guards.
   registerHumanCheckRoutes(app);
+  app.use(["/api/onboarding/cv/extract", "/api/onboarding/profile-from-link"], limitReading());
   registerAgentRoutes(app);
   registerAuthRoutes(app);
 

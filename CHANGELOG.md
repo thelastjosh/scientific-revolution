@@ -19,6 +19,59 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - An unfinished conversation still opens at its newest message.
 - If your device is set to reduce motion, the chat jumps to a new message instead of gliding.
 
+## December 26, 2026 · Agents hear what to fix in an introduction
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. On `/agents`, someone's AI agent can introduce the person it helps. Reading that page again, we saw that a link written the usual way, `linkedin.com/in/ana`, was refused with "A few fields need another look", and no word on which ones. A sixth link was left out without telling anyone.
+
+**What we weighed.**
+
+- *One set of sentences.* The page and the API now use the same check and the same words, so an agent gets the same advice at either door. The page makes the check before it sends anything, so nobody waits to hear that a field is empty.
+- *Agents that already use the API.* `message` and `issues` are still there, in the same shape. The new list, `fields`, comes next to them, because `issues` can say that something about the person is wrong, but not that it's their email.
+- *Cutting off or telling.* The boxes used to stop at their limit, so the end of a long pasted text just went missing. Now all of it stays, and the page says how much fits.
+- *What counts as a link.* We put "https://" in front of something like `example.org/ana`. A plain word or an email address isn't a page, so we ask about it instead of guessing.
+
+**What changed.**
+
+- The form on `/agents` says which fields need another look and what to do, next to each one. What you typed stays.
+- Links work with or without "https://", in the form and through the API. With more than five, the form asks you to choose.
+- An agent that uses the API reads what to fix in one message, and as a list for a program. `/agents.md` and `/api/agents` explain it.
+- A hidden character that we can't save, which can come along with pasted text, gets a plain answer too. Before, it looked like something broke on our side.
+- A screen reader hears when something needs fixing, and the keyboard goes to the first field to fix. After sending, it goes to the thank-you.
+
+## December 26, 2026 · Set limits for reading CV files
+
+**Where it came from.** Building and reviewing "Link to your CV and we'll read it", below. A CV can now come from an upload, a link or an email, and all three go through one reader. So we gave that reader clear limits.
+
+**What we weighed.**
+
+- *Where to read.* Reading a CV kept the whole server busy until it was done. Now each PDF or DOCX is read in a small process of its own, which can stop at any moment while everyone else carries on.
+- *How much is enough.* We made CVs the way people do: in Word, LibreOffice, LaTeX and a browser, with big photos, as scans, and up to hundreds of pages. The longest took about one second and 180 MB. The limits are 8 seconds and 400 MB.
+- *How many files from one person.* 40 files and links in ten minutes, which is meant to be enough for a room full of people who share one connection. It's four at a time, so in that room a fifth person may have to try again a minute later.
+
+**What changed.**
+
+- A file that takes too much to read gets the message you'd get for any file we can't open, with a suggestion to try another format.
+- Two files are read at a time and the others wait their turn. If it takes too long, we ask you to try again in a minute.
+- The words we get from a CV are the same as before.
+
+## December 26, 2026 · A yes gets you the task by email, and the owner knows when it didn't
+
+**Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. While checking what the dashboard's assistant says, we found that some volunteers never get the email with their task: if whoever posted it isn't in an organization, we skipped it. The volunteer could read that no email went out. The person who posted the task couldn't, and would think all was well.
+
+**What we weighed.**
+
+- *Why it needed an organization at all.* For its name in the email, and for the organization's own message log. A volunteer's email can do without both. The offer already went to the same person, with the same task in it.
+- *Notify addresses still need one.* The owner types those in. Without this rule, anyone who signs up could have us write to whomever they like.
+- *One yes, one email.* It's noted on the task and in our list of emails, so opening the task again, or adding an organization later, doesn't send a second one.
+- *Only saying it when it's sure.* Sometimes a mail service gives no clear answer, and the email may have arrived. Then we don't tell the owner that it failed.
+- *What the owner needs.* When it happened and what to do, in plain words. Not why, and not who the volunteer is.
+
+**What changed.**
+
+- If you say yes to a task, you get its email, also when the task has no organization.
+- If a task's email didn't go out, your task list and the task say so, with the time and how to try again. That goes away once an email does go out, or once the task passes to someone else.
+- The dashboard's assistant knows about both.
+
 ## December 26, 2026 · "Forget it" forgets all of it
 
 **Where it came from.** The review of "Forgetting one link leaves the others alone", below, found a few places where a link you turned down in the interview still left something behind. "Leave it out", which you see when saving fails, kept the card. A sign-up form that was already open kept the name we had read from the page. And after the last "No, forget it", the keyboard was back at the top of the page.
