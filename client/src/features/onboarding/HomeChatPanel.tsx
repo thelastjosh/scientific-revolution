@@ -169,7 +169,14 @@ export function HomeChatPanel({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const cvFileRef = useRef<HTMLInputElement>(null);
   const inChatProfilePreviewShownRef = useRef(false);
+  const chatRef = useRef<HTMLDivElement>(null);
   const scrollRaf = useRef<number>(0);
+  /** False once they scroll up to read, until they come back down or do something new. */
+  const followingRef = useRef(true);
+  /** When they last used the wheel, a finger, the scroll bar or a key to scroll. */
+  const scrolledByHandRef = useRef(-Infinity);
+  const inConversationRef = useRef(false);
+  inConversationRef.current = messages.length > 0;
   /** Messages that were already here when the page loaded: shown at once, not typed out. */
   const restoredIdsRef = useRef<Set<string>>(new Set());
   /** Who the saved copy was looked up for. */
@@ -212,18 +219,64 @@ export function HomeChatPanel({
     setSaveProblem(null);
   }, []);
 
-  const scheduleScrollToBottom = useCallback(() => {
+  /** Text that is typed out moves it a line at a time. Gliding all the while would swallow their own scrolling. */
+  const scheduleScrollToBottom = useCallback((glide = false) => {
     if (scrollRaf.current) return;
-    scrollRaf.current = requestAnimationFrame(() => {
+    const scroll = () => {
+      // Moving the chat while they scroll would undo what they do. First see where they go.
+      if (performance.now() - scrolledByHandRef.current < 250) {
+        scrollRaf.current = requestAnimationFrame(scroll);
+        return;
+      }
       scrollRaf.current = 0;
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-    });
+      const chat = chatRef.current;
+      if (!chat || !followingRef.current) return;
+      const lessMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const behavior = glide && !lessMotion ? "smooth" : "auto";
+      // Zoomed in, the page around the chat scrolls too. Before a conversation it stays at its top, where Login is.
+      if (inConversationRef.current) bottomRef.current?.scrollIntoView({ behavior });
+      else chat.scrollTo({ top: chat.scrollHeight, behavior });
+    };
+    scrollRaf.current = requestAnimationFrame(scroll);
+  }, []);
+
+  useEffect(() => {
+    const lastTops = new WeakMap<Element, number>();
+    const onScroll = ({ target }: Event) => {
+      const chat = chatRef.current;
+      const end = bottomRef.current;
+      if (!chat || !end || !(target instanceof Element) || !target.contains(end)) return;
+      const top = target.scrollTop;
+      const before = lastTops.get(target) ?? 0;
+      lastTops.set(target, top);
+      if (top < before) {
+        // It also moves up when what's in it gets shorter, and then it's still at its end.
+        if (target.scrollHeight - target.clientHeight - top > 2) followingRef.current = false;
+      } else if (top > before) {
+        const edge = Math.min(chat.getBoundingClientRect().bottom, window.innerHeight);
+        if (end.getBoundingClientRect().top <= edge) followingRef.current = true;
+      }
+    };
+    const onHand = (e: Event) => {
+      if (e instanceof KeyboardEvent && !["ArrowUp", "PageUp", "Home"].includes(e.key)) return;
+      scrolledByHandRef.current = performance.now();
+    };
+    const options = { capture: true, passive: true };
+    const byHand = ["wheel", "touchmove", "pointerdown", "keydown"];
+    // The page around the chat scrolls as well, and scroll events don't bubble.
+    document.addEventListener("scroll", onScroll, options);
+    byHand.forEach((type) => document.addEventListener(type, onHand, options));
+    return () => {
+      document.removeEventListener("scroll", onScroll, options);
+      byHand.forEach((type) => document.removeEventListener(type, onHand, options));
+    };
   }, []);
 
   const resetChatToHome = useCallback(() => {
     navigate("/");
     clearSavedInterviews();
     conversationRef.current += 1;
+    followingRef.current = true;
     setMessages([]);
     setDraft("");
     setChatError(null);
@@ -372,6 +425,7 @@ export function HomeChatPanel({
       restored.push({ id: id(), role: "assistant", text: "", authCardMode: "register" });
     }
     restoredIdsRef.current = new Set(restored.map((m) => m.id));
+    followingRef.current = true;
     inChatProfilePreviewShownRef.current = restored.some((m) => m.inlineProfilePreview);
     setMessages(restored);
     setDraft(saved?.draft ?? "");
@@ -424,13 +478,14 @@ export function HomeChatPanel({
   ]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, chatLoading, linkProfileLoading]);
+    if (!keepNoticeInView) scheduleScrollToBottom(true);
+  }, [messages.length, chatLoading, linkProfileLoading, keepNoticeInView, scheduleScrollToBottom]);
 
   const addAuthCard = (
     mode: "login" | "register",
     registerNamePrefill?: NamePrefill,
   ) => {
+    followingRef.current = true;
     setMessages((prev) => [
       ...prev,
       {
@@ -546,6 +601,7 @@ export function HomeChatPanel({
   const answerClass = `${navButtonClass} aria-disabled:opacity-50`;
 
   const sayYes = (addition: ProfileAddition) => {
+    followingRef.current = true;
     answeredRef.current = true;
     changeWaiting(waitingRef.current.map((a) => (a === addition ? { ...a, addedBy: userId } : a)));
     void saveWaiting();
@@ -594,6 +650,7 @@ export function HomeChatPanel({
 
   const createAccount = async (payload: Parameters<typeof register>[0]) => {
     setCreatingAccount(true);
+    followingRef.current = true;
     try {
       await register({ ...payload, inviteToken: inviteProfile?.token ?? null });
       // If we can't tell which account it is, we ask instead.
@@ -640,6 +697,7 @@ export function HomeChatPanel({
   ) => {
     await login(email, password, inviteTokenArg ?? inviteProfile?.token ?? null);
     setLoginModalOpen(false);
+    followingRef.current = true;
     if (stillReadingRef.current) {
       setMessages((prev) => [
         ...prev,
@@ -662,6 +720,7 @@ export function HomeChatPanel({
     const userMsg: ChatMessage = { id: id(), role: "user", text };
     const userIndex = messages.length;
     const conversation = conversationRef.current;
+    followingRef.current = true;
     setChatError(null);
     setDraft("");
     onUserMessage?.(userIndex, text);
@@ -755,6 +814,7 @@ export function HomeChatPanel({
     if (!ready || linkProfileLoading) return;
     const conversation = conversationRef.current;
     const startedBy = userIdRef.current;
+    followingRef.current = true;
     setLinkProfileLoading(true);
     setChatError(null);
     try {
@@ -806,6 +866,7 @@ export function HomeChatPanel({
       showProblem(problem);
       return;
     }
+    followingRef.current = true;
     setCvUploadState("uploading");
     setCvUploadError(null);
     try {
@@ -954,7 +1015,7 @@ export function HomeChatPanel({
         )}
       </header>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-6 space-y-10 custom-scrollbar">
+      <div ref={chatRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-6 space-y-10 custom-scrollbar">
         {!ready && (
           <p className="text-sm text-muted-foreground uppercase tracking-widest">
             Loading…
@@ -1197,6 +1258,7 @@ export function HomeChatPanel({
                 onClick={() => {
                   if (!settled) return;
                   answeredRef.current = true;
+                  followingRef.current = true;
                   void saveWaiting();
                 }}
                 className={answerClass}

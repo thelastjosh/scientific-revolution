@@ -2,6 +2,23 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · A zoomed-in interview opens at its top
+
+**Where it came from.** When we made it possible to zoom in on every page, the review of that change found that at 400% the front page opened a little way down. "Sourceful" and "Login" were out of view, and you had to find out that you could scroll up. While we looked into it, we saw something else: if you scrolled up to read while an answer was being typed out, at any size, the chat pulled you back down.
+
+**What we weighed.**
+
+- *What should move.* Zoomed in, the chat scrolls, and so does the page around it. Before you've said anything, only the chat moves now, so the page stays at its top. Once you're talking, both move, because otherwise the newest message could be below the edge of the screen.
+- *When to stop following.* As soon as you scroll up, even a little. We follow again when you come back down to the newest message, or when you do something new, like sending a message or adding a link.
+- *Gliding or stepping.* The chat used to glide down all the time while text was typed out, and that swallowed your own scrolling. Now it moves a line at a time. It still glides to a new message, unless your device asks for less motion.
+
+**What changed.**
+
+- Zoomed in, the front page opens with "Sourceful" and "Login" in view.
+- If you scroll up to read, you stay there, also when a new message comes in.
+- An unfinished conversation still opens at its newest message.
+- If your device is set to reduce motion, the chat jumps to a new message instead of gliding.
+
 ## December 26, 2026 · "Forget it" forgets all of it
 
 **Where it came from.** The review of "Forgetting one link leaves the others alone", below, found a few places where a link you turned down in the interview still left something behind. "Leave it out", which you see when saving fails, kept the card. A sign-up form that was already open kept the name we had read from the page. And after the last "No, forget it", the keyboard was back at the top of the page.
