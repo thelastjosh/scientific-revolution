@@ -1,3 +1,4 @@
+import { registerSlackWebhook, resumeSlack } from "./slack/inbound";
 import { resumeInterview } from "./email/interview-store";
 import type { Express, Request, Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
@@ -179,7 +180,7 @@ const profileUpdateSchema = z.object({
 });
 
 const adminMemberNotifySchema = z.object({
-  channel: z.enum(["email", "workspace_message", "telegram"]),
+  channel: z.enum(["email", "workspace_message", "telegram", "slack"]),
   subject: z.string().max(200).optional(),
   body: z.string().max(8000).optional(),
 });
@@ -267,11 +268,14 @@ export async function registerRoutes(app: Express): Promise<void> {
       const token = normalizeInviteToken(raw);
       const invite = await getInviteByToken(token);
       const inviteValidity = evaluateInviteValidity(invite);
+      const resumeToken = req.get("X-Interview-Token");
       // Must not cache: openingMessage is A/B random; cached responses always repeat one line.
       res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate");
       res.json({
         interview: !token || inviteValidity === "valid"
-          ? await resumeInterview(req.get("X-Interview-Token"), token)
+          ? resumeToken?.startsWith("slack-")
+            ? await resumeSlack(resumeToken, token)
+            : await resumeInterview(resumeToken, token)
           : undefined,
         openingMessage: openingMessageFromInvite(invite),
         inviteValidity,
@@ -792,17 +796,17 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
       return res.json({ ok: true as const, channel: "email", detail: out.detail });
     }
-    if (parsed.data.channel === "telegram") {
+    if (parsed.data.channel === "telegram" || parsed.data.channel === "slack") {
       const out = await sendAdminTest({
         targetUserId: targetId,
         actorUserId: req.userId,
-        provider: "telegram",
+        provider: parsed.data.channel,
         body: parsed.data.body,
       });
       if (!out.ok) {
         return res.status(out.status ?? 502).json({ message: out.reason });
       }
-      return res.json({ ok: true as const, channel: "telegram", detail: out.detail });
+      return res.json({ ok: true as const, channel: parsed.data.channel, detail: out.detail });
     }
     const out = await adminSendTestWorkspaceMessage({
       targetUserId: targetId,
@@ -880,6 +884,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   registerAgentOfferRoutes(app);
   registerMatchmakingRoutes(app);
   registerFellowshipPilotRoutes(app);
+  registerSlackWebhook(app);
   registerResendInboundWebhook(app);
   registerAgentMailInboundWebhook(app);
 }

@@ -77,6 +77,14 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - It suggests asking the person the task went to whether they wrote. If they did, they can reply again from the address our email went to, or tell you directly.
 - There is no new email, and tasks without such a reply look the same.
 
+## December 25, 2026 · Say hello to Sourceful in Slack
+
+**Where it came from.** During the Public AI Policy Fellowship call, organizers wanted people to start an interview where they were already writing. We tried email first. For people who work together in Slack, a direct message was a natural next step.
+
+**What we weighed.** Sending people straight to the site would mean asking them to tell their story twice. We carry the conversation over and leave the decision to join until they get there. For task updates, a mistyped Slack ID could send someone else your work, so we ask you to confirm a code first.
+
+**What changed.** If your workspace turns this on, you can chat privately with Sourceful in Slack and attach a PDF or Word CV. A private link gives you seven days to finish signing up on the site. In review, we caught Slack’s formatting showing up in the conversation. Links, email addresses and symbols like “&” now read naturally on both sides. Already a member? You can connect Slack in your dashboard and get a direct message when you open a task.
+
 ## December 25, 2026 · We say when an organization already has an agent
 
 **Where it came from.** The review of "Error messages on the admin side" (the network pages) tried to register a second agent for an organization. The answer was "Please try again in a moment", which would never have worked.

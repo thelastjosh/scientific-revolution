@@ -27,15 +27,22 @@ Object.assign(process.env, {
   EMAIL_PROVIDER: "resend",
   RESEND_API_KEY: "re_test",
   TELEGRAM_BOT_TOKEN: "test",
+  SLACK_BOT_TOKEN: "test",
 });
 
-// Only this machine gets a real request. Mail, Telegram and organizations' agents get a made-up answer.
+// Only this machine gets a real request. Mail, Slack, Telegram and organizations' agents get a made-up answer.
 const realFetch = globalThis.fetch;
 let outside: string[] = [];
 globalThis.fetch = async (input, init) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("http://127.0.0.1:")) return realFetch(input, init);
   outside.push(new URL(url).hostname);
+  if (url === "https://slack.com/api/chat.postMessage") {
+    assert.equal(init?.method, "POST");
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer test");
+    assert.equal(JSON.parse(String(init?.body)).channel, "D12345");
+    return Response.json({ ok: true, ts: "1760000000.000001" });
+  }
   return Response.json({ id: "made-up", ok: true, result: { message_id: 1 } });
 };
 
@@ -104,6 +111,9 @@ before(async () => {
   await db.insert(chatSessions).values({ userId: ids.member!, type: "workspace" });
   await db.insert(channelCredentials).values({
     userId: ids.member!, provider: "telegram", accountLabel: "Test", credentialRef: JSON.stringify({ chatId }),
+  });
+  await db.insert(channelCredentials).values({
+    userId: ids.member!, provider: "slack", accountLabel: "Test", credentialRef: JSON.stringify({ channelId: "D12345" }),
   });
   await db.insert(onboardingInvites).values({ token: sharedInvite, organizationId: orgId });
 
@@ -449,6 +459,10 @@ test("every change made through an admin route is recorded, without anything pri
     body: { channel: "telegram", body: words },
     event: { eventType: "admin_test_telegram", ...user, payload: null },
   }, {
+    route: "POST /api/admin/members/:userId/notify-test", values: async () => ids.member!,
+    body: { channel: "slack", body: words },
+    event: { eventType: "admin_test_slack", ...user, payload: null },
+  }, {
     // This one throws, where the phone change above comes back empty.
     route: "POST /api/admin/network/agents/:organizationId/rotate-secret", values: async () => `nobody-${run}`,
     body: {}, status: 404,
@@ -471,7 +485,7 @@ test("every change made through an admin route is recorded, without anything pri
     assert.equal(record.length, i + 1, route);
     assert.partialDeepStrictEqual(record[i], event, route);
   }
-  assert.deepEqual(outside, ["api.resend.com", "example.org", "api.telegram.org"]);
+  assert.deepEqual(outside, ["api.resend.com", "example.org", "api.telegram.org", "slack.com"]);
   // Longer than any task's ID, so there's nothing to do or to keep.
   assert.equal((await call("POST", "/api/admin/matchmaking/demo", "admin", { taskId: "T".repeat(33) })).status, 400);
   assert.equal((await recordOf("admin")).length, already + changes.length);
@@ -480,7 +494,7 @@ test("every change made through an admin route is recorded, without anything pri
 
   const everything = JSON.stringify(await recordOf("admin"));
   const secret = (await agent()).signingSecret;
-  for (const text of [phone, words, secret, "key:", address("member"), chatId, sharedInvite]) {
+  for (const text of [phone, words, secret, "key:", address("member"), chatId, "D12345", sharedInvite]) {
     assert.ok(!everything.includes(text), text);
   }
 });
@@ -603,6 +617,7 @@ test("if it can't be recorded, a change isn't made and a read goes on", async ()
       await call("POST", `/api/admin/members/${ids.member}/notify-test`, "unrecorded", { channel: "workspace_message" }),
       await call("POST", `/api/admin/members/${ids.member}/notify-test`, "unrecorded", { channel: "email" }),
       await call("POST", `/api/admin/members/${ids.member}/notify-test`, "unrecorded", { channel: "telegram" }),
+      await call("POST", `/api/admin/members/${ids.member}/notify-test`, "unrecorded", { channel: "slack" }),
       await call("POST", `/api/admin/network/agents/${orgId}/ping`, "unrecorded", {}),
       await call("POST", `/api/invites/${sharedInvite}/revoke`, "unrecorded", {}),
       await call("PUT", `/api/org/${orgId}/network-agent`, "unrecorded", {

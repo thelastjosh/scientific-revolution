@@ -42,6 +42,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run test:email
+      - run: npm run test:slack
       - run: npm run build:client
       - run: npm run build:vercel-api
       - name: Migrate and seed an empty database

@@ -1,3 +1,4 @@
+import { slackAdapter } from "./adapters/slack-adapter";
 import type { ConnectorCatalogEntry, ConnectorId } from "@shared/connectors/types";
 import { telegramAdapter } from "./adapters/telegram-adapter";
 import type { ConnectorAdapter } from "./types";
@@ -52,12 +53,23 @@ type RegistryEntry = {
 
 const REGISTRY: Record<ConnectorId, RegistryEntry> = {
   telegram: { catalog: TELEGRAM_CATALOG, adapter: telegramAdapter },
+  slack: {
+    catalog: {
+      id: "slack", label: "Slack", status: "available",
+      description: "Get task handoffs in a direct message.",
+      capabilities: { outboundSend: true, taskHandoff: true, adminTest: true, userTest: true },
+      setupHint: "Copy your member ID from your Slack profile (U…) or paste your DM ID with the app (D…).",
+    },
+    adapter: slackAdapter,
+  },
   phone: { catalog: PHONE_CATALOG, adapter: null },
   signal: { catalog: SIGNAL_CATALOG, adapter: null },
 };
 
 export function listCatalog(): ConnectorCatalogEntry[] {
-  return Object.values(REGISTRY).map((e) => e.catalog);
+  return Object.values(REGISTRY)
+    .filter((e) => e.catalog.id !== "slack" || slackAdapter.isPlatformConfigured())
+    .map((e) => e.catalog);
 }
 
 export function getCatalogEntry(id: ConnectorId): ConnectorCatalogEntry {
@@ -71,6 +83,7 @@ export function getAdapter(id: ConnectorId): ConnectorAdapter | null {
 /** Connectors that can send outbound messages today. */
 export function listSendCapableConnectorIds(): ConnectorId[] {
   return (Object.keys(REGISTRY) as ConnectorId[]).filter((id) => {
+    if (id === "slack" && !slackAdapter.isPlatformConfigured()) return false;
     const entry = REGISTRY[id];
     return entry.catalog.status === "available" && entry.adapter != null && entry.catalog.capabilities.outboundSend;
   });
