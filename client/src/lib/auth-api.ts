@@ -3,6 +3,9 @@ import type { User } from "@shared/schema";
 
 export type PublicUser = Omit<User, "passwordHash">;
 
+/** `inviteNotice` says why the invite someone came with wasn't added to their account. */
+type SignedIn = { user: PublicUser; inviteNotice?: string };
+
 async function jsonMessage(res: Response): Promise<string> {
   try {
     const data: unknown = await res.json();
@@ -29,7 +32,7 @@ export async function login(
   email: string,
   password: string,
   inviteToken?: string | null,
-): Promise<{ user: PublicUser }> {
+): Promise<SignedIn> {
   const res = await fetch("/api/auth/login", {
     method: "POST",
     credentials: "include",
@@ -37,7 +40,7 @@ export async function login(
     body: JSON.stringify({ email, password, inviteToken: inviteToken ?? null }),
   });
   if (!res.ok) throw new Error(await jsonMessage(res));
-  return (await res.json()) as { user: PublicUser };
+  return (await res.json()) as SignedIn;
 }
 
 export async function register(payload: {
@@ -46,7 +49,7 @@ export async function register(payload: {
   lastName: string;
   password: string;
   inviteToken?: string | null;
-}): Promise<{ user: PublicUser }> {
+}): Promise<SignedIn> {
   const res = await humanCheckedFetch("/api/auth/register", {
     method: "POST",
     credentials: "include",
@@ -54,7 +57,7 @@ export async function register(payload: {
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(await jsonMessage(res));
-  return (await res.json()) as { user: PublicUser };
+  return (await res.json()) as SignedIn;
 }
 
 export async function logout(): Promise<void> {

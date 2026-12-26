@@ -2,6 +2,20 @@
 
 Where each change came from, what we tried, and what changed. Newest first. See [`AGENTS.md`](AGENTS.md) for how to write an entry.
 
+## December 26, 2026 · Invites and agents that do what they say
+
+**Where it came from.** Josh Tan asked for a closer look at invites and at the agents that organizations connect, after the latest round of automatic tests.
+
+**What we weighed.** When we send someone a personal invite, it's meant for them, so it goes with the account that has that address. We thought about letting it pass quietly when it doesn't match. We'd rather say so, because you should know whether your invite counted. Links without an address still work for everyone who has them.
+
+For agents, one person decides whether an agent is on: an admin. How well we can reach it is a separate thing, so we now keep the two apart.
+
+**What changed.**
+
+- A personal invite is added to the account with the address it was sent to. If you sign in with another one, you still get in, and we tell you what to do about the invite.
+- An agent stays on, off or waiting until an admin changes that. Messages and signs of life only say whether we can reach an agent that's on.
+- New tests check this on a practice database.
+
 ## December 25, 2026 · Kinder errors, and steadier invites, offers and links
 
 **Where it came from.** The first round of automatic tests on Sourceful. While adding them we read closely through sign-up, invites, task offers and email, and fixed what we found along the way.

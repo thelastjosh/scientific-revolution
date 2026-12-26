@@ -39,7 +39,7 @@ export async function createApp(): Promise<Express> {
     if (typeof forwarded === "string" && forwarded.length > 0) {
       try {
         const u = new URL(forwarded);
-        req.url = `${u.pathname}${u.search}`;
+        if (u.pathname.startsWith("/api/")) req.url = `${u.pathname}${u.search}`;
       } catch {
         /* ignore */
       }
