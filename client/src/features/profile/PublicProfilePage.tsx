@@ -83,7 +83,6 @@ async function loadPerson(id: string, viewerId: string): Promise<Person | null> 
 function Page({ children }: { children: ReactNode }) {
   return (
     <main className="min-h-screen p-6 bg-background text-foreground font-mono">
-      <title>Profile · Sourceful</title>
       <meta name="robots" content="noindex" />
       <div className="max-w-3xl mx-auto space-y-6">{children}</div>
     </main>

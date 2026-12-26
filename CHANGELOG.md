@@ -18,6 +18,21 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - Without a last name, the notes read as before.
 - A last name with a web address in it is sent back with a clear message, as a first name already was.
 
+## December 26, 2026 · Every page has a name in your browser
+
+**Where it came from.** Looking through Sourceful with several tabs open. Only the profile page and the "page not found" page had a title. For every other page, the browser tab, your history and a saved bookmark showed just the address, and a screen reader had no name to read out.
+
+**What we weighed.**
+
+- *What a title may say.* Titles stay in your browser's history, where the next person at the same computer can read them. So a title says what kind of page it is, and never whose: no names, no tasks, and nothing from an invitation or an offer link.
+- *One list, or a title in each page.* We keep one list, by address. That way the title is already right while a page is still loading, and there is never more than one. A test checks that every page is on it.
+- *When your sign-in runs out.* The page is then hidden behind "Sign in again", so that's what the tab says too, until you're back.
+
+**What changed.**
+
+- Every page has a title, such as "Sign in · Sourceful", "Dashboard · Sourceful" or "Task offer · Sourceful". It follows you when you move to another page or go back.
+- While Sourceful itself is still loading, the tab says "Sourceful" instead of the address.
+
 ## December 26, 2026 · The admin page on matching says what its numbers mean
 
 **Where it came from.** Josh Tan asked for Sourceful to keep improving through the holidays. Reading the admin page on matching again, we saw two numbers that didn't go together. With two people who said yes, two who said no and four who hadn't answered yet, it showed 25% accepted and 50% declined. Everything else on the page was in the matcher's own words, such as "Propose", "Avg conf." and "Top score 0.05 below threshold 0.12".
