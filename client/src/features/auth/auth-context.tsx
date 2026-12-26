@@ -41,12 +41,6 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-/** Invites and offers open without signing in, so they stay open. An interview link (#resume) doesn't. */
-function whereToLeaveTo(): string {
-  const { pathname, search } = window.location;
-  return pathname === "/" || pathname.startsWith("/match/offer/") ? pathname + search : "/";
-}
-
 /** Holds back what a page does after signing in, when the page is about to start fresh. */
 const never = () => new Promise<never>(() => {});
 
@@ -247,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={value}>
       {startingFresh ? null : children}
       {away && !startingFresh ? (
-        <SignInAgain onSignIn={signInAgain} onLeave={() => startFresh(whereToLeaveTo())} />
+        <SignInAgain onSignIn={signInAgain} onLeave={() => startFresh("/")} />
       ) : null}
     </AuthContext.Provider>
   );
