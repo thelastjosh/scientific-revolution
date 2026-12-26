@@ -198,6 +198,11 @@
   }
 }
 
+/* Pulling down on the interview's chat shouldn't reload the page, also where older browsers skip this on a part that has nothing to scroll. */
+html:has(#root > .h-dvh) {
+  overscroll-behavior-y: contain;
+}
+
 /* The tabs move below the name when the two no longer fit side by side. */
 @media (width < 40rem) {
   .h-screen.overflow-hidden > header {
