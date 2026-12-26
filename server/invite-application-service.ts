@@ -15,7 +15,7 @@ import {
   FELLOWSHIP_REVIEWERS_READ,
   FELLOWSHIP_REVIEWERS_READ_INTRODUCED,
 } from "@shared/fellowship-pilot";
-import { isAgentFellowshipInvite } from "./fellowship-pilot/invite";
+import { isAgentFellowshipInvite, TOLD_WHO_READS } from "./fellowship-pilot/invite";
 
 /** Whether this person came in through this invite, whatever has happened to it since. */
 export async function hasUsedInvite(inviteToken: string, userId: string): Promise<boolean> {
@@ -159,7 +159,8 @@ export async function applyInviteContextToUser(input: {
         inviteToken: input.inviteToken,
         redeemerUserId: input.userId,
         redeemerEmail: input.userEmail,
-        sessionId: input.sessionId ?? null,
+        // `whoWillRead` was on the page they joined from. The reviewers' list asks for this.
+        sessionId: isAgentFellowshipInvite(invite) ? TOLD_WHO_READS : (input.sessionId ?? null),
       });
     } catch (e) {
       const err = e as { code?: string };

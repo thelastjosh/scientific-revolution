@@ -213,6 +213,33 @@ test("someone signed in joins the list with a yes, once, and is told where they 
   assert.deepEqual(await you(other.cookie), { id: other.id, onList: false });
 });
 
+test("someone who joined through an agent's link before the page said who reads it is listed only after a yes", async () => {
+  const { invite } = await introduce("untold", FELLOWSHIP_INVITE.token);
+  const { id, cookie } = await join("untold", invite.token);
+  // What joining left behind before we noted who was told.
+  await db.update(inviteRedemptions).set({ sessionId: null }).where(eq(inviteRedemptions.redeemerUserId, id));
+  const you = async () => JSON.parse((await call("/api/fellowship/pilot", cookie)).text).you;
+  const stillOff = async (when: string) => {
+    assert.deepEqual(await listed("untold"), [], when);
+    assert.deepEqual(await you(), { id, onList: false }, when);
+  };
+  await stillOff("at first");
+
+  // Coming back through the same link doesn't change that, also not with the note sent along.
+  await call("/api/auth/login", "", { email: address("untold"), password, inviteToken: invite.token });
+  for (const sessionId of [undefined, "told-who-reads"]) {
+    await call("/api/onboarding/invite/apply", cookie, { inviteToken: invite.token, sessionId });
+  }
+  await db.update(onboardingInvites).set({ maxUses: null }).where(eq(onboardingInvites.token, invite.token));
+  await call("/api/onboarding/invite/apply", cookie, { inviteToken: invite.token, sessionId: "told-who-reads" });
+  await stillOff("after the link again");
+
+  await call("/api/onboarding/invite/apply", cookie, { inviteToken: FELLOWSHIP_INVITE.token });
+  assert.deepEqual(await you(), { id, onList: true });
+  // The question on the page doesn't mention the agent, so the list doesn't either.
+  assert.equal((await listed("untold"))[0]!.introducedByAgent, false);
+});
+
 test("someone introduced for something else isn't listed, and isn't told about reviewers", async () => {
   for (const [name, opportunity] of [["else", "Translating for Public AI, not the fellowship"], ["nothing", undefined]] as const) {
     const { invite, email } = await introduce(name, opportunity);
@@ -254,7 +281,7 @@ test("an invite a member wrote never counts, whatever it says", async () => {
   }
 });
 
-test("people introduced before this, or before the description changes, are listed", async () => {
+test("people who join now through an older link, or one from before the description changes, are listed", async () => {
   // As the door has written it since December 19, 2026.
   const first = "Came in for: public-ai-policy-fellowship-2027. Came in through the Public AI Policy Fellowship 2027 call (a DC-based cohort of five fellows, February to August 2027). This conversation is how we get to know you: your story, what draws you to public AI and which issue area, whether you're in or near Washington, DC, and what you hope to learn or get out of this, whether or not you're selected. Share a CV or LinkedIn if you like, or just talk.";
   const token = await insertInvite({ ...door, description: first });
