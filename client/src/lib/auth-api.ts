@@ -23,6 +23,18 @@ export async function fetchMe(): Promise<PublicUser | null> {
   return (await userFrom(res, "We couldn't check who is signed in. Please try again in a moment.")).user;
 }
 
+/** Whether the person who is signed in came in through this invite before. */
+export async function usedInvite(token: string): Promise<boolean> {
+  const otherwise = "We couldn't check your invite. Please try again in a moment.";
+  const res = await reached(
+    fetch(`/api/invites/${encodeURIComponent(token)}/used`, { credentials: "include", cache: "no-store" }),
+  );
+  if (!res.ok) throw await failure(res, otherwise);
+  const data: unknown = await res.json().catch(() => null);
+  if (!isObject(data) || typeof data.used !== "boolean") throw new Error(otherwise);
+  return data.used;
+}
+
 export async function login(
   email: string,
   password: string,

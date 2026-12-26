@@ -23,6 +23,75 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - We added 66 tasks, each with a short profile that fits and one that doesn't, and tests that put people among 20 other members.
 - Six new examples check the rest: one line, the same person with a CV, a long task, a bit of everything, and two where a word in passing isn't enough. Sourceful gets 28 of 30 right, and the other two are still listed as known misses.
 
+## December 26, 2026 · The invite page gets just what it shows
+
+**Where it came from.** Tidying up after "If your invite link doesn't work, we say so", below. The invite page was handed a long list of fields, and used only a few.
+
+**What we weighed.**
+
+- *The note that came with your invite.* It stays. You should be able to read what it says about you, and put it right.
+- *One rule in one place.* The page, the server and the interviewer share one idea of what an invite brings along, so the next change is easier.
+
+**What changed.**
+
+- The page gets the fields it shows, and no longer carries ones it never used.
+- If you open an invite you came in with before and log in after that, what came with it appears without a reload.
+- Which invites work hasn't changed.
+
+## December 26, 2026 · The email with a task says what's true
+
+**Where it came from.** Reading the emails a volunteer gets, one after the other. Someone says yes on Sourceful, and the email with their task opens with the name of a product they have never heard of. It ends with "Replies are reviewed by your contact", but the person who posted the task only sees that a reply came. A volunteer could wait for an answer to a question nobody had read.
+
+**What we weighed.**
+
+- *Leaving out how replies work.* Shorter, but then people assume that someone reads them, as with any other email.
+- *Who gets these words.* A volunteer who said yes, a contact whose address the owner entered, and the owner, whose Telegram message uses them too. So the first line doesn't say "you said yes", and nothing in it is untrue for any of them.
+- *What comes first.* Our first version explained replies and ended with what to do. The review pointed out that most volunteers don't know who posted the task, and that a reply shows their name. So what to do comes first now, and the name is mentioned.
+- *Whether owners should be able to read replies.* That isn't settled here. If the answer becomes yes, one sentence changes.
+
+**What changed.**
+
+- The first line says that the task comes through Sourceful, and which organization the person who posted it is in.
+- The end starts with what to do if you can't do the task or have a question: tell the person who posted it, if you know them. If you don't, reply within 90 days, from the address we wrote to.
+- It then says what they see: that a reply came, but not what you wrote. If you said yes on Sourceful, they may see your name too, which their page doesn't show before you reply.
+- If the organization uses a software agent here, the email says that it may get your reply.
+- No new email goes out, and the other emails are as they were.
+
+## December 26, 2026 · A task's email isn't sent twice when our note about it is lost
+
+**Where it came from.** The review of "If our own record of an email can't be saved, the server log says so", below. When a task's email goes out, the task keeps a note of it. If that note couldn't be saved, putting the task back to draft and opening it again sent the volunteer the same email a second time.
+
+**What we weighed.**
+
+- *What else shows that it went out.* We write it down in two more places: our list of emails and the organization's message log. Either one is enough now. A line that says the email was refused isn't.
+- *Whose email it was.* A task can move from one volunteer to the next, and the next one needs their own copy. So both places now say whom the email was for, not only where it went.
+- *When nothing could be saved.* Then we can't know, and it goes out again if the task is opened again. A second copy is a small nuisance. A volunteer who never hears about the task is worse.
+
+**What changed.**
+
+- Opening a task again doesn't repeat its email, or the Telegram message to the person who posted it, as long as one of our records has it.
+- If the volunteer writes back, their reply still finds the task, also when the note is missing.
+- If nothing could be saved, the server log says that a second copy may go out, and for which task. It doesn't say to whom.
+
+## December 26, 2026 · If your invite link doesn't work, we say so
+
+**Where it came from.** Trying invite links on a copy of the site. Someone who opened one that had expired, was used up or was cancelled saw the ordinary home page. Only after "Help me onboard" did a line such as "INVITE STATUS: EXPIRED TIME" turn up, and a link with a piece missing said nothing at all.
+
+**What we weighed.**
+
+- *One sentence for everything.* Simpler, but what helps is different each time. If part of the link is missing, opening it again may be enough. If it was used up, it may have been you who used it.
+- *Not letting people in.* No. You can always carry on without an invite, and the note says so.
+- *People who come back.* An invite for one person stops working once that person has used it. If you're logged in and came in through it, it did its job, so we don't mention it.
+- *When we can't tell.* If the check itself goes wrong, we say that, and don't call your invite bad.
+
+**What changed.**
+
+- A note above the first message says that the invite doesn't work, why, and what you can do. There is one for each case: expired, already used, cancelled, or a link that isn't complete.
+- An invite that works no longer shows "INVITE STATUS: VALID", since there's nothing you need to do about it.
+- The fellowship page brings its own invite, so its note doesn't tell you to ask whoever sent it.
+- If you carry on without it, you start fresh: we don't greet you with the name on the invite, and you type your own name and email. Before, an invite someone else had used kept their address in the form, and you couldn't change it.
+- Which invites work hasn't changed.
+
 ## December 26, 2026 · If an offer never went out, you hear about it and can ask again
 
 **Where it came from.** The review of "If our own record of an email can't be saved, the server log says so", below. When you ask for a match, we email an offer to a volunteer. If the mail service refused that email, nobody had been asked, but your task still said that an offer was waiting for an answer. You couldn't ask again until it ran out a week later.

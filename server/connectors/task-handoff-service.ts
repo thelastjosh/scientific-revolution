@@ -7,6 +7,8 @@ import {
   noteHandoff,
   resolveOrganizationIdForTask,
   taskHandoffAlreadySent,
+  warnUnrecordedHandoff,
+  withMissedHandoffs,
 } from "../task-organization";
 import { findUserConnector } from "./connector-service";
 import { getAdapter, listSendCapableConnectorIds } from "./registry";
@@ -37,11 +39,14 @@ export async function sendConnectorHandoffsIfNeeded(input: {
 
     if (!orgId || !templates) continue;
 
+    if (taskHandoffAlreadySent(await withMissedHandoffs(task), provider)) continue;
+
     const text = adapter.formatHandoffMessage(task, templates);
     const sent = await conn.adapter.sendText({ address: conn.address, text });
     if (!sent.ok) continue;
 
     // It went out, whatever fails from here on. The task's own note comes first: reopening relies on it.
+    let noted = false;
     try {
       const saved = await noteHandoff(
         task.id,
@@ -54,6 +59,7 @@ export async function sendConnectorHandoffsIfNeeded(input: {
         { system: provider, id: `handoff:${sent.externalId}` },
       );
       if (saved) Object.assign(task, saved);
+      noted = !!saved;
     } catch (e) {
       logFailure(`task-handoff/${provider}-note`, e);
     }
@@ -69,9 +75,12 @@ export async function sendConnectorHandoffsIfNeeded(input: {
         actorExternalHandle: conn.address,
         body: `Handoff: ${task.title}`,
         payload: { externalId: sent.externalId, provider },
+        ownHandoff: true,
       });
+      noted = true;
     } catch (e) {
       logFailure(`task-handoff/${provider}-log`, e);
     }
+    if (!noted) warnUnrecordedHandoff(task.id, provider);
   }
 }

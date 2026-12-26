@@ -47,7 +47,7 @@ import {
   listInvitesForCreator,
   revokeInvite,
 } from "./invite-lifecycle-service";
-import { applyInviteContextToUser } from "./invite-application-service";
+import { applyInviteContextToUser, inviteFor, inviteForPage } from "./invite-application-service";
 import { sendInviteEmail, sendOnboardingFollowUpEmail } from "./email/onboarding-email-service";
 import { registerResendInboundWebhook } from "./email/resend-inbound-webhook";
 import { registerAgentMailInboundWebhook } from "./email/agentmail-inbound-webhook";
@@ -276,24 +276,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           : undefined,
         openingMessage: openingMessageFromInvite(invite),
         inviteValidity,
-        inviteFirstName: invite?.firstName?.trim() ?? null,
-        inviteProfile: invite
-          ? {
-              token: invite.token,
-              creatorUserId: invite.creatorUserId ?? null,
-              organizationId: invite.organizationId ?? null,
-              inviterRelationshipLabel: invite.inviterRelationshipLabel ?? null,
-              inviterContextSummary: invite.inviterContextSummary ?? null,
-              maxUses: invite.maxUses ?? null,
-              useCount: invite.useCount ?? 0,
-              expiresAt: invite.expiresAt?.toISOString() ?? null,
-              revokedAt: invite.revokedAt?.toISOString() ?? null,
-              firstName: invite.firstName ?? null,
-              email: invite.email ?? null,
-              description: invite.description ?? null,
-              researchSummary: invite.researchSummary ?? null,
-            }
-          : null,
+        ...inviteForPage(await inviteFor(invite, req.userId)),
       });
     } catch (e: unknown) {
       console.error("[onboarding/bootstrap] failed");
@@ -464,7 +447,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(400).json({ message: parsed.error.flatten() });
     }
     const token = normalizeInviteToken(parsed.data.inviteToken ?? null);
-    const invite = await getInviteByToken(token);
+    const invite = await inviteFor(await getInviteByToken(token), req.userId);
     const message = await completeOnboardingReply(
       invite,
       parsed.data.messages,

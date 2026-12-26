@@ -10,6 +10,41 @@ import { getDb } from "./db";
 import { evaluateInviteValidity } from "./invite-lifecycle-service";
 import type { OnboardingInvite } from "@shared/schema";
 
+/** Whether this person came in through this invite, whatever has happened to it since. */
+export async function hasUsedInvite(inviteToken: string, userId: string): Promise<boolean> {
+  const db = getDb();
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db
+    .select({ id: inviteRedemptions.id })
+    .from(inviteRedemptions)
+    .where(and(eq(inviteRedemptions.inviteToken, inviteToken), eq(inviteRedemptions.redeemerUserId, userId)))
+    .limit(1);
+  return Boolean(rows[0]);
+}
+
+/** The invite while it works. After that, only for the person signed in who came in through it. */
+export async function inviteFor(
+  invite: OnboardingInvite | null,
+  userId: string | undefined,
+): Promise<OnboardingInvite | null> {
+  if (!invite || evaluateInviteValidity(invite) === "valid") return invite;
+  return userId && (await hasUsedInvite(invite.token, userId)) ? invite : null;
+}
+
+/** What the page shows of an invite. Add a field here only when the page needs it. */
+export function inviteForPage(invite: OnboardingInvite | null) {
+  return {
+    inviteFirstName: invite?.firstName?.trim() ?? null,
+    inviteProfile: invite && {
+      token: invite.token,
+      firstName: invite.firstName,
+      email: invite.email,
+      description: invite.description,
+      researchSummary: invite.researchSummary,
+    },
+  };
+}
+
 export async function applyInviteContextToUser(input: {
   inviteToken: string;
   userId: string;
@@ -59,7 +94,7 @@ export async function applyInviteContextToUser(input: {
   const invite = inviteRows[0] ?? null;
   const validity = evaluateInviteValidity(invite);
   if (!invite || validity !== "valid") {
-    return { applied: false as const, validity, invite: null };
+    return { applied: false as const, validity };
   }
 
   let existingRedemption: Array<{ id: string }> = [];
@@ -163,6 +198,6 @@ export async function applyInviteContextToUser(input: {
       },
     });
 
-  return { applied: true as const, validity: "valid" as const, invite };
+  return { applied: true as const, validity: "valid" as const };
 }
 

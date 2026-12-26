@@ -39,7 +39,8 @@ export default function Home({ inviteToken: fixedInvite, banner }: HomeProps = {
   const inviteToken = useMemo(() => {
     if (fixedInvite !== undefined) return fixedInvite;
     const q = new URLSearchParams(searchString);
-    return q.get("invite")?.trim() || null;
+    // An empty one still came from an invite link, one with its end cut off.
+    return q.get("invite")?.trim() ?? null;
   }, [searchString, fixedInvite]);
 
   const isSmallScreen = useIsBelowMd();
@@ -119,7 +120,7 @@ export default function Home({ inviteToken: fixedInvite, banner }: HomeProps = {
             {banner}
           </div>
         ) : null}
-        <HomeChatPanel inviteToken={inviteToken} />
+        <HomeChatPanel inviteToken={inviteToken} inviteSource={fixedInvite ? "page" : "link"} />
       </main>
     </div>
   );

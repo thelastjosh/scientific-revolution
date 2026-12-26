@@ -10,14 +10,6 @@ export type OnboardingBootstrap = {
   inviteFirstName: string | null;
   inviteProfile: {
     token: string;
-    creatorUserId?: string | null;
-    organizationId?: string | null;
-    inviterRelationshipLabel?: string | null;
-    inviterContextSummary?: string | null;
-    maxUses?: number | null;
-    useCount?: number;
-    expiresAt?: string | null;
-    revokedAt?: string | null;
     firstName: string | null;
     email: string | null;
     description: string | null;

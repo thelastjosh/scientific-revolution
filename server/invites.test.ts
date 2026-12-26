@@ -19,6 +19,7 @@ const DAY = 24 * 60 * 60 * 1000;
 Object.assign(process.env, {
   HUMAN_CHECK: "off",
   SESSION_SECRET: randomBytes(32).toString("hex"),
+  ANTHROPIC_API_KEY: "stand-in-key",
 });
 // No mail leaves a test, whatever is set on this machine.
 for (const key of ["EMAIL_PROVIDER", "RESEND_API_KEY", "AGENTMAIL_API_KEY"]) delete process.env[key];
@@ -37,6 +38,8 @@ let base: string;
 const ids: Record<string, string> = {};
 const realLog = console.log;
 const realFetch = globalThis.fetch;
+/** What the interviewer was told before its last reply. */
+let briefing = "";
 
 type Reply = { status: number; body: any; cookie: string };
 
@@ -129,7 +132,14 @@ async function unusableInvites(prefix: string) {
 
 before(async () => {
   console.log = () => {};
-  globalThis.fetch = (input, init) => {
+  globalThis.fetch = async (input, init) => {
+    if (String(input).startsWith("https://api.anthropic.com/")) {
+      briefing = JSON.parse(String(init?.body)).system;
+      return Response.json({
+        id: "msg", type: "message", role: "assistant", model: "stand-in", stop_reason: "end_turn", stop_sequence: null,
+        content: [{ type: "text", text: "Tell me more." }], usage: { input_tokens: 1, output_tokens: 1 },
+      });
+    }
     assert.ok(String(input).startsWith(`${base}/`), "Tests only talk to this machine.");
     return realFetch(input, init);
   };
@@ -189,7 +199,7 @@ test("an invite link says whether it still works", async () => {
     assert.equal(page.status, 200, token);
     assert.equal(page.body.inviteValidity, validity, token);
     assert.ok(page.body.openingMessage, token);
-    assert.equal(page.body.inviteProfile?.token, validity === "not_found" ? undefined : token);
+    assert.equal(page.body.inviteProfile?.token, validity === "valid" ? token : undefined, token);
   }
   const named = await call("GET", `/api/onboarding/bootstrap?invite=link-last-use-${run}`);
   assert.equal(named.body.inviteFirstName, "Newcomer");
@@ -250,6 +260,78 @@ test("an invite that no longer works still leaves the person with an account", a
     await assertAccount(name, r);
     assert.deepEqual(await traces(r.body.user.id), noTraces, validity);
     assert.equal(await useCount(token), count, validity);
+  }
+});
+
+test("an invite remembers who came in through it, and tells only them", async () => {
+  const token = await invite("remembered", { maxUses: 1 });
+  const used = async (cookie: string, of = token) => {
+    const r = await call("GET", `/api/invites/${of}/used`, cookie);
+    assert.equal(r.status, 200);
+    return r.body;
+  };
+  const { cookie } = await register("remembered", token);
+  const other = await register("other", token);
+  // It says so however the invite stopped working.
+  for (const change of [{}, { expiresAt: new Date(Date.now() - DAY) }, { revokedAt: new Date() }]) {
+    if (Object.keys(change).length) {
+      await db.update(onboardingInvites).set(change).where(eq(onboardingInvites.token, token));
+    }
+    assert.deepEqual(await used(cookie), { used: true });
+    assert.deepEqual(await used(other.cookie), { used: false });
+  }
+  assert.deepEqual(await used(cookie, `no-such-invite-${run}`), { used: false });
+  assert.deepEqual(await used(cookie, "x".repeat(200)), { used: false });
+  const signedOut = await call("GET", `/api/invites/${token}/used`);
+  assert.equal(signedOut.status, 401);
+  assert.deepEqual(signedOut.body, { message: "Sign in required" });
+});
+
+test("the page and the interviewer get what they need of an invite", async () => {
+  const shown = {
+    firstName: "Robin", email: address("robin"), description: "Met at the archive.", researchSummary: "Reads old maps.",
+  };
+  const token = await invite("page", {
+    ...shown, maxUses: 1, inviterRelationshipLabel: "Colleague", inviterContextSummary: "Knows the local archives.",
+  });
+  const whole = { inviteFirstName: "Robin", inviteProfile: { token, ...shown } };
+  const nothing = { inviteFirstName: null, inviteProfile: null };
+  const page = async (cookie?: string) => {
+    const { status, body } = await call("GET", `/api/onboarding/bootstrap?invite=${token}`, cookie);
+    assert.equal(status, 200);
+    const { openingMessage, inviteValidity, ...rest } = body;
+    assert.ok(openingMessage && inviteValidity);
+    return rest;
+  };
+  const interviewer = async (cookie?: string) => {
+    briefing = "";
+    const r = await call("POST", "/api/onboarding/chat", cookie, {
+      inviteToken: token, messages: [{ role: "user", content: "Hello, I like maps." }],
+    });
+    assert.deepEqual([r.status, r.body], [200, { message: "Tell me more." }]);
+    assert.ok(briefing);
+    return [shown.email, shown.description, shown.researchSummary].filter((words) => briefing.includes(words)).length;
+  };
+
+  assert.deepEqual(await page(), whole);
+  assert.equal(await interviewer(), 3);
+
+  const { cookie } = await register("robin", token);
+  const other = await register("not-robin", token);
+  for (const change of [
+    {}, // Used up.
+    { maxUses: null, expiresAt: new Date(Date.now() - DAY) },
+    { expiresAt: null, revokedAt: new Date() },
+  ]) {
+    if (Object.keys(change).length) {
+      await db.update(onboardingInvites).set(change).where(eq(onboardingInvites.token, token));
+    }
+    assert.deepEqual(await page(cookie), whole);
+    assert.equal(await interviewer(cookie), 3);
+    for (const someone of ["", other.cookie]) {
+      assert.deepEqual(await page(someone), nothing);
+      assert.equal(await interviewer(someone), 0);
+    }
   }
 });
 
@@ -318,12 +400,12 @@ test("someone who is signed in can add an invite", async () => {
   const { body: { user }, cookie } = await register("later");
   for (const { token: unusable, validity } of await unusableInvites("apply")) {
     const r = await call("POST", "/api/onboarding/invite/apply", cookie, { inviteToken: unusable });
-    assert.deepEqual(r.body, { applied: false, validity, invite: null });
+    assert.deepEqual(r.body, { applied: false, validity });
   }
   assert.deepEqual(await traces(user.id), noTraces);
 
   const r = await call("POST", "/api/onboarding/invite/apply", cookie, { inviteToken: token });
-  assert.equal(r.body.applied, true);
+  assert.deepEqual(r.body, { applied: true, validity: "valid" });
   const got = await traces(user.id);
   assert.deepEqual(got.redemptions, [token]);
   assert.deepEqual(got.memberships, [`${orgId} member`]);
