@@ -1,10 +1,10 @@
 import type { NetworkTask } from "@shared/schema";
-import { emailEvents, users } from "@shared/schema";
+import { users } from "@shared/schema";
 import { getOutboundFromEmail } from "./from-address";
 import { getEmailProvider } from "./email-provider";
 import { sendAppEmail, type SendAppEmailResult } from "./send-app-email";
 import { escapeHtml, escapeLines } from "./html";
-import { withoutLinks } from "./stored-text";
+import { recordEmail } from "./email-record";
 import { getCommTemplatesForOrg } from "../network-templates-service";
 import { appendCommunicationEvent } from "../network-communication-service";
 import { getDb } from "../db";
@@ -60,34 +60,6 @@ function messageIdForTask(taskId: string): string {
   return `<task-${taskId}-${stamp}@${host}>`;
 }
 
-async function logEmailEvent(input: {
-  userId?: string | null;
-  emailType: string;
-  recipient: string;
-  subject: string;
-  status: "sent" | "failed" | "skipped";
-  errorMessage?: string | null;
-  payload?: Record<string, unknown>;
-}) {
-  const db = getDb();
-  if (!db) return;
-  try {
-    await db.insert(emailEvents).values({
-      userId: input.userId ?? null,
-      inviteToken: null,
-      emailType: input.emailType,
-      recipient: input.recipient,
-      subject: input.subject,
-      status: input.status,
-      // The mail service words this, and may repeat what we sent.
-      errorMessage: input.errorMessage ? withoutLinks(input.errorMessage) : null,
-      payload: input.payload ?? null,
-    });
-  } catch {
-    /* ignore */
-  }
-}
-
 /**
  * Send task handoff email when task becomes open, once to each person who has it (taskHandoffAlreadySent).
  * Returns skip reason or sent result.
@@ -113,7 +85,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
 
   const orgId = await resolveOrganizationIdForTask(task);
   if (!orgId) {
-    await logEmailEvent({
+    await recordEmail({
       userId: task.ownerUserId,
       emailType: "task_handoff",
       recipient: to,
@@ -127,7 +99,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
 
   const subject = `[Task] ${task.title}`;
   if (!getEmailProvider()) {
-    await logEmailEvent({
+    await recordEmail({
       userId: task.ownerUserId,
       emailType: "task_handoff",
       recipient: to,
@@ -146,7 +118,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
       exp: Date.now() + HANDOFF_TTL_MS,
     }); // throws if no secret
   } catch {
-    await logEmailEvent({
+    await recordEmail({
       userId: task.ownerUserId,
       emailType: "task_handoff",
       recipient: to,
@@ -194,7 +166,7 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
   }
   if (!sendResult.ok) {
     const { reason } = sendResult;
-    await logEmailEvent({ ...logged, status: "failed", errorMessage: reason, payload: { taskId: task.id } });
+    await recordEmail({ ...logged, status: "failed", errorMessage: reason, payload: { taskId: task.id } });
     return { ok: false, reason };
   }
 
@@ -234,6 +206,6 @@ export async function sendTaskHandoffEmailIfNeeded(input: {
   } catch (e) {
     logFailure("task-handoff/email-log", e);
   }
-  await logEmailEvent({ ...logged, status: "sent", payload: { taskId: task.id, outboundId, provider } });
+  await recordEmail({ ...logged, status: "sent", payload: { taskId: task.id, outboundId, provider } });
   return { ok: true };
 }

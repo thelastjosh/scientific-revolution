@@ -38,35 +38,41 @@ function afterYes(history: Task["history"]): string {
 /**
  * What a task's owner reads once someone has said yes, or an email reply came that we filed with the task.
  * The page shows this as one note, so with both, they go in the order they came.
+ *
+ * Only the volunteer's own reply has a name. One without may be from the task's notify address, so after a yes
+ * we say that it may not be the volunteer's.
  */
 export function confirmedReplyText(history: Task["history"]): string | null {
   const yes = lastYes(history);
-  const reply = filedReplyText(history);
-  if (!yes) return reply;
+  if (!yes) return filedReplyText(history);
   const said = `Someone we offered this task to said yes${onDate(yes)}.`;
   const lastReply = emailReplies(history).filter((r) => r.confirmed).at(-1);
-  if (lastReply && !(yes > lastReply.at)) return `${said} ${afterYes(history)} ${reply}`;
-  return `${reply ? `${reply} ` : ""}${said} This page doesn't show who it was. ${afterYes(history)}`;
+  const unnamed = `${said} This page doesn't show who it was. ${afterYes(history)}`;
+  if (!lastReply) return unnamed;
+  if (yes > lastReply.at) return `${filedReplyText(history)} ${unnamed}`;
+  if (lastReply.name) return `${said} ${afterYes(history)} ${filedReplyText(history)}`;
+  return `${unnamed} ${filedReplyText(history, "may not be from the person who said yes")}`;
 }
 
 /**
  * That an email reply came, when, and from whom if we hold their name. Replies share one note, about the latest.
  *
  * Replies from before we checked who sent them are in the history too, without a name, so without one we
- * only say that a reply came.
+ * only say that a reply came, and add the caveat we're given, if any.
  */
-function filedReplyText(history: Task["history"]): string | null {
+function filedReplyText(history: Task["history"], caveat = ""): string | null {
   const replies = emailReplies(history).filter((r) => r.confirmed);
   const latest = replies.at(-1);
   if (!latest) return null;
   const { name } = latest;
   const when = onDate(latest.at);
+  const latestCame = when && ` The latest came${when}${name && `, from ${name}`}${caveat && `, and ${caveat}`}.`;
   const came =
     replies.length > 1
-      ? `More than one email reply to this task came.${when && ` The latest came${when}${name && `, from ${name}`}.`}`
+      ? `More than one email reply to this task came.${latestCame || (caveat && ` The latest ${caveat}.`)}`
       : name
         ? `${name} replied to this task by email${when}.`
-        : `An email reply to this task came${when}.`;
+        : `An email reply to this task came${when}.${caveat && ` It ${caveat}.`}`;
   return `${came} The words aren't shown on this page. If you're in touch with the person who wrote, you can ask them.`;
 }
 

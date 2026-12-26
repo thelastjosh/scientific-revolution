@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Redirect, Route, Switch } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
@@ -19,7 +19,6 @@ import { lazyPage, PageLoader } from "@/lib/lazy-page";
 // The first conversation and signing in come with the first download. Everything else is fetched
 // when someone opens it.
 const Dashboard = lazyPage(() => import("@/pages/dashboard"));
-const Dossier = lazyPage(() => import("@/pages/dossier"));
 const PublicProfile = lazyPage(() => import("@/pages/public-profile"));
 const Admin = lazyPage(() => import("@/pages/admin"));
 const MatchOffer = lazyPage(() => import("@/pages/match-offer"));
@@ -59,7 +58,8 @@ function Router() {
       <Route path="/login"><SignedOutOnly><Login /></SignedOutOnly></Route>
       <Route path="/register"><SignedOutOnly><Register /></SignedOutOnly></Route>
       <Route path="/dashboard" component={DashboardRoute} />
-      <Route path="/dossier" component={Dossier} />
+      {/* A page we no longer have. Old links to it open the dashboard. */}
+      <Route path="/dossier"><Redirect to="/dashboard" replace /></Route>
       <Route path="/profile" component={Profile} />
       <Route path="/node/:id" component={PublicProfile} />
       <Route path="/match/offer/:token" component={MatchOffer} />

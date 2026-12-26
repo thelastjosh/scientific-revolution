@@ -18,6 +18,40 @@ Where each change came from, what we tried, and what changed. Newest first. See 
 - On a touch screen, the words in fields and menus are easier to read, and tapping one shouldn't make an iPhone jump. We couldn't try a real iPhone, so if yours still does, please tell us.
 - Zoomed far in, or with large text, the dashboard, the interview, the login box and "Sign in again" scroll, so you can get to everything.
 
+## December 26, 2026 · If our own record of an email can't be saved, the server log says so
+
+**Where it came from.** The review of the change that made tasks remember the emails that went out. We keep a list of which emails were sent, skipped or failed. When a line in it couldn't be saved, nothing said so, and the list could have gaps that nobody would notice.
+
+**What we weighed.**
+
+- *Stopping the email.* No. The email matters more than our list, so it goes out either way, and nobody gets it twice because a line is missing.
+- *Telling the person who sent it.* There is nothing for them to do about it, and "something went wrong" could make them send it again. So it only goes to the server log.
+- *What the log may say.* Which kind of email it was, whether it went out, and which task it was for. Never the address, the subject, a link or anything from the message.
+
+**What changed.**
+
+- This covers the email with a task, the offer of a task, and an admin's test email to a member. They now share one piece of code instead of three copies.
+- We found one more slip on the way. If an offer went out but the organization's message log couldn't be written, we noted the offer as failed. Now it counts as sent.
+
+## December 26, 2026 · A reply without a name isn't taken for the volunteer's
+
+**Where it came from.** Reviewing "When a volunteer drops out, someone else can take the task". If you posted a task, its page tells you when someone says yes, and that it doesn't show who it was. Once an email reply came, that last part went away, even when we had no name for the writer. The note then read as if your volunteer had written, and it may have been the task's own contact.
+
+**What we weighed.** We could have only kept the sentence that was lost. But a yes with a reply right behind it still reads like one person, so the note now says that it may not be. We could also have said that it was the contact, but we don't always know that.
+
+**What changed.**
+
+- After a yes, a reply without a name comes with "It may not be from the person who said yes."
+- The note goes on saying that the page doesn't show who said yes, unless the latest reply since then has their name.
+
+## December 26, 2026 · The old dossier page opens your dashboard
+
+**Where it came from.** Reading through the code, we found a page that nothing links to any more. It said "Task execution moved off-platform", which wouldn't mean much to anyone who landed on it.
+
+**What we weighed.** We could have removed the address along with the page. But someone may still have it bookmarked, and "page not found" is no help to them.
+
+**What changed.** The page is gone. An old link to it now opens your dashboard. If you aren't signed in, you're asked to sign in first, and then you go on to the dashboard.
+
 ## December 26, 2026 · A fresh page when you sign in or out
 
 **Where it came from.** Going over what happens on the page around signing in and out.
