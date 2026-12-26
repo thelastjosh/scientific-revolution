@@ -42,7 +42,7 @@ type TaskChoicesListProps = {
 
 /** Every task found in a document: keep it, leave it out or change it, then create the kept ones together. */
 export function TaskChoicesList(props: TaskChoicesListProps) {
-  const { choices, dispatch, organizationId, actionButtonClass } = props;
+  const { choices, dispatch, organizationId, onOrganizationChange, actionButtonClass } = props;
   const { refresh } = useAuth();
   const newsRef = useRef<HTMLParagraphElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -58,6 +58,13 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
     shownNews.current = choices.news;
     if (document.activeElement === document.body) newsRef.current?.focus();
   }, [choices.news]);
+
+  // The organization we start with depends on the person's role. Once it's shown beside their tasks it
+  // stays, so a new role can't change it under them.
+  const hasTasks = choices.items.length > 0;
+  useEffect(() => {
+    if (hasTasks) onOrganizationChange(organizationId);
+  }, [hasTasks, organizationId, onOrganizationChange]);
 
   const create = async () => {
     if (emailIsWrong) {
@@ -104,7 +111,7 @@ export function TaskChoicesList(props: TaskChoicesListProps) {
           {props.organizations.length > 0 ? (
             <label className="block space-y-1">
               <span className={SMALL_CAPS}>Organization for all of them (for comms timeline)</span>
-              <select value={organizationId} onChange={(e) => props.onOrganizationChange(e.target.value)} className={FIELD}>
+              <select value={organizationId} onChange={(e) => onOrganizationChange(e.target.value)} className={FIELD}>
                 <option value="">(none)</option>
                 {props.organizations.map((o) => (
                   <option key={o.id} value={o.id}>

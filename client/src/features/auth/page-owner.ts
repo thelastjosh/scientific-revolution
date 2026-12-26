@@ -6,12 +6,21 @@ type Person = { id: string; role: string };
 /** "unknown" until the server has told us. That isn't the same as nobody (null). */
 type Owner = Person | null | "unknown";
 
+/** What each role opens includes what the ones before it do. */
+const ROLES = ["member", "reviewer", "admin"];
+
+/** A role we don't know could open anything, so it never counts as more. */
+const opensMore = (from: string, to: string) =>
+  ROLES.includes(from) && ROLES.indexOf(to) > ROLES.indexOf(from);
+
 type Settled =
   /** Same as before, or the first person here. */
   | "carry on"
   /** They're signed out, but didn't choose to be. The page waits for them. */
   | "session ended"
-  /** Someone else, or the same person with a different role. */
+  /** The same person, with a role that opens more. What's on the page is still theirs to see. */
+  | "more access"
+  /** Someone else, or the same person with a role that opens less. */
   | "start fresh"
   /** Someone signed in since we asked, so this no longer says who is here. */
   | "too late";
@@ -22,12 +31,17 @@ export function createPageOwner() {
   let turn = 0;
 
   const settle = (person: Person | null): Settled => {
+    let settled: Settled = "carry on";
     if (owner && owner !== "unknown") {
       if (!person) return "session ended";
-      if (owner.id !== person.id || owner.role !== person.role) return "start fresh";
+      if (owner.id !== person.id) return "start fresh";
+      if (owner.role !== person.role) {
+        if (!opensMore(owner.role, person.role)) return "start fresh";
+        settled = "more access";
+      }
     }
     owner = person && { id: person.id, role: person.role };
-    return "carry on";
+    return settled;
   };
 
   return {

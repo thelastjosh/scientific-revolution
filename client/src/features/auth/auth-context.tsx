@@ -17,6 +17,7 @@ import {
   type PublicUser,
 } from "@/lib/auth-api";
 import { claimSavedInterviews, clearSavedInterviews } from "@/features/onboarding/saved-interview";
+import { MoreAccess } from "./MoreAccess";
 import { createPageOwner } from "./page-owner";
 import { SignInAgain } from "./SignInAgain";
 
@@ -51,6 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [pageOwner] = useState(createPageOwner);
   const [away, setAway] = useState(false);
+  /** The role that opened more while this page was open. */
+  const [newRole, setNewRole] = useState<string | null>(null);
   const [startingFresh, setStartingFresh] = useState(false);
   const startingFreshRef = useRef(false);
   /** Lets this site's other tabs know who signed in: an account's ID, or null after signing out. */
@@ -65,12 +68,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const settleIn = useCallback(
-    (me: PublicUser | null) => {
+    (me: PublicUser | null, opensMore: boolean) => {
       if (me) claimSavedInterviews(me.id);
       // The same person keeps the same object, so nothing on the page moves.
       setUser((user) => (user && me && user.id === me.id ? user : me));
       setKnown(true);
       setAway(false);
+      if (me && opensMore) setNewRole(me.role);
     },
     [],
   );
@@ -82,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const settled = settle(me);
     if (settled === "start fresh") startFresh();
     else if (settled === "session ended") setAway(true);
-    else if (settled === "carry on") settleIn(me);
+    else if (settled !== "too late") settleIn(me, settled === "more access");
   }, [pageOwner, settleIn, startFresh]);
 
   const refresh = useCallback(async () => {
@@ -179,8 +183,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (u: PublicUser, startAt?: string) => {
       claimSavedInterviews(u.id);
       tabsRef.current?.postMessage(u.id);
-      if (pageOwner.signedIn(u) === "start fresh") return startFresh(startAt);
-      settleIn(u);
+      const settled = pageOwner.signedIn(u);
+      if (settled === "start fresh") return startFresh(startAt);
+      settleIn(u, settled === "more access");
       setLoading(false);
     },
     [pageOwner, settleIn, startFresh],
@@ -239,6 +244,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={value}>
+      {newRole && !startingFresh ? (
+        <MoreAccess role={newRole} onOpen={startFresh} onClose={() => setNewRole(null)} />
+      ) : null}
       {startingFresh ? null : children}
       {away && !startingFresh ? (
         <SignInAgain onSignIn={signInAgain} onLeave={() => startFresh("/")} />
